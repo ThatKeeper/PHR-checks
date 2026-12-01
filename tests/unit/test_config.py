@@ -1,0 +1,26 @@
+import pytest
+from pydantic import ValidationError
+
+from app.core.config import Settings
+
+BASE = dict(app_secret_key="a" * 40, database_url="postgresql+psycopg://u:p@h/db", _env_file=None)
+
+
+def test_valid_settings_and_origins():
+    s = Settings(**BASE, allowed_origins="http://a.com/, http://b.com")
+    assert s.allowed_origins_list == ["http://a.com", "http://b.com"]
+    assert s.session_idle_minutes == 180
+    assert s.max_upload_size == 30 * 1024 * 1024
+
+
+def test_rejects_short_or_example_secret():
+    with pytest.raises(ValidationError):
+        Settings(**{**BASE, "app_secret_key": "corta"})
+    with pytest.raises(ValidationError):
+        Settings(**{**BASE, "app_secret_key": "CAMBIAR_" + "x" * 40})
+
+
+def test_production_requires_secure_cookie():
+    with pytest.raises(ValidationError):
+        Settings(**BASE, app_env="production", session_cookie_secure=False)
+    Settings(**BASE, app_env="production", session_cookie_secure=True)

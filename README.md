@@ -1,0 +1,177 @@
+# PHR Contable — Fases 1 a 5
+
+Aplicación web de gestión contable para un administrador con varios clientes contables.
+Esta fase incluye: FastAPI + PostgreSQL + Alembic, login por correo, sesiones por dispositivo,
+protección CSRF, límite de intentos, layout (sidebar / drawer / encabezado), Docker Compose y Caddy.
+
+**Fase 2** añade el esquema completo (clientes, transacciones, inventario, activos, pasivos, patrimonio,
+documentos, flujo de caja, cotizaciones, ajustes), el aislamiento por cliente, el archivado y la auditoría.
+
+
+## Decisiones confirmadas
+| Tema | Decisión |
+|---|---|
+| Login | Correo + contraseña (mín. 12 caracteres, Argon2id) |
+| Inactividad | 3 horas cierran la sesión (`SESSION_IDLE_MINUTES=180`); duración absoluta máx. 30 días |
+| Intentos | 5 fallos bloquean 15 min (por correo y por IP) |
+| Proxy | Caddy; local por HTTP en http://localhost:8080 |
+| Para fases siguientes | Código de inventario único por cliente · depreciación línea recta · varios regímenes en ISR · 30 MB por archivo · 606/607 como exportación preliminar |
+
+## Arranque con Docker (recomendado)
+```bash
+cp .env.example .env
+# Edita .env: APP_SECRET_KEY y POSTGRES_PASSWORD (letras y números)
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # para APP_SECRET_KEY
+
+docker compose up --build -d
+docker compose exec app python -m scripts.create_admin --email tu@correo.com
+```
+Abre http://localhost:8080 e inicia sesión. Las migraciones se aplican solas al arrancar.
+
+Restablecer contraseña (cierra todas las sesiones):
+`docker compose exec app python -m scripts.create_admin --email tu@correo.com --reset-password`
+
+## Sin Docker
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env     # apunta DATABASE_URL a tu PostgreSQL
+alembic upgrade head
+python -m scripts.create_admin --email tu@correo.com
+uvicorn app.main:app --reload --port 8000
+```
+Revertir la migración: `alembic downgrade base`.
+
+## Pruebas
+```bash
+pytest                                   # SQLite temporal
+TEST_DATABASE_URL=postgresql+psycopg://usuario:clave@localhost:5432/phr_test pytest   # PostgreSQL
+```
+Desde Docker: `INSTALL_DEV=true docker compose build app && docker compose run --rm --entrypoint pytest app`.
+
+## Notas
+- **Fuentes e iconos:** Inter se usa si está instalada en el equipo; para autoalojarla coloca el `.woff2`
+  en `app/static/vendor/fonts/` y añade su `url(...)` en `app/static/css/tokens.css`.
+  Los iconos son geometría Lucide embebida en `app/static/js/core/icons.js`.
+- **Token extra de diseño:** `--primary-solid` (#2F6BC4) para botones con texto blanco (contraste AA).
+- **Producción:** `APP_ENV=production`, `SESSION_COOKIE_SECURE=true`, dominio en `deploy/Caddyfile` (HTTPS automático).
+  La cámara del escáner (Fase 5) requiere HTTPS.
+- La app no se publica directamente: solo Caddy expone el puerto 8080; PostgreSQL no se expone.
+
+## Fase 2 — cómo funciona el aislamiento por cliente
+Se aplica en **tres capas**, y las tres se prueban (`tests/integration/test_isolation.py`):
+
+1. **Base de datos.** Toda tabla de negocio lleva `client_id NOT NULL`. Las relaciones entre registros usan
+   **claves foráneas compuestas** `(client_id, id)`: PostgreSQL rechaza vincular, por ejemplo, un documento del
+   cliente B con una transacción del cliente A (`document_transactions`, `cash_movements`, `quotation_items`).
+2. **Repositorio** (`app/repositories/scoped.py`). Toda consulta filtra por `client_id`; un registro ajeno es
+   indistinguible de uno inexistente (404); `client_id` no se puede inyectar ni modificar desde los datos.
+3. **API** (`require_client` en `app/api/deps.py`). Valida en el servidor que el cliente existe, no está archivado
+   y que el administrador puede acceder (`app/core/permissions.py`, único punto a cambiar al añadir empleados).
+
+Los módulos de la Fase 3 deben usar `RecordService` (`app/services/records.py`): cada creación, edición, archivado
+o eliminación y su registro de auditoría se confirman en **una sola transacción**.
+
+**Reglas de datos decididas** (ver `app/models/`):
+- Importes `NUMERIC(14,2)`; las transacciones admiten importes negativos (notas de crédito).
+- El NCF **no** es único en la base: la detección de duplicados será una validación de servicio (Fase 3).
+- Código de inventario único por cliente entre artículos activos; archivar libera el código.
+- Archivado lógico (`archived_at`) en todos los registros financieros; el borrado definitivo existe pero está restringido.
+- Depreciación: solo `straight_line`, y la acumulada se **deriva**, no se guarda.
+- Documento ↔ transacción: tabla puente `document_transactions` (permite varios documentos por transacción).
+- Cotizaciones: estructura **provisional** (campos de BACKEND_SCHEMA §3.12), pendiente de confirmar.
+- Categorías documentales iniciales sembradas por la migración `0002`.
+
+No se incluye importador de datos antiguos: no hay código ni datos originales que importar (ver notas de la Fase 0).
+
+## Fase 3 — módulos contables
+Clientes, ventas, compras, gastos, inventario, activos fijos, pasivos, patrimonio, flujo de caja, estados
+financieros, impuestos DGII y cotizaciones: listado con búsqueda y filtros, alta, edición, archivado/borrado con
+confirmación, validación en el servidor, auditoría y estados de carga/vacío/error. El cliente activo y el período
+se eligen en la interfaz; **cada petición lleva `client_id` y el servidor lo valida**.
+
+**Decisiones confirmadas:** un solo cliente *activo* por RNC (archivar libera el RNC) · régimen tributario como
+texto libre · borrado definitivo permitido (con confirmación; para clientes con datos, confirmación reforzada
+y eliminación en cascada).
+
+**Reglas de cálculo (todas en el servidor, `app/services/`)** — son supuestos documentados, revísalos:
+- ITBIS = base × tasa / 100, redondeo a centavos (mitad hacia arriba). Tasa por defecto **18 %, configurable**;
+  cada registro puede usar otra tasa, ser exento o llevar el monto a mano. **Total = base + exento + ITBIS**;
+  el monto retenido se guarda aparte y no resta del total. Los campos derivados no se aceptan desde el navegador.
+- NCF duplicado = **advertencia, no bloqueo**: mismo cliente, tipo y NCF (en compras/gastos, además mismo RNC del proveedor).
+- RNC/cédula: 9 u 11 dígitos (se aceptan guiones). No se verifica el dígito de control.
+- Depreciación: línea recta, **meses completos** transcurridos hasta la fecha de corte (el último día del mes cuenta
+  como mes completo). No es la depreciación fiscal por categorías de la DGII.
+- Estado de resultados: ventas − compras − gastos − depreciación (sin base ITBIS). Las compras se tratan como costo;
+  no hay costo de ventas por inventario. Balance: **no se fuerza a cuadrar**; el descuadre se muestra.
+  El efectivo sale solo de movimientos de caja registrados.
+- **ISR estimado:** sin tasa por defecto; se calcula solo si defines la tasa en Configuración.
+- **606/607:** exportación **preliminar** (CSV) con los campos que la app captura; no es el formato oficial. Las filas sin
+  NCF (o sin RNC del proveedor en el 606) se omiten y se informan. Se listan los campos oficiales que faltan.
+- Cotizaciones: estructura provisional; el impuesto se indica a mano; subtotal y total los calcula el servidor.
+
+**Pendiente (fases posteriores):** exportar estados financieros a PDF y las exportaciones de cotizaciones (Fase 6),
+documentos y escáner (Fase 5), dashboard con gráficos (Fase 4).
+
+Migraciones: `0003` (RNC único entre activos y orden de líneas de cotización). Si ya existieran RNC repetidos
+entre clientes activos, la migración falla a propósito para que los resuelvas.
+
+## Fase 4 — dashboard
+`GET /api/v1/dashboard?client_id&date_from&date_to` (`app/services/dashboard/`) devuelve todo lo que pinta la pantalla,
+calculado para **un solo cliente** y reutilizando los servicios contables (no hay fórmulas duplicadas ni en la
+interfaz ni aquí): la serie mensual de utilidad suma exactamente el KPI de utilidad (hay una prueba).
+
+**Contenido:** 8 KPI con variación frente al período anterior comparable (meses/años calendario completos → el mes
+o año anterior; otros rangos → los mismos días justo antes) · ventas/compras/gastos por mes · utilidad y margen ·
+flujo de caja (solo movimientos registrados) · distribución de gastos · ITBIS facturado y adelantado · comparación
+anual (ventas, compras o gastos) · tabla actual vs. anterior · alertas · documentos y actividad recientes.
+Más de 36 meses de rango → se agrupa por año. «Todo el historial» parte del primer registro.
+
+**Decisiones y límites (revísalos):**
+- **Gráficos propios en SVG, no ECharts.** El TRD pide ECharts local, pero no pude descargarlo (sin red) y
+  no iba a dejar una dependencia rota. Los gráficos (`app/static/js/components/charts.js`) no usan librerías, cumplen
+  la CSP, son responsive, tienen leyenda con nombres, tooltip y una **tabla de datos como alternativa textual**.
+  Si prefieres ECharts: copia `echarts.min.js` a `app/static/vendor/` y sustituye las tres funciones de ese módulo
+  (la página solo llama a `barChart`, `lineChart` y `donutChart`).
+- **Gastos por proveedor, no por categoría:** los gastos no tienen categoría en el modelo y no se inventan; se agrupan
+  por proveedor/beneficiario (6 principales + «Otros»).
+- **Utilidad** = ventas − compras − gastos − depreciación; el **inventario** es el valor actual y no se compara con el pasado.
+- **«Documentos pendientes»:** cuenta documentos sin clasificar y sin asociar; hasta la Fase 5 siempre será 0.
+- La **selección y reorganización de widgets** queda para una fase posterior (el brief lo difiere).
+- El selector de período está en cada pantalla (no en el encabezado) para no saturarlo en móvil.
+
+## Fase 5 — documentos y escáner
+**Archivo documental** (`/documentos/archivo`): subir (uno o varios, con arrastrar y soltar y barra de progreso), buscar,
+filtrar (categoría, tipo, clasificación, sin vincular, fechas), **vista previa**, **descarga**, editar datos, vincular a
+transacciones y eliminar con confirmación. **Escáner** (`/documentos/escaner`): cámara, «tomar foto» del dispositivo o
+importar imágenes/PDF; girar, recortar, reordenar y quitar páginas; hasta **20 páginas**; el PDF se genera en el servidor
+y se guarda en el cliente elegido (con confirmación explícita del cliente).
+
+**Seguridad de archivos** (`app/services/documents/`):
+- Lista blanca: PDF, JPG, PNG, WEBP, DOCX y XLSX. Máximo **30 MB** por archivo (`MAX_UPLOAD_SIZE`).
+- Se comprueba el **contenido real** (firma del archivo; imágenes con Pillow; docx/xlsx como zip con su estructura), nunca el
+  MIME ni la extensión del navegador. Imágenes de más de 80 Mpx, zips sospechosos y PDF con contraseña se rechazan.
+- El nombre físico lo genera el servidor (`clients/{cliente}/{año}/{categoría}/{uuid}.{ext}`), fuera de `static/`; el nombre
+  original es solo metadato (se limpian rutas y caracteres de control). La ruta física **nunca** se devuelve por la API.
+- Descarga y vista previa pasan siempre por rutas autenticadas que verifican el cliente; otro cliente recibe 404.
+  Las descargas se auditan. Los office nunca se sirven «inline».
+- Escritura atómica; si falla la base de datos se borra el archivo huérfano; al borrar un documento el archivo se elimina
+  **después** de confirmar la base de datos. Al eliminar un cliente (con confirmación reforzada) se borran también sus archivos.
+
+**Vista previa:** los PDF se renderizan **en el servidor** a imagen por página (PyMuPDF), así se ven igual en móvil
+(Safari solo muestra la primera página de un PDF incrustado) y sin depender del visor del navegador. Word/Excel solo se descargan.
+
+**Clasificación:** manual + **reglas configurables** (nombre y/o extensión; Configuración → Reglas). Las reglas solo
+**sugieren** («Por revisar»); nada queda «Clasificado» hasta que lo confirmas. No hay OCR ni IA.
+Categorías editables en Configuración (el identificador no cambia al renombrar).
+
+**Decisiones y límites (revísalos):**
+- **Rotar y recortar ocurre en el navegador** (lo que ves es lo que se guarda); el servidor vuelve a normalizar (orientación
+  EXIF, fondo blanco, tamaño máximo A4 a 200 ppp, JPEG 85 %). No hay detección automática de bordes: el recorte es manual.
+- Un PDF importado al escáner aporta sus páginas al límite de 20 (se expande en el servidor).
+- **No se guardan los originales** del escaneo (solo el PDF final). El árbol `originals/` del esquema no se usa.
+- **Al salir de la pantalla del escáner se descartan las páginas** (hay aviso solo al cerrar/recargar la pestaña).
+- Documentos ↔ transacciones por tabla puente (varios por transacción). El formulario de ventas/compras/gastos aún no tiene
+  «adjuntar»: se vincula desde el documento o al escanear.
+- La cámara exige **HTTPS** (o localhost); sin ella, «Tomar foto» e importar siguen funcionando. Probado con cámara simulada.
+- Dependencias nuevas: `python-multipart`, `Pillow`, `PyMuPDF` (y `pypdf` solo para pruebas).

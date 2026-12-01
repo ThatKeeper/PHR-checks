@@ -1,0 +1,52 @@
+/* Tokens del brief UI/UX (valores originales) + --primary-solid para texto blanco con contraste AA. */
+:root {
+  --bg: #0B1220;
+  --sidebar: #0E1728;
+  --surface: #131F33;
+  --surface-raised: #192840;
+  --surface-hover: #20324D;
+  --text-primary: #E8EEF7;
+  --text-secondary: #A5B4C8;
+  --text-muted: #71829B;
+  --border: #263750;
+  --primary: #3978D4;
+  --primary-hover: #4B8CEB;
+  --primary-soft: #172F50;
+  --success: #35B58A;
+  --warning: #E6AE55;
+  --danger: #E16B72;
+  --info: #63A8E8;
+
+  /* Derivado: fondo de botones primarios (blanco sobre #2F6BC4 = 5.2:1; sobre --primary = 4.4:1). */
+  --primary-solid: #2F6BC4;
+
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --sidebar-w: 250px;
+  --sidebar-w-collapsed: 72px;
+  --header-h: 64px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 180ms;
+  --tap: 44px;
+  color-scheme: dark;
+}
+
+/* Inter se usa si está instalada o si se añade en static/vendor/fonts (ver README). */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: local("Inter"), local("Inter Variable");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

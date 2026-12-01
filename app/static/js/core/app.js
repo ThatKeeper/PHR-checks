@@ -1,0 +1,150 @@
+import { h } from './dom.js';
+import { api, setCsrfToken } from './api.js';
+import { state, setCollapsed, isDesktop, desktopQuery, on } from './state.js';
+import { ROUTES } from './nav.js';
+import { createRouter } from './router.js';
+import { createSidebar } from '../components/sidebar.js';
+import { createHeader } from '../components/header.js';
+import { toast } from '../components/toast.js';
+import { placeholderPage } from '../pages/placeholder.js';
+import { renderSettings } from '../pages/settings.js';
+import { clientsPage } from '../pages/clients.js';
+import { transactionsPage } from '../pages/transactions.js';
+import { inventoryPage, assetsPage, liabilitiesPage, equityPage, cashflowPage } from '../pages/modules.js';
+import { statementsPage } from '../pages/statements.js';
+import { taxesPage } from '../pages/taxes.js';
+import { quotationsPage } from '../pages/quotations.js';
+import { dashboardPage } from '../pages/dashboard.js';
+import { documentsPage } from '../pages/documents.js';
+import { scannerPage } from '../pages/scanner.js';
+
+const PAGES = {
+  '/dashboard': dashboardPage,
+  '/documentos/archivo': documentsPage,
+  '/documentos/escaner': scannerPage,
+  '/clientes': clientsPage,
+  '/contabilidad/ventas': transactionsPage('sale'),
+  '/contabilidad/compras': transactionsPage('purchase'),
+  '/contabilidad/gastos': transactionsPage('expense'),
+  '/contabilidad/inventario': inventoryPage,
+  '/contabilidad/activos-fijos': assetsPage,
+  '/contabilidad/pasivos': liabilitiesPage,
+  '/contabilidad/patrimonio': equityPage,
+  '/finanzas/estados-financieros': statementsPage,
+  '/finanzas/flujo-de-caja': cashflowPage,
+  '/impuestos': taxesPage,
+  '/cotizaciones': quotationsPage,
+  '/configuracion': renderSettings,
+};
+
+const root = document.getElementById('app');
+
+function showBootError(err) {
+  root.removeAttribute('aria-busy');
+  root.replaceChildren(
+    h('div', { class: 'boot__panel', role: 'alert' },
+      h('p', {}, err?.message ?? 'No se pudo cargar la aplicación.'),
+      h('button', { class: 'btn btn--primary', type: 'button', onclick: () => window.location.reload() }, 'Reintentar'),
+    ),
+  );
+}
+
+async function logout() {
+  try {
+    await api('/auth/logout', { method: 'POST' });
+  } catch (err) {
+    if (err.status !== 401) { toast.error(err.message); return; }
+  }
+  window.location.assign('/login');
+}
+
+function buildApp(me) {
+  state.user = me.user;
+  state.sessionId = me.session.id;
+
+  const shell = h('div', { class: 'shell' });
+  const scrim = h('div', { class: 'scrim', 'aria-hidden': 'true' });
+  const content = h('main', { class: 'content', id: 'main', tabindex: '-1' });
+
+  const sidebar = createSidebar({
+    onCloseDrawer: () => setDrawer(false, true),
+    onRequestExpand: () => setCollapsedUi(false),
+  });
+  const header = createHeader({ email: me.user.email, onMenu: onMenuClick, onLogout: logout });
+  const main = h('div', { class: 'main' }, header.element, content);
+  shell.append(sidebar.element, scrim, main);
+
+  // ----- sidebar (escritorio) y drawer (móvil)
+  function syncMenuLabel() {
+    if (isDesktop()) header.setMenuLabel(state.collapsed ? 'Expandir menú' : 'Contraer menú', !state.collapsed);
+    else header.setMenuLabel(state.drawerOpen ? 'Cerrar menú' : 'Abrir menú', state.drawerOpen);
+  }
+  function syncInert() {
+    // El menú fuera de pantalla no debe ser alcanzable con el teclado; el fondo se bloquea con el drawer abierto.
+    sidebar.element.inert = !isDesktop() && !state.drawerOpen;
+    main.inert = !isDesktop() && state.drawerOpen;
+  }
+  function setCollapsedUi(value) {
+    setCollapsed(value);
+    shell.dataset.collapsed = String(value);
+    syncMenuLabel();
+  }
+  function setDrawer(open, returnFocus = false) {
+    state.drawerOpen = open;
+    shell.dataset.drawer = open ? 'open' : 'closed';
+    syncInert();
+    syncMenuLabel();
+    if (open) sidebar.firstFocusable()?.focus();
+    else if (returnFocus) header.menuButton.focus();
+  }
+  function onMenuClick() {
+    if (isDesktop()) setCollapsedUi(!state.collapsed);
+    else setDrawer(!state.drawerOpen, true);
+  }
+
+  shell.dataset.collapsed = String(state.collapsed);
+  shell.dataset.drawer = 'closed';
+  scrim.addEventListener('click', () => setDrawer(false, true));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.drawerOpen) setDrawer(false, true); });
+  desktopQuery.addEventListener('change', () => { if (isDesktop() && state.drawerOpen) setDrawer(false); syncInert(); syncMenuLabel(); });
+  syncInert();
+  syncMenuLabel();
+
+  // ----- rutas
+  const routes = ROUTES.map((r) => ({
+    ...r,
+    render: PAGES[r.path] ?? placeholderPage(r),
+  }));
+  const router = createRouter({
+    outlet: content,
+    routes,
+    onNavigate: ({ path, route }) => {
+      sidebar.setActive(path);
+      header.setTitle(route);
+      document.title = `${route.title} · PHR Contable`;
+      if (state.drawerOpen) setDrawer(false);
+    },
+  });
+
+  // Al cambiar de cliente (fases siguientes) las vistas vuelven a pedir sus datos.
+  on('client-change', () => router.refresh());
+  on('period-change', () => router.refresh());
+
+  root.removeAttribute('aria-busy');
+  root.className = '';
+  root.replaceChildren(shell);
+  router.start();
+}
+
+async function boot() {
+  try {
+    const me = await api('/auth/me');
+    setCsrfToken(me.csrf_token);
+    buildApp(me);
+  } catch (err) {
+    if (err.status === 401) return; // api.js ya redirige a /login
+    showBootError(err);
+  }
+}
+
+boot();

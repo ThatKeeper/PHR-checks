@@ -1,0 +1,24 @@
+# Desarrollo local por HTTP: http://localhost:8080
+{
+	auto_https off
+}
+
+:80 {
+	encode zstd gzip
+	request_body {
+		max_size 35MB
+	}
+	reverse_proxy app:8000
+}
+
+# Producción (HTTPS automático): reemplaza el bloque anterior por tu dominio y
+# pon SESSION_COOKIE_SECURE=true y APP_ENV=production en .env. Quita también
+# "auto_https off" del bloque global.
+#
+# contabilidad.tudominio.com {
+# 	encode zstd gzip
+# 	request_body {
+# 		max_size 35MB
+# 	}
+# 	reverse_proxy app:8000
+# }

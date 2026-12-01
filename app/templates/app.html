@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{{ app_name }}</title>
+  <link rel="icon" href="/static/images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+  <link rel="stylesheet" href="/static/css/documents.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <div id="app" class="boot" aria-busy="true">
+    <p class="boot__text">Cargando…</p>
+  </div>
+  <div id="toasts" class="toasts" role="region" aria-label="Notificaciones" aria-live="polite"></div>
+  <noscript><p class="login__noscript">Esta aplicación necesita JavaScript para funcionar.</p></noscript>
+  <script type="module" src="/static/js/core/app.js"></script>
+</body>
+</html>

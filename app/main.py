@@ -1,0 +1,109 @@
+"""Punto de entrada de PHR Contable."""
+import logging
+import time
+import uuid
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
+from app.api.v1.router import api_router
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.errors import register_error_handlers
+from app.core.logging import setup_logging
+from app.services import auth as auth_service
+
+BASE_DIR = Path(__file__).resolve().parent
+logger = logging.getLogger("phr.http")
+
+CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
+    "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; "
+    "form-action 'self'; frame-ancestors 'none'"
+)
+DOCS_PATHS = ("/api/docs", "/api/openapi.json")
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    setup_logging(settings.log_level)
+    prod = settings.is_production
+
+    app = FastAPI(
+        title="PHR Contable",
+        version="0.1.0",
+        docs_url=None if prod else "/api/docs",
+        redoc_url=None,
+        openapi_url=None if prod else "/api/openapi.json",
+    )
+    register_error_handlers(app)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
+        allow_headers=["Content-Type", "X-CSRF-Token"],
+    )
+
+    @app.middleware("http")
+    async def http_middleware(request: Request, call_next):
+        request_id = uuid.uuid4().hex[:12]
+        started = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+        finally:
+            logger.info(
+                "request",
+                extra={
+                    "request_id": request_id,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": status,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                },
+            )
+        path = request.url.path
+        response.headers["X-Request-ID"] = request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+        if path not in DOCS_PATHS:  # Swagger (solo desarrollo) carga recursos externos
+            response.headers["Content-Security-Policy"] = CSP
+            response.headers["X-Frame-Options"] = "DENY"
+        if not path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store"
+        if settings.session_cookie_secure:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
+
+    app.include_router(api_router, prefix="/api/v1")
+    app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+    templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+    def has_session(request: Request, db: Session) -> bool:
+        return auth_service.resolve_session(db, request.cookies.get(settings.session_cookie_name)) is not None
+
+    @app.get("/", include_in_schema=False)
+    def index(request: Request, db: Session = Depends(get_db)):
+        if not has_session(request, db):
+            return RedirectResponse("/login", status_code=303)
+        return templates.TemplateResponse(request, "app.html", {"app_name": "PHR Contable"})
+
+    @app.get("/login", include_in_schema=False)
+    def login_page(request: Request, db: Session = Depends(get_db)):
+        if has_session(request, db):
+            return RedirectResponse("/", status_code=303)
+        return templates.TemplateResponse(request, "login.html", {"app_name": "PHR Contable"})
+
+    return app
+
+
+app = create_app()
