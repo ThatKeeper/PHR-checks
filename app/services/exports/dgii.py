@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Transaction
-from app.services.accounting.money import date_filters
+from app.services.accounting.money import ZERO, date_filters, q2
 
 HEADERS = [
     "RNC/Cédula", "NCF", "Fecha comprobante (AAAAMMDD)", "Monto facturado (sin ITBIS)",
@@ -23,6 +23,26 @@ MISSING_OFFICIAL_FIELDS = {
     "606": ["Tipo de identificación", "Tipo de bienes y servicios comprados", "NCF modificado", "Fecha de pago", "Forma de pago", "Retenciones de ITBIS/ISR por tipo"],
     "607": ["Tipo de identificación", "Tipo de ingreso", "NCF modificado", "Retenciones de ITBIS/ISR por tipo", "Montos por forma de cobro"],
 }
+
+
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def safe_cell(value: str | None) -> str:
+    """Neutraliza «inyección de fórmulas» en hojas de cálculo: un texto que empiece por = + - @ se abriría en Excel
+    como fórmula. Solo se aplica a TEXTO libre (RNC/NCF); los importes (que pueden ser negativos) no pasan por aquí."""
+    text = value or ""
+    return "'" + text if text.startswith(_FORMULA_PREFIXES) else text
+
+
+def _totals(transactions: list[Transaction]) -> dict:
+    """Totales de las filas (mismas columnas que el CSV), para conciliar contra el resumen de impuestos."""
+    return {
+        "billed_without_itbis": q2(sum((t.taxable_amount + t.exempt_amount for t in transactions), ZERO)),
+        "itbis": q2(sum((t.itbis_amount for t in transactions), ZERO)),
+        "withheld": q2(sum((t.withheld_amount for t in transactions), ZERO)),
+        "total": q2(sum((t.total_amount for t in transactions), ZERO)),
+    }
 
 
 def _rows(db: Session, client_id: uuid.UUID, kind: str, date_from: date | None, date_to: date | None):
@@ -35,7 +55,7 @@ def _rows(db: Session, client_id: uuid.UUID, kind: str, date_from: date | None, 
 
 
 def build_export(db: Session, client_id: uuid.UUID, kind: str, date_from: date | None, date_to: date | None) -> dict:
-    included, issues = [], []
+    included, omitted, issues = [], [], []
     for tx in _rows(db, client_id, kind, date_from, date_to):
         reasons = []
         if not tx.ncf:
@@ -45,11 +65,13 @@ def build_export(db: Session, client_id: uuid.UUID, kind: str, date_from: date |
         if reasons:
             issues.append({"transaction_id": tx.id, "ncf": tx.ncf, "third_party_name": tx.third_party_name,
                            "transaction_date": tx.transaction_date, "reason": "; ".join(reasons)})
+            omitted.append(tx)
         else:
             included.append(tx)
     return {
         "kind": kind, "official": False, "rows_included": len(included), "rows_omitted": len(issues),
-        "issues": issues, "missing_official_fields": MISSING_OFFICIAL_FIELDS[kind],
+        "issues": issues, "totals_included": _totals(included), "totals_omitted": _totals(omitted),
+        "missing_official_fields": MISSING_OFFICIAL_FIELDS[kind],
         "warning": "Exportación PRELIMINAR: no está validada con la especificación vigente de la DGII ni es un archivo listo para presentar.",
         "_transactions": included,
     }
@@ -61,7 +83,7 @@ def to_csv_bytes(transactions: list[Transaction]) -> bytes:
     writer.writerow(HEADERS)
     for tx in transactions:
         writer.writerow([
-            tx.third_party_rnc or "", tx.ncf, tx.transaction_date.strftime("%Y%m%d"),
+            safe_cell(tx.third_party_rnc), safe_cell(tx.ncf), tx.transaction_date.strftime("%Y%m%d"),
             f"{tx.taxable_amount + tx.exempt_amount:.2f}", f"{tx.itbis_amount:.2f}", f"{tx.withheld_amount:.2f}", f"{tx.total_amount:.2f}",
         ])
     return ("\ufeff" + buffer.getvalue()).encode("utf-8")  # BOM para que Excel lea bien los acentos

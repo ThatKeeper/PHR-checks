@@ -12,6 +12,8 @@ os.environ["APP_SECRET_KEY"] = "clave-solo-para-pruebas-" + "x" * 32
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_tmp}/test.db"
 os.environ["SESSION_COOKIE_SECURE"] = "false"
 os.environ["STORAGE_ROOT"] = _tmp
+os.environ["RATE_LIMIT_ENABLED"] = "false"  # la suite hace miles de peticiones desde una IP; los límites tienen sus propias pruebas
+os.environ["STATUS_DIR"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

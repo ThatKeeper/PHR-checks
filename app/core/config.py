@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     session_cookie_secure: bool = False
     max_upload_size: int = 31_457_280  # 30 MB por archivo
     max_scan_pages: int = 20  # páginas por escaneo
+    # Tope de la petición completa (archivo + multipart). Debe ser ≥ MAX_UPLOAD_SIZE y coincidir con
+    # `request_body max_size` de Caddy (35MB). Defensa en profundidad si alguien salta el proxy.
+    max_request_size: int = 36_700_160  # 35 MiB
     allowed_origins: str = (
         "http://localhost:8080,http://127.0.0.1:8080,http://localhost:8000,http://127.0.0.1:8000"
     )
@@ -27,6 +30,16 @@ class Settings(BaseSettings):
     login_max_failures: int = 5
     login_lockout_minutes: int = 15
     log_level: str = "INFO"
+
+    # Límite de peticiones por IP y minuto (ver app/core/ratelimit.py)
+    rate_limit_enabled: bool = True
+    rate_limit_api_per_min: int = 600
+    rate_limit_upload_per_min: int = 30
+    rate_limit_export_per_min: int = 60
+
+    # Estado de copias de seguridad: directorio (solo lectura) donde el servicio `backup` deja last_backup.json
+    status_dir: str = ""
+    backup_stale_hours: int = 36
 
     @property
     def allowed_origins_list(self) -> list[str]:
@@ -47,6 +60,10 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL es obligatoria.")
         if self.is_production and not self.session_cookie_secure:
             raise ValueError("En producción SESSION_COOKIE_SECURE debe ser true (requiere HTTPS).")
+        if self.max_request_size < self.max_upload_size:
+            raise ValueError("MAX_REQUEST_SIZE no puede ser menor que MAX_UPLOAD_SIZE.")
+        if self.is_production and any(not o.startswith("https://") for o in self.allowed_origins_list):
+            raise ValueError("En producción ALLOWED_ORIGINS solo puede contener orígenes https://.")
         if self.session_idle_minutes < 1 or self.session_max_days < 1:
             raise ValueError("Los tiempos de sesión deben ser mayores que cero.")
         return self

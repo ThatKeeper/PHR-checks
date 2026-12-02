@@ -218,3 +218,12 @@ dialog.dialog--wide { width: min(780px, calc(100vw - 24px)); }
 .statement__caption { text-align: left; padding: 14px 14px 4px; font-weight: 650; font-size: 15px; caption-side: top; }
 .statement__formula { color: var(--text-secondary); font-size: 13px; min-width: 240px; }
 .statement__total th, .statement__total td { font-weight: 700; background: var(--surface-raised); }
+
+/* Fase 6: estados del sistema (siempre acompañados de texto e icono, nunca solo de color) */
+.badge--warning { background: rgba(230, 174, 85, 0.12); color: var(--warning); border-color: rgba(230, 174, 85, 0.45); }
+.badge--danger { background: rgba(225, 107, 114, 0.12); color: var(--danger); border-color: rgba(225, 107, 114, 0.45); }
+.sys-list { display: flex; flex-direction: column; margin: 0; }
+.sys-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 12px 20px; border-top: 1px solid var(--border); }
+.sys-row dt { flex: 0 0 190px; color: var(--text-secondary); font-size: 13px; margin: 0; }
+.sys-row dd { flex: 1 1 220px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sys-row .note { margin: 2px 0 0; }

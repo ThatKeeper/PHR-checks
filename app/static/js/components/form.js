@@ -52,6 +52,7 @@ function buildControl(field, id) {
   if (field.type === 'textarea') input = h('textarea', { ...common, class: 'input input--area', rows: 3 });
   else if (field.type === 'select') input = h('select', common, field.options.map((o) => h('option', { value: o.value }, o.label)));
   else if (field.type === 'date') input = h('input', { ...common, type: 'date' });
+  else if (field.type === 'password') input = h('input', { ...common, type: 'password', autocomplete: field.autocomplete ?? 'off', spellcheck: 'false' });
   else input = h('input', { ...common, type: 'text', inputmode: field.type === 'money' || field.type === 'number' ? 'decimal' : undefined, autocomplete: 'off' });
   return {
     input, node: input,
@@ -81,7 +82,7 @@ function buildField(field) {
 }
 
 function normalize(field, raw) {
-  if (field.type === 'items' || field.type === 'file') return raw;
+  if (field.type === 'items' || field.type === 'file' || field.type === 'password') return raw ?? '';
   const text = String(raw ?? '').trim();
   if (field.type === 'money' || field.type === 'number') return text.replace(/[,\s]/g, '');
   return text;

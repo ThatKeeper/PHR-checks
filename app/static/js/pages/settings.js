@@ -7,6 +7,7 @@ import { confirmDialog } from '../components/dialog.js';
 import { toast } from '../components/toast.js';
 import { openForm } from '../components/form.js';
 import { documentSettingsCards } from './settings_documents.js';
+import { securityCards } from './settings_security.js';
 
 // Configuración (Fase 1): sesiones y dispositivos con acceso a la cuenta.
 export function renderSettings(view, { signal }) {
@@ -15,9 +16,10 @@ export function renderSettings(view, { signal }) {
 
   const taxBox = h('section', { class: 'card', 'aria-labelledby': 'tax-title' });
   view.append(
-    pageHeader('Configuración', 'Parámetros fiscales y acceso a tu cuenta.'),
+    pageHeader('Configuración', 'Parámetros fiscales, documentos, seguridad de la cuenta y estado del sistema.'),
     taxBox,
     ...documentSettingsCards(signal),
+    ...securityCards(signal),
     h('section', { class: 'card', 'aria-labelledby': 'sessions-title' },
       h('div', { class: 'card__header' },
         h('div', {},

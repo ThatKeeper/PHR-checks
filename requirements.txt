@@ -1,5 +1,5 @@
 # Versiones fijas (Fase 1). Las dependencias de fases posteriores
-# (Pillow, OpenCV, PyMuPDF, ReportLab, python-multipart) se añaden cuando se usen.
+# (OpenCV) se añaden cuando se usen.
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 SQLAlchemy==2.0.36
@@ -12,3 +12,4 @@ Jinja2==3.1.6
 python-multipart==0.0.20
 Pillow==11.0.0
 PyMuPDF==1.24.14
+reportlab==5.0.1

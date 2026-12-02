@@ -4,6 +4,7 @@ import { money, formatDate } from '../core/format.js';
 import { crudPage } from '../components/crud.js';
 import { openForm } from '../components/form.js';
 import { toast } from '../components/toast.js';
+import { downloadFile } from '../core/download.js';
 
 // Estructura PROVISIONAL (ver app/models/quotation.py): los campos se confirmarán contra la app original.
 const FIELDS = [
@@ -42,6 +43,15 @@ export const quotationsPage = crudPage({
     { label: 'Total', align: 'right', cell: (r) => money(r.total) },
   ],
   fields: FIELDS,
+  extraActions: (row) => [{
+    label: 'Exportar PDF',
+    onClick: async () => {
+      try {
+        await downloadFile(scoped(`/quotations/${row.id}/pdf`), `Cotizacion_${row.quotation_number}.pdf`);
+        toast.success('PDF generado.');
+      } catch (err) { toast.error(err.message); }
+    },
+  }],
   editor: async (row, { reload }) => {
     let values = {};
     if (row) {

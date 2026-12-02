@@ -5,6 +5,7 @@ from app.api.deps import AuthContext, actor_from, require_auth
 from app.core.database import get_db
 from app.schemas.modules import TaxSettings, TaxSettingsOut
 from app.services import settings as svc
+from app.services import system as system_svc
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -32,3 +33,9 @@ def put_document_rules(payload: dict, request: Request, auth: AuthContext = Depe
     from app.services.documents import service as documents
 
     return {"rules": documents.save_rules(db, actor_from(request, auth), payload.get("rules", []))}
+
+
+@router.get("/system")
+def get_system_status(auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
+    """Estado de la base de datos, migraciones, almacenamiento y última copia de seguridad (solo lectura)."""
+    return system_svc.system_status(db)

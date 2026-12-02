@@ -7,6 +7,7 @@ import { pageHeader } from '../components/page.js';
 import { periodControl } from '../components/toolbar.js';
 import { withClient } from '../components/guard.js';
 import { toast } from '../components/toast.js';
+import { downloadFile } from '../core/download.js';
 
 const KIND = { recorded: 'Registrado', derived: 'Calculado' };
 
@@ -27,9 +28,25 @@ const notes = (list) => h('ul', { class: 'notes' }, list.map((n) => h('li', {}, 
 
 export const statementsPage = withClient((view, { signal }) => {
   const body = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const pdfBtn = h('button', { class: 'btn btn--secondary', type: 'button', onclick: exportPdf }, icon('file-text', { size: 18 }), 'Exportar PDF');
+
+  async function exportPdf() {
+    pdfBtn.disabled = true;
+    pdfBtn.setAttribute('aria-busy', 'true');
+    try {
+      await downloadFile(scoped('/financial-statements/pdf', withPeriod()), 'Estados_financieros.pdf');
+      toast.success('PDF generado.');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      pdfBtn.disabled = false;
+      pdfBtn.removeAttribute('aria-busy');
+    }
+  }
+
   view.append(
     pageHeader('Estados financieros', 'Estado de resultados y balance general del cliente activo, calculados en el servidor.'),
-    h('div', { class: 'toolbar no-print' }, periodControl(), h('div', { class: 'toolbar__spacer' }),
+    h('div', { class: 'toolbar no-print' }, periodControl(), h('div', { class: 'toolbar__spacer' }), pdfBtn,
       h('button', { class: 'btn btn--secondary', type: 'button', onclick: () => window.print() }, icon('printer', { size: 18 }), 'Imprimir')),
     body,
   );

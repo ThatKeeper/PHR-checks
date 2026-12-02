@@ -5,14 +5,16 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import ClientContext, require_client
+from app.api.deps import ClientContext, actor_from, require_client
 from app.api.helpers import Page, get_or_404, jsonify, record_service, reject_nulls
 from app.core.database import get_db
 from app.core.errors import ValidationFailed
 from app.models import Quotation, QuotationItem
 from app.repositories import QuotationRepository
 from app.schemas.modules import QuotationIn, QuotationItemIn, QuotationOut, QuotationUpdate
+from app.services import audit
 from app.services.accounting.money import ZERO, q2
+from app.services.exports.pdf import quotation_pdf
 
 router = APIRouter(prefix="/quotations", tags=["quotations"])
 
@@ -69,6 +71,19 @@ def list_quotations(
 @router.get("/{quotation_id}")
 def get_quotation(quotation_id: uuid.UUID, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db)):
     return _out(db, get_or_404(QuotationRepository(db, ctx.client_id), quotation_id, include_archived=True))
+
+
+@router.get("/{quotation_id}/pdf")
+def download_quotation_pdf(quotation_id: uuid.UUID, request: Request, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db)):
+    """PDF de una cotización (estructura PROVISIONAL). Consulta con el cliente activo: una cotización de otro cliente es 404."""
+    quotation = get_or_404(QuotationRepository(db, ctx.client_id), quotation_id, include_archived=True)
+    content = quotation_pdf({"legal_name": ctx.client.legal_name, "rnc": ctx.client.rnc}, _out(db, quotation))
+    audit.record(db, action="export", entity_type="quotation_pdf", entity_id=str(quotation.id), admin_user_id=ctx.auth.user.id,
+                 client_id=ctx.client_id, after={"quotation_number": quotation.quotation_number, "bytes": len(content)},
+                 ip_address=actor_from(request, ctx.auth).ip_address)
+    db.commit()
+    safe = "".join(c for c in quotation.quotation_number if c.isalnum() or c in "-_") or "cotizacion"
+    return Response(content, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="Cotizacion_{safe}.pdf"'})
 
 
 @router.post("", status_code=201)

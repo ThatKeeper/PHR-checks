@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import InvalidCredentials, TooManyAttempts
+from app.core.errors import InvalidCredentials, TooManyAttempts, ValidationFailed
 from app.core.security import (
     DUMMY_HASH,
     generate_session_token,
@@ -199,6 +199,40 @@ def revoke_all_sessions(db: Session, *, user: AdminUser, ip: str | None) -> int:
     )
     db.commit()
     return len(rows)
+
+
+def change_password(
+    db: Session, *, user: AdminUser, current_session_id: uuid.UUID, current_password: str, new_password: str, ip: str | None
+) -> int:
+    """Cambio de contraseña desde Configuración. Exige la contraseña actual (una sesión robada no basta), comparte
+    el bloqueo por intentos fallidos con el login y cierra TODAS las demás sesiones. Devuelve cuántas cerró."""
+    retry = _lock_retry_after(db, user.email, ip)
+    if retry:
+        raise TooManyAttempts(retry)
+    now = utcnow()
+    if not verify_password(user.password_hash, current_password):
+        db.add(LoginAttempt(email=user.email[:320], ip_address=ip, attempted_at=now))
+        audit.record(db, action="update", entity_type="admin_user", entity_id=str(user.id), admin_user_id=user.id,
+                     after={"password_changed": False, "reason": "wrong_current_password"}, ip_address=ip)
+        db.commit()
+        raise ValidationFailed("current_password", "La contraseña actual no es correcta.")
+    try:
+        validate_password_strength(new_password)
+    except ValueError as exc:
+        raise ValidationFailed("new_password", str(exc)) from exc
+    if new_password == current_password:
+        raise ValidationFailed("new_password", "La nueva contraseña debe ser distinta de la actual.")
+
+    user.password_hash = hash_password(new_password)
+    others = db.scalars(select(UserSession).where(
+        UserSession.admin_user_id == user.id, UserSession.revoked_at.is_(None), UserSession.id != current_session_id)).all()
+    for row in others:
+        row.revoked_at = now
+    db.execute(delete(LoginAttempt).where(LoginAttempt.email == user.email))
+    audit.record(db, action="update", entity_type="admin_user", entity_id=str(user.id), admin_user_id=user.id,
+                 after={"password_changed": True, "revoked_other_sessions": len(others)}, ip_address=ip)
+    db.commit()
+    return len(others)
 
 
 # ---------------------------------------------------------------- administración (scripts)

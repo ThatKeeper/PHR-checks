@@ -1,0 +1,6 @@
+# Desarrollo local (se carga automáticamente con `docker compose up`). En producción NO se usa:
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d
+services:
+  caddy:
+    ports:
+      - "8080:80"

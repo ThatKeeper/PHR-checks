@@ -11,6 +11,7 @@ from app.core.database import get_db
 from app.services import audit
 from app.services.accounting.statements import financial_statements
 from app.services.exports import dgii
+from app.services.exports.pdf import statements_pdf
 from app.services.tax.summary import tax_summary
 
 router = APIRouter(tags=["reports"])
@@ -30,6 +31,26 @@ def get_financial_statements(
     """Sin `date_to` se usa hoy; sin `date_from`, desde el inicio de los registros."""
     start, end = _period(date_from, date_to)
     return jsonify(financial_statements(db, ctx.client_id, start, end))
+
+
+@router.get("/financial-statements/pdf")
+def download_financial_statements_pdf(
+    request: Request, date_from: date | None = None, date_to: date | None = None,
+    ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
+):
+    """PDF de los estados financieros del cliente activo. No calcula nada: presenta el mismo resultado de
+    `financial_statements()` que usa la pantalla, así el PDF y la interfaz no pueden discrepar."""
+    start, end = _period(date_from, date_to)
+    data = financial_statements(db, ctx.client_id, start, end)
+    content = statements_pdf({"legal_name": ctx.client.legal_name, "rnc": ctx.client.rnc}, data)
+    audit.record(
+        db, action="export", entity_type="financial_statements_pdf", entity_id=str(ctx.client_id), admin_user_id=ctx.auth.user.id,
+        client_id=ctx.client_id, after={"date_from": str(start) if start else None, "date_to": str(end), "bytes": len(content)},
+        ip_address=actor_from(request, ctx.auth).ip_address,
+    )
+    db.commit()
+    name = f"Estados_financieros_{ctx.client.rnc}_{start or 'inicio'}_{end}.pdf"
+    return Response(content, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/taxes/summary")

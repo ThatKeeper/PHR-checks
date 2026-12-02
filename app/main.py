@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -16,7 +16,9 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import register_error_handlers
 from app.core.logging import setup_logging
+from app.core.ratelimit import Limits, SlidingWindowLimiter, classify
 from app.services import auth as auth_service
+from app import __version__
 
 BASE_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger("phr.http")
@@ -36,7 +38,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="PHR Contable",
-        version="0.1.0",
+        version=__version__,
         docs_url=None if prod else "/api/docs",
         redoc_url=None,
         openapi_url=None if prod else "/api/openapi.json",
@@ -51,13 +53,39 @@ def create_app() -> FastAPI:
         allow_headers=["Content-Type", "X-CSRF-Token"],
     )
 
+    limiter = SlidingWindowLimiter()
+    limits = Limits(settings.rate_limit_api_per_min, settings.rate_limit_upload_per_min, settings.rate_limit_export_per_min)
+
+    def _early_error(status_code: int, code: str, message: str, headers: dict | None = None) -> JSONResponse:
+        return JSONResponse({"error": {"code": code, "message": message, "details": None}}, status_code=status_code, headers=headers)
+
+    def guard(request: Request) -> JSONResponse | None:
+        """Rechaza antes de procesar: cuerpo declarado demasiado grande o demasiadas peticiones desde la misma IP."""
+        path = request.url.path
+        if not path.startswith("/api/"):
+            return None
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > settings.max_request_size:
+            return _early_error(413, "payload_too_large", "La solicitud supera el tamaño máximo permitido.")
+        if settings.rate_limit_enabled:
+            rule = classify(request.method, path, limits)
+            if rule:
+                group, maximum = rule
+                ip = request.client.host if request.client else "desconocida"
+                allowed, retry_after = limiter.hit(f"{group}:{ip}", maximum)
+                if not allowed:
+                    return _early_error(429, "rate_limited", f"Demasiadas solicitudes. Vuelve a intentarlo en {retry_after} s.",
+                                        {"Retry-After": str(retry_after)})
+        return None
+
     @app.middleware("http")
     async def http_middleware(request: Request, call_next):
         request_id = uuid.uuid4().hex[:12]
         started = time.perf_counter()
         status = 500
         try:
-            response = await call_next(request)
+            early = guard(request)
+            response = early if early is not None else await call_next(request)
             status = response.status_code
         finally:
             logger.info(
@@ -74,6 +102,8 @@ def create_app() -> FastAPI:
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
         if path not in DOCS_PATHS:  # Swagger (solo desarrollo) carga recursos externos
             response.headers["Content-Security-Policy"] = CSP

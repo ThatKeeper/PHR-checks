@@ -6,3 +6,7 @@ __pycache__/
 storage/*
 !storage/.gitkeep
 *.db
+backups/
+secrets/
+*.enc
+.work-*

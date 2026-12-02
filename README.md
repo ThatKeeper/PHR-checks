@@ -1,4 +1,4 @@
-# PHR Contable — Fases 1 a 5
+# PHR Contable — Fases 1 a 6
 
 Aplicación web de gestión contable para un administrador con varios clientes contables.
 Esta fase incluye: FastAPI + PostgreSQL + Alembic, login por correo, sesiones por dispositivo,
@@ -175,3 +175,21 @@ Categorías editables en Configuración (el identificador no cambia al renombrar
   «adjuntar»: se vincula desde el documento o al escanear.
 - La cámara exige **HTTPS** (o localhost); sin ella, «Tomar foto» e importar siguen funcionando. Probado con cámara simulada.
 - Dependencias nuevas: `python-multipart`, `Pillow`, `PyMuPDF` (y `pypdf` solo para pruebas).
+
+## Fase 6 — exportaciones, seguridad y puesta en producción
+
+- **PDF**: `GET /api/v1/financial-statements/pdf` (botón «Exportar PDF» en Estados financieros) y `GET /api/v1/quotations/{id}/pdf` (acción de fila en Cotizaciones). Solo presentan lo que ya calculó el servicio de dominio.
+- **606/607**: siguen **preliminares** (falta la especificación oficial: `docs/dgii.md`). Ahora con totales de lo incluido/omitido y protección contra fórmulas en Excel.
+- **Seguridad**: cambio de contraseña, límite de peticiones por IP, tope de tamaño de petición, cabeceras COOP/CORP, redes Docker separadas. Informe completo y riesgos residuales: `docs/seguridad.md`.
+- **Copias y restauración**: `backup`, `verify` y `restore` (cifradas, con SHA-256, retención y estado en Configuración): `docs/recuperacion.md`.
+- **Producción con HTTPS**: `compose.prod.yaml` + `deploy/Caddyfile.prod` + `scripts/preflight.py`: `docs/instalacion.md`. Actualización y reversión: `docs/actualizacion.md`.
+- **Aceptación**: `docs/aceptacion.md`.
+
+```bash
+pip install -r requirements-dev.txt
+pytest                                   # toda la suite
+pytest tests/security tests/acceptance   # seguridad y aceptación
+python3 scripts/preflight.py .env        # revisión del .env de producción
+```
+
+> Desarrollo: `docker compose up` (carga `compose.override.yaml`, puerto 8080 por HTTP). Producción: `docker compose -f compose.yaml -f compose.prod.yaml up -d --build`.

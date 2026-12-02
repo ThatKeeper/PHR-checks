@@ -33,3 +33,12 @@ class MeResponse(BaseModel):
     user: UserOut
     csrf_token: str
     session: SessionOut
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=1, max_length=256)  # la longitud mínima la valida el servicio (mensaje claro)
+
+
+class ChangePasswordResponse(BaseModel):
+    revoked_other_sessions: int

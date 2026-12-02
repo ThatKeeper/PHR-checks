@@ -9,7 +9,9 @@ from app.core.errors import NotFound
 from app.core.security import csrf_token_for
 from app.core.sessions import clear_session_cookie, set_session_cookie
 from app.models.mixins import as_utc
-from app.schemas.auth import LoginRequest, LoginResponse, MeResponse, SessionOut, UserOut
+from app.schemas.auth import (
+    ChangePasswordRequest, ChangePasswordResponse, LoginRequest, LoginResponse, MeResponse, SessionOut, UserOut,
+)
 from app.services import auth as auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -68,6 +70,15 @@ def logout_all(request: Request, auth: AuthContext = Depends(require_auth), db: 
     response = Response(status_code=204)
     clear_session_cookie(response)
     return response
+
+
+@router.post("/change-password", response_model=ChangePasswordResponse)
+def change_password(payload: ChangePasswordRequest, request: Request, auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
+    revoked = auth_service.change_password(
+        db, user=auth.user, current_session_id=auth.session.id, current_password=payload.current_password,
+        new_password=payload.new_password, ip=get_client_ip(request),
+    )
+    return ChangePasswordResponse(revoked_other_sessions=revoked)
 
 
 @router.get("/sessions", response_model=list[SessionOut])

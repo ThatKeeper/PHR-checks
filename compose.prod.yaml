@@ -1,0 +1,9 @@
+# Producción: HTTPS automático (Let's Encrypt) para el dominio indicado en .env (APP_DOMAIN).
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+# Requisitos: el dominio apunta (DNS) a este servidor y los puertos 80 y 443 están abiertos hacia Internet.
+services:
+  caddy:
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"    # HTTP/3

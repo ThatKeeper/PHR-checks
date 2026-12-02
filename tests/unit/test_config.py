@@ -23,4 +23,16 @@ def test_rejects_short_or_example_secret():
 def test_production_requires_secure_cookie():
     with pytest.raises(ValidationError):
         Settings(**BASE, app_env="production", session_cookie_secure=False)
-    Settings(**BASE, app_env="production", session_cookie_secure=True)
+    Settings(**BASE, app_env="production", session_cookie_secure=True, allowed_origins="https://contabilidad.ejemplo.com")
+
+
+def test_production_rejects_plain_http_origins():
+    with pytest.raises(ValidationError):
+        Settings(**BASE, app_env="production", session_cookie_secure=True, allowed_origins="http://contabilidad.ejemplo.com")
+    with pytest.raises(ValidationError):  # el valor por defecto (localhost por http) tampoco vale en producción
+        Settings(**BASE, app_env="production", session_cookie_secure=True)
+
+
+def test_request_size_cannot_be_below_file_limit():
+    with pytest.raises(ValidationError):
+        Settings(**BASE, max_upload_size=10_000_000, max_request_size=5_000_000)
