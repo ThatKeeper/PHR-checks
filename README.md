@@ -1,5 +1,8 @@
 # PHR Contable — Fases 1 a 6
 
+> **Entrega para usuario final (Windows, servidor local):** ejecuta `installer\construir-instalador.bat` para generar `PHR-Contable-Setup.exe`
+> (o `INSTALAR.bat` directamente). Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Servidor local HTTP/HTTPS sin dominio: [`docs/servidor-local.md`](docs/servidor-local.md).
+
 Aplicación web de gestión contable para un administrador con varios clientes contables.
 Esta fase incluye: FastAPI + PostgreSQL + Alembic, login por correo, sesiones por dispositivo,
 protección CSRF, límite de intentos, layout (sidebar / drawer / encabezado), Docker Compose y Caddy.

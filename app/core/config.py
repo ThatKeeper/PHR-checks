@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     database_url: str = ""
     storage_root: str = "./storage"
     session_cookie_secure: bool = False
+    # Servidor LOCAL sin dominio (red doméstica/oficina). Solo relaja las exigencias de «producción» que presuponen un
+    # dominio público con HTTPS de Let's Encrypt: permite cookies sin «Secure» (modo HTTP) y orígenes http://.
+    # Mantiene todo lo demás de producción (documentación de la API desactivada, límites, cabeceras). Ver docs/servidor-local.md
+    lan_mode: bool = False
     max_upload_size: int = 31_457_280  # 30 MB por archivo
     max_scan_pages: int = 20  # páginas por escaneo
     # Tope de la petición completa (archivo + multipart). Debe ser ≥ MAX_UPLOAD_SIZE y coincidir con
@@ -58,11 +62,11 @@ class Settings(BaseSettings):
             )
         if not self.database_url:
             raise ValueError("DATABASE_URL es obligatoria.")
-        if self.is_production and not self.session_cookie_secure:
+        if self.is_production and not self.lan_mode and not self.session_cookie_secure:
             raise ValueError("En producción SESSION_COOKIE_SECURE debe ser true (requiere HTTPS).")
         if self.max_request_size < self.max_upload_size:
             raise ValueError("MAX_REQUEST_SIZE no puede ser menor que MAX_UPLOAD_SIZE.")
-        if self.is_production and any(not o.startswith("https://") for o in self.allowed_origins_list):
+        if self.is_production and not self.lan_mode and any(not o.startswith("https://") for o in self.allowed_origins_list):
             raise ValueError("En producción ALLOWED_ORIGINS solo puede contener orígenes https://.")
         if self.session_idle_minutes < 1 or self.session_max_days < 1:
             raise ValueError("Los tiempos de sesión deben ser mayores que cero.")

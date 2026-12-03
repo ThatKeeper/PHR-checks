@@ -36,3 +36,18 @@ def test_production_rejects_plain_http_origins():
 def test_request_size_cannot_be_below_file_limit():
     with pytest.raises(ValidationError):
         Settings(**BASE, max_upload_size=10_000_000, max_request_size=5_000_000)
+
+
+def test_lan_mode_allows_http_in_production_but_nothing_else():
+    # Servidor local sin dominio: cookies sin Secure y orígenes http solo con LAN_MODE explícito.
+    s = Settings(**BASE, app_env="production", lan_mode=True, session_cookie_secure=False,
+                 allowed_origins="http://192.168.1.50")
+    assert s.is_production and s.lan_mode
+    with pytest.raises(ValidationError):  # LAN_MODE no relaja la clave secreta
+        Settings(**{**BASE, "app_secret_key": "corta"}, app_env="production", lan_mode=True)
+    with pytest.raises(ValidationError):  # ni el tamaño de petición
+        Settings(**BASE, app_env="production", lan_mode=True, max_upload_size=10_000_000, max_request_size=5_000_000)
+
+
+def test_lan_mode_is_off_by_default():
+    assert Settings(**BASE).lan_mode is False

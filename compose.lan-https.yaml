@@ -1,0 +1,16 @@
+# Servidor LOCAL con HTTPS (sin dominio): se accede por la IP de este equipo, p. ej. https://192.168.1.50
+# El certificado lo emite la CA interna de Caddy; los dispositivos deben instalar UNA vez esa CA
+# (el instalador lo hace en este PC; el celular la descarga desde http://IP/certificado).
+#   docker compose -f compose.yaml -f compose.lan-https.yaml up -d --build
+# Variables (.env): HTTP_PORT, HTTPS_PORT, LAN_HOSTS (direcciones https:// separadas por espacio). Ver docs/servidor-local.md
+services:
+  caddy:
+    ports:
+      - "${HTTP_PORT:-80}:80"        # solo redirige a HTTPS y sirve /certificado
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+      LAN_HOSTS: ${LAN_HOSTS:-https://localhost}
+    volumes:
+      - ./deploy/Caddyfile.lan-https:/etc/caddy/Caddyfile:ro
+      - ./deploy/lan:/srv/lan:ro

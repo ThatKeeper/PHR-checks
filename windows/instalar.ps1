@@ -1,0 +1,392 @@
+﻿<#
+ PHR Contable - instalador para un PC servidor con Windows 10/11 (64 bits).
+
+ Instala lo necesario (WSL2 + Docker Desktop), genera las claves, construye y arranca la aplicacion, crea el
+ administrador, prepara el certificado HTTPS local, abre el firewall solo para la red local y programa las copias diarias.
+
+   .\instalar.ps1 -Modo https     (recomendado: cifrado + camara del celular)
+   .\instalar.ps1 -Modo http      (mas simple, sin cifrado, la camara del celular no funciona)
+
+ Se puede ejecutar de nuevo sin riesgo: conserva las claves, la base de datos y los documentos.
+ Si Windows necesita reiniciar, el propio instalador se reanuda al volver a iniciar sesion.
+#>
+param(
+    [ValidateSet('https', 'http')][string]$Modo = 'https',
+    [switch]$Continuar
+)
+
+# Inno Setup es un proceso de 32 bits y lanza PowerShell de 32 bits, que no puede activar WSL: se relanza en 64 bits.
+if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
+    $ps64 = Join-Path $env:windir 'sysnative\WindowsPowerShell\v1.0\powershell.exe'
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Modo', $Modo)
+    if ($Continuar) { $a += '-Continuar' }
+    & $ps64 @a
+    exit $LASTEXITCODE
+}
+
+. (Join-Path $PSScriptRoot 'lib.ps1')
+
+# --------------------------------------------------------------------------------------------- permisos de administrador
+if (-not (Test-IsAdmin)) {
+    Write-Host 'Se necesitan permisos de administrador. Aceptando el aviso de Windows continua la instalacion...'
+    $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Modo $Modo" + $(if ($Continuar) { ' -Continuar' } else { '' })
+    Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList
+    exit 0
+}
+
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+New-Item -ItemType Directory -Path $script:LogDir -Force | Out-Null
+$transcript = Join-Path $script:LogDir ("instalacion-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+try { Start-Transcript -Path $transcript | Out-Null } catch { }
+$Host.UI.RawUI.WindowTitle = 'Instalador de PHR Contable'
+
+# --------------------------------------------------------------------------------------------- utilidades locales
+function ConvertTo-PlainText([securestring]$Secure) {
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
+function Read-AdminCredentials([string]$DefaultEmail) {
+    Write-Host ''
+    Write-Host 'Crea la cuenta del administrador. Con ella entrarás a la aplicación.' -ForegroundColor White
+    while ($true) {
+        $prompt = 'Correo del administrador' + $(if ($DefaultEmail) { " [$DefaultEmail]" } else { '' })
+        $email = (Read-Host $prompt).Trim()
+        if (-not $email -and $DefaultEmail) { $email = $DefaultEmail }
+        if ($email -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { Write-Warn2 'Ese correo no parece válido.'; continue }
+        $p1 = Read-Host 'Contraseña (mínimo 12 caracteres)' -AsSecureString
+        $p2 = Read-Host 'Repite la contraseña' -AsSecureString
+        $a = ConvertTo-PlainText $p1; $b = ConvertTo-PlainText $p2
+        if ($a -ne $b) { Write-Warn2 'Las contraseñas no coinciden. Inténtalo de nuevo.'; continue }
+        if ($a.Length -lt 12) { Write-Warn2 'La contraseña debe tener al menos 12 caracteres.'; continue }
+        return @{ Email = $email; Password = $p1 }
+    }
+}
+
+function Register-ResumeTask {
+    $user = "$env:USERDOMAIN\$env:USERNAME"
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Modo $Modo -Continuar"
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
+    Register-ScheduledTask -TaskName $script:TaskResume -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+}
+
+function Request-Reboot($State, [string]$Reason) {
+    $State.Mode = $Modo
+    Save-InstallState $State
+    Register-ResumeTask
+    Write-Host ''
+    Write-Host "Windows necesita reiniciar para continuar ($Reason)." -ForegroundColor Yellow
+    Write-Host 'El equipo se reiniciará en 60 segundos. Al volver a iniciar sesión, la instalación continuará sola.' -ForegroundColor Yellow
+    Write-Host 'Para cancelar el reinicio ejecuta:  shutdown /a   (y vuelve a abrir el instalador cuando quieras).'
+    & shutdown.exe /r /t 60 /c "PHR Contable: reinicio necesario para continuar la instalación"
+    try { Stop-Transcript | Out-Null } catch { }
+    exit 0
+}
+
+function Get-DockerInstaller {
+    $offline = Join-Path $script:AppDir 'prereqs\Docker Desktop Installer.exe'   # instalación sin Internet: copia aquí el instalador
+    if (Test-Path $offline) { Write-Ok 'Usando el instalador de Docker Desktop de la carpeta prereqs.'; return $offline }
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }
+    $url = "https://desktop.docker.com/win/main/$arch/Docker%20Desktop%20Installer.exe"
+    $dest = Join-Path $env:TEMP 'DockerDesktopInstaller.exe'
+    Write-Host "    Descargando Docker Desktop (~600 MB) desde desktop.docker.com ..."
+    $ProgressPreference = 'SilentlyContinue'   # sin barra: la descarga es mucho más rápida en PowerShell 5.1
+    Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+    return $dest
+}
+
+# =============================================================================================== PROGRAMA PRINCIPAL
+try {
+    Clear-Host
+    Write-Host '=====================================================' -ForegroundColor Cyan
+    Write-Host '   PHR Contable - instalación del servidor local' -ForegroundColor Cyan
+    Write-Host '=====================================================' -ForegroundColor Cyan
+    Write-Host "Modo de conexión: $($Modo.ToUpper())    Carpeta: $script:AppDir"
+    if ($Continuar) { Write-Host 'Continuando la instalación después del reinicio...' -ForegroundColor Yellow }
+    Remove-ScheduledTaskSafe $script:TaskResume   # si veníamos de un reinicio, esta tarea ya cumplió
+
+    $state = Get-InstallState
+    $state.Mode = $Modo
+
+    # ----------------------------------------------------------------------------------- 1. requisitos
+    Write-Step '1/9  Comprobando el equipo'
+    $build = [Environment]::OSVersion.Version.Build
+    if (-not [Environment]::Is64BitOperatingSystem -or $build -lt 19041) {
+        throw 'Se necesita Windows 10 (versión 2004 o posterior, 64 bits) o Windows 11.'
+    }
+    Write-Ok "Windows compilación $build"
+
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+    if (-not $cs.HypervisorPresent -and -not $cpu.VirtualizationFirmwareEnabled) {
+        throw 'La virtualización está desactivada. Entra a la BIOS/UEFI del equipo y activa "Intel VT-x / Virtualization Technology" (o "SVM Mode" en AMD); luego vuelve a ejecutar el instalador.'
+    }
+    Write-Ok 'Virtualización disponible'
+
+    $ramGb = [math]::Round($cs.TotalPhysicalMemory / 1GB, 1)
+    if ($ramGb -lt 4) { Write-Warn2 "Solo hay $ramGb GB de memoria. Se recomiendan 8 GB; la aplicación puede ir lenta." } else { Write-Ok "$ramGb GB de memoria" }
+
+    $drive = (Get-Item $script:AppDir).PSDrive
+    $freeGb = [math]::Round($drive.Free / 1GB, 1)
+    if ($freeGb -lt 15) { throw "Quedan solo $freeGb GB libres en $($drive.Name):. Se necesitan al menos 15 GB (Docker, la base de datos y los documentos)." }
+    Write-Ok "$freeGb GB libres en $($drive.Name):"
+
+    $offlineDocker = Test-Path (Join-Path $script:AppDir 'prereqs\Docker Desktop Installer.exe')
+    $dockerInstalled = (Test-Path (Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe')) -or (Test-DockerReady)
+    try { [void][Net.Dns]::GetHostAddresses('registry-1.docker.io'); Write-Ok 'Conexión a Internet disponible' }
+    catch { throw 'No hay conexión a Internet. Es necesaria durante la instalación (para descargar Docker y construir la aplicación). Después, el servidor funciona sin Internet.' }
+
+    # ----------------------------------------------------------------------------------- 2. datos del administrador
+    $admin = $null
+    if (-not $state.AdminCreated) {
+        Write-Step '2/9  Cuenta del administrador'
+        $admin = Read-AdminCredentials $state.AdminEmail
+        $state.AdminEmail = $admin.Email
+        Save-InstallState $state
+    } else { Write-Step '2/9  Cuenta del administrador'; Write-Ok "Ya existe ($($state.AdminEmail))" }
+
+    # ----------------------------------------------------------------------------------- 3. WSL2
+    Write-Step '3/9  Preparando WSL2 (requisito de Docker)'
+    $needReboot = $false
+    foreach ($feature in 'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform') {
+        $f = Get-WindowsOptionalFeature -Online -FeatureName $feature -ErrorAction SilentlyContinue
+        if ($f -and $f.State -eq 'Enabled') { Write-Ok "$feature ya activado"; continue }
+        Write-Host "    Activando $feature ..."
+        $r = Enable-WindowsOptionalFeature -Online -FeatureName $feature -All -NoRestart -ErrorAction Stop
+        if ($r.RestartNeeded) { $needReboot = $true }
+    }
+    if ($needReboot) { Request-Reboot $state 'activar WSL2' }
+    & wsl.exe --update 2>&1 | Out-Null
+    & wsl.exe --set-default-version 2 2>&1 | Out-Null
+    Write-Ok 'WSL2 listo'
+
+    # ----------------------------------------------------------------------------------- 4. Docker Desktop
+    Write-Step '4/9  Docker Desktop'
+    if (-not $dockerInstalled) {
+        $installer = Get-DockerInstaller
+        $sig = Get-AuthenticodeSignature -FilePath $installer
+        if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Docker') {
+            throw "El instalador de Docker no tiene una firma digital válida de Docker Inc. (estado: $($sig.Status)). Se detiene por seguridad."
+        }
+        Write-Ok 'Firma digital de Docker verificada'
+        Write-Host '    Instalando Docker Desktop (unos minutos)...'
+        $p = Start-Process -FilePath $installer -ArgumentList 'install', '--quiet', '--accept-license', '--backend=wsl-2' -Wait -PassThru
+        if ($p.ExitCode -ne 0) { throw "La instalación de Docker Desktop terminó con código $($p.ExitCode). Revisa el registro: $transcript" }
+        Write-Ok 'Docker Desktop instalado'
+        Request-Reboot $state 'terminar de instalar Docker Desktop'
+    } else { Write-Ok 'Docker Desktop ya está instalado' }
+
+    Start-DockerDesktop
+    if (-not (Wait-DockerReady 900)) {
+        throw 'Docker Desktop no llegó a iniciar. Ábrelo desde el menú Inicio, acepta lo que pida, espera a que diga "Engine running" y vuelve a ejecutar el instalador.'
+    }
+    Write-Ok 'Docker está funcionando'
+
+    # ----------------------------------------------------------------------------------- 5. configuración
+    Write-Step '5/9  Configuración y claves'
+    $prev = Read-EnvFile
+    $ports = Select-Ports $Modo $prev
+    if (-not $ports) { throw 'Los puertos 80/443 y 8080/8443 están ocupados por otros programas. Ciérralos o libéralos y vuelve a ejecutar el instalador.' }
+    $ips = Get-LanIPs
+    if (-not $ips) { Write-Warn2 'No se detectó una IP de red local. ¿Está el equipo conectado al router? Se usará solo "localhost"; corrige con "phr.ps1 ip" cuando haya red.' }
+    $net = Get-NetworkConfig $Modo $ips $ports.Http $ports.Https
+
+    $secret = if ($prev['APP_SECRET_KEY'] -and $prev['APP_SECRET_KEY'].Length -ge 32) { $prev['APP_SECRET_KEY'] } else { New-RandomString 64 }
+    $pgpass = if ($prev['POSTGRES_PASSWORD'] -and $prev['POSTGRES_PASSWORD'] -match '^[A-Za-z0-9]{16,}$') { $prev['POSTGRES_PASSWORD'] } else { New-RandomString 28 }
+    $backupKey = if ($prev['BACKUP_PASSPHRASE'] -and $prev['BACKUP_PASSPHRASE'].Length -ge 20) { $prev['BACKUP_PASSPHRASE'] } else { New-RandomString 32 }
+    $firstTimeKey = -not ($prev['BACKUP_PASSPHRASE'] -and $prev['BACKUP_PASSPHRASE'].Length -ge 20)
+    $secure = if ($Modo -eq 'https') { 'true' } else { 'false' }
+
+    $envText = @"
+# Generado por el instalador de PHR Contable ($(Get-Date -Format 'yyyy-MM-dd HH:mm')). NO lo compartas: contiene las claves.
+# Si lo pierdes, la base de datos existente deja de ser accesible. Haz copia de este archivo junto con las copias de seguridad.
+APP_ENV=production
+LAN_MODE=true
+PHR_MODE=$Modo
+APP_SECRET_KEY=$secret
+DATABASE_URL=postgresql+psycopg://phr:$pgpass@db:5432/phr_contable
+STORAGE_ROOT=./storage
+SESSION_COOKIE_SECURE=$secure
+ALLOWED_ORIGINS=$($net.Origins)
+
+MAX_UPLOAD_SIZE=31457280
+MAX_SCAN_PAGES=20
+MAX_REQUEST_SIZE=36700160
+SESSION_IDLE_MINUTES=180
+SESSION_MAX_DAYS=30
+LOGIN_MAX_FAILURES=5
+LOGIN_LOCKOUT_MINUTES=15
+RATE_LIMIT_ENABLED=true
+RATE_LIMIT_API_PER_MIN=600
+RATE_LIMIT_UPLOAD_PER_MIN=30
+RATE_LIMIT_EXPORT_PER_MIN=60
+LOG_LEVEL=INFO
+
+POSTGRES_USER=phr
+POSTGRES_PASSWORD=$pgpass
+POSTGRES_DB=phr_contable
+
+# Red local
+HTTP_PORT=$($ports.Http)
+HTTPS_PORT=$($ports.Https)
+LAN_HOSTS=$($net.LanHosts)
+LAN_PRIMARY_URL=$($net.PrimaryUrl)
+
+# Copias de seguridad
+BACKUP_PASSPHRASE=$backupKey
+BACKUP_KEEP_DAYS=14
+BACKUP_KEEP_MIN=3
+BACKUP_STALE_HOURS=36
+"@
+    Write-TextUtf8 $script:EnvPath $envText
+    Protect-EnvFile
+    Write-Ok "Archivo .env listo (claves aleatorias, accesible solo para administradores)"
+    Write-Ok "Dirección principal: $($net.PrimaryUrl)"
+
+    # ----------------------------------------------------------------------------------- 6. firewall
+    Write-Step '6/9  Firewall de Windows (solo red local)'
+    Remove-NetFirewallRule -DisplayName $script:FirewallRule -ErrorAction SilentlyContinue
+    $fwPorts = if ($Modo -eq 'https') { @($ports.Http, $ports.Https) } else { @($ports.Http) }
+    New-NetFirewallRule -DisplayName $script:FirewallRule -Direction Inbound -Action Allow -Protocol TCP `
+        -LocalPort $fwPorts -Profile Any -RemoteAddress LocalSubnet | Out-Null
+    Write-Ok "Puertos $($fwPorts -join ', ') abiertos únicamente para dispositivos de tu misma red (no desde Internet)"
+
+    # ----------------------------------------------------------------------------------- 7. construir y arrancar
+    Write-Step '7/9  Construyendo e iniciando la aplicación (la primera vez descarga ~1 GB: 5 a 15 minutos)'
+    Invoke-Compose @('up', '-d', '--build')
+    if ($LASTEXITCODE -ne 0) { throw "No se pudo construir/arrancar la aplicación (código $LASTEXITCODE). Revisa el registro: $transcript" }
+    if (-not (Wait-AppHealthy 360)) {
+        Invoke-Compose @('logs', '--tail=40', 'app')
+        throw 'La aplicación no llegó a estar saludable. Arriba se ven sus últimos mensajes.'
+    }
+    Write-Ok 'Aplicación y base de datos en marcha (las migraciones se aplicaron solas)'
+
+    # ----------------------------------------------------------------------------------- 8. administrador y certificado
+    Write-Step '8/9  Administrador y certificado'
+    if ($admin) {
+        $docker = Get-DockerExe
+        $plain = ConvertTo-PlainText $admin.Password
+        $oldEnc = $OutputEncoding
+        $OutputEncoding = New-Object Text.UTF8Encoding($false)
+        Push-Location $script:AppDir
+        try {
+            $out = $plain | & $docker compose -f compose.yaml -f (Get-OverlayFile $Modo) exec -T app python -m scripts.create_admin --email $admin.Email --password-stdin 2>&1
+            $code = $LASTEXITCODE
+        } finally { Pop-Location; $OutputEncoding = $oldEnc; $plain = $null }
+        $outText = ($out | ForEach-Object { "$_" }) -join ' '
+        if ($code -eq 0) { Write-Ok "Administrador creado: $($admin.Email)"; $state.AdminCreated = $true }
+        elseif ($outText -match 'Ya existe un administrador') { Write-Ok 'Ya había un administrador (se conserva).'; $state.AdminCreated = $true }
+        else { Write-Warn2 "No se pudo crear el administrador: $outText"; Write-Warn2 'Créalo después con:  windows\phr.ps1 clave' }
+        Save-InstallState $state
+    }
+
+    $certDir = Join-Path $script:AppDir 'certificado'
+    if ($Modo -eq 'https') {
+        New-Item -ItemType Directory -Path $certDir -Force | Out-Null
+        $rootFile = Join-Path $certDir 'PHR-Contable-CA.crt'
+        if (Export-CaddyRoot $rootFile 150) {
+            $imported = Import-Certificate -FilePath $rootFile -CertStoreLocation 'Cert:\LocalMachine\Root'
+            $state.RootThumbprint = $imported.Thumbprint
+            $fp = Update-CertificatePage $rootFile $net.PrimaryUrl
+            Save-InstallState $state
+            Write-Ok 'Certificado instalado en este PC (Edge y Chrome ya confían en el servidor)'
+            Write-Host "    Huella SHA-256: $fp"
+        } else {
+            Write-Warn2 'No se pudo obtener el certificado de Caddy. Prueba más tarde con:  windows\phr.ps1 certificado'
+        }
+    } else { Write-Ok 'Modo HTTP: no se necesita certificado' }
+
+    # ----------------------------------------------------------------------------------- 9. tareas programadas y primera copia
+    Write-Step '9/9  Copias diarias, vigilancia de la IP y primera copia de seguridad'
+    $me = "$env:USERDOMAIN\$env:USERNAME"
+    $psExe = 'powershell.exe'
+    $phr = Join-Path $script:AppDir 'windows\phr.ps1'
+    $principal = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited
+
+    $a1 = New-ScheduledTaskAction -Execute $psExe -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$phr`" respaldo-silencioso"
+    $t1 = New-ScheduledTaskTrigger -Daily -At '3:00AM'
+    $s1 = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+    Register-ScheduledTask -TaskName $script:TaskBackup -Action $a1 -Trigger $t1 -Settings $s1 -Principal $principal -Force | Out-Null
+    Write-Ok 'Copia de seguridad cifrada diaria a las 3:00 (si el PC está apagado, se hace al encenderlo)'
+
+    $a2 = New-ScheduledTaskAction -Execute $psExe -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$phr`" revisar-ip"
+    $t2 = New-ScheduledTaskTrigger -AtLogOn -User $me
+    $t2.Delay = 'PT1M'
+    $s2 = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+    Register-ScheduledTask -TaskName $script:TaskIp -Action $a2 -Trigger $t2 -Settings $s2 -Principal $principal -Force | Out-Null
+    Write-Ok 'Si el router cambia la IP del servidor, el certificado se actualiza solo al iniciar sesión'
+
+    Write-Host '    Haciendo la primera copia de seguridad y comprobando que se puede restaurar...'
+    Invoke-Compose @('--profile', 'tools', 'run', '--rm', '-T', 'backup')
+    if ($LASTEXITCODE -eq 0) {
+        Invoke-Compose @('--profile', 'tools', 'run', '--rm', '-T', 'verify')
+        if ($LASTEXITCODE -eq 0) { Write-Ok 'Copia creada y restauración verificada' }
+        else { Write-Warn2 'La copia se creó pero la verificación falló. Ejecuta "windows\phr.ps1 verificar" y revisa el mensaje.' }
+    } else { Write-Warn2 'No se pudo crear la primera copia. Ejecuta "windows\phr.ps1 respaldo" y revisa el mensaje.' }
+
+    # Clave de las copias: se deja en el escritorio para que la guarden FUERA del servidor.
+    if ($firstTimeKey) {
+        $desk = [Environment]::GetFolderPath('Desktop')
+        $keyFile = Join-Path $desk 'CLAVE-DE-COPIAS-PHR-Contable.txt'
+        $keyText = @"
+CLAVE DE LAS COPIAS DE SEGURIDAD DE PHR CONTABLE
+=================================================
+Creada: $(Get-Date -Format 'yyyy-MM-dd HH:mm')
+
+$backupKey
+
+QUÉ HACER CON ESTE ARCHIVO:
+1. Guárdala FUERA de este PC (gestor de contraseñas, USB guardado en un lugar seguro o impresa).
+2. Después BORRA este archivo del escritorio.
+
+Sin esta clave las copias NO se pueden restaurar (si el PC se daña, no recuperarás nada).
+Con esta clave y una copia, cualquiera puede leer tus datos: no la compartas.
+"@
+        Write-TextUtf8 $keyFile $keyText
+        Write-Warn2 "Se guardó la clave de las copias en tu escritorio: $keyFile"
+    }
+
+    $state.Installed = (Get-Date).ToString('s')
+    Save-InstallState $state
+
+    # ----------------------------------------------------------------------------------- resumen
+    Write-Host ''
+    Write-Host '=====================================================' -ForegroundColor Green
+    Write-Host '   INSTALACIÓN TERMINADA' -ForegroundColor Green
+    Write-Host '=====================================================' -ForegroundColor Green
+    Write-Host ''
+    Write-Host 'Desde ESTE PC:' -ForegroundColor White
+    $localUrl = @($net.AllUrls | Where-Object { $_ -like '*localhost*' })[0]
+    Write-Host "    $localUrl"
+    Write-Host ''
+    Write-Host 'Desde el CELULAR o cualquier equipo de la misma red wifi:' -ForegroundColor White
+    foreach ($u in $net.AllUrls) { Write-Host "    $u" }
+    if ($Modo -eq 'https') {
+        $certSuffix = if ($ports.Http -eq 80) { '' } else { ":$($ports.Http)" }
+        Write-Host ''
+        Write-Host 'Primera vez en cada celular: abre esta dirección para instalar el certificado (una sola vez):' -ForegroundColor White
+        Write-Host "    http://$($net.PrimaryIp)$certSuffix/certificado" -ForegroundColor Yellow
+    } else {
+        Write-Host ''
+        Write-Warn2 'Modo HTTP: la cámara del escáner no funciona en el celular y los datos viajan sin cifrar por tu red.'
+    }
+    Write-Host ''
+    Write-Host 'Recomendado: reserva esta IP para el PC en tu router ("reserva DHCP") para que no cambie.'
+    Write-Host "Guía de uso: $(Join-Path $script:AppDir 'README-USUARIO.md')"
+    Write-Host "Registro de la instalación: $transcript"
+    Write-Host ''
+    try { Start-Process $net.PrimaryUrl } catch { }
+}
+catch {
+    Write-Host ''
+    Write-Err $_.Exception.Message
+    Write-Host "Registro completo: $transcript" -ForegroundColor Yellow
+    Write-Host 'Corrige lo indicado y vuelve a ejecutar el instalador: no pierde lo ya hecho.' -ForegroundColor Yellow
+    try { Stop-Transcript | Out-Null } catch { }
+    Read-Host 'Pulsa Enter para cerrar'
+    exit 1
+}
+try { Stop-Transcript | Out-Null } catch { }
+Read-Host 'Pulsa Enter para cerrar'

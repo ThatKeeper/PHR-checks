@@ -1,0 +1,63 @@
+# Servidor local por HTTPS SIN dominio. Se usa con compose.lan-https.yaml.
+#
+# - `local_certs`: todos los certificados los emite la CA interna de Caddy (no Let's Encrypt, que exige dominio público).
+# - LAN_HOSTS (.env) lista las direcciones por las que se entra, p. ej. "https://192.168.1.50 https://localhost".
+#   Cada IP/nombre queda dentro del certificado; si la IP del servidor cambia hay que actualizarlo (windows\phr.ps1 ip).
+# - El puerto 80 no sirve la aplicación: redirige a HTTPS y ofrece la CA pública (root.crt) para instalarla en los dispositivos.
+{
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$LAN_HOSTS} {
+	encode zstd gzip
+
+	# Debe coincidir con MAX_REQUEST_SIZE de la aplicación (35 MiB).
+	request_body {
+		max_size 35MB
+	}
+
+	header {
+		-Server
+		X-Robots-Tag "noindex, nofollow"
+	}
+
+	reverse_proxy app:8000 {
+		health_uri /api/v1/health
+		health_interval 30s
+		transport http {
+			response_header_timeout 120s   # generar un PDF de 20 páginas puede tardar
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
+
+http:// {
+	# Solo el certificado RAÍZ público (nunca la clave privada): la ruta es fija, no admite recorrer carpetas.
+	handle /certificado/PHR-Contable-CA.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=PHR-Contable-CA.crt"
+		file_server
+	}
+
+	# Página con las instrucciones para el celular (la genera el instalador con la huella del certificado).
+	handle /certificado {
+		root * /srv/lan
+		rewrite * /certificado.html
+		file_server
+	}
+
+	handle {
+		redir https://{host}:{$HTTPS_PORT}{uri} 308
+	}
+}
