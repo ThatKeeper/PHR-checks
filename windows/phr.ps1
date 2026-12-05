@@ -52,10 +52,10 @@ function Update-LanAddresses {
     $net = Get-NetworkConfig $mode $ips ([int]$e['HTTP_PORT']) ([int]$e['HTTPS_PORT'])
     $oldSet = (($e['LAN_HOSTS'] -split '\s+') | Sort-Object) -join ' '
     $newSet = (($net.LanHosts -split '\s+') | Sort-Object) -join ' '
-    if ($oldSet -eq $newSet) { Write-Ok 'La IP no cambió.'; Show-Urls; return }
+    if ($oldSet -eq $newSet -and $e['LAN_PRIMARY_IP'] -eq $net.PrimaryIp) { Write-Ok 'La IP no cambió.'; Show-Urls; return }
 
-    Write-Host "La IP del servidor cambió: ahora es $($net.PrimaryIp)" -ForegroundColor Yellow
-    Set-EnvValues @{ LAN_HOSTS = $net.LanHosts; ALLOWED_ORIGINS = $net.Origins; LAN_PRIMARY_URL = $net.PrimaryUrl }
+    Write-Host "Actualizando la configuración de red del servidor (IP principal: $($net.PrimaryIp))" -ForegroundColor Yellow
+    Set-EnvValues @{ LAN_HOSTS = $net.LanHosts; ALLOWED_ORIGINS = $net.Origins; LAN_PRIMARY_URL = $net.PrimaryUrl; LAN_PRIMARY_IP = $net.PrimaryIp }
     Start-DockerDesktop
     if (-not (Wait-DockerReady 300)) { Write-Err 'Docker no está listo; vuelve a ejecutar "phr.ps1 ip" cuando arranque.'; return }
     Invoke-Compose @('up', '-d')
@@ -117,6 +117,7 @@ switch ($Comando.ToLower()) {
         if (-not (Test-IsAdmin)) { Write-Err 'Ejecuta este comando como administrador.'; exit 1 }
         foreach ($t in $script:TaskBackup, $script:TaskIp, $script:TaskResume) { Remove-ScheduledTaskSafe $t }
         Remove-NetFirewallRule -DisplayName $script:FirewallRule -ErrorAction SilentlyContinue
+        Remove-Item -Path (Join-Path $script:AppDir '.install-admin.dat') -Force -ErrorAction SilentlyContinue
         $st = Get-InstallState
         if ($st.RootThumbprint) { Remove-Item -Path ("Cert:\LocalMachine\Root\" + $st.RootThumbprint) -ErrorAction SilentlyContinue }
         if (Test-DockerReady) { Invoke-Compose @('down') }   # sin -v: la base de datos y los documentos NO se borran

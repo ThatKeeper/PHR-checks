@@ -17,6 +17,7 @@ def test_https_caddyfile_uses_internal_ca_and_no_domain():
     assert "local_certs" in c and "{$LAN_HOSTS}" in c
     assert "acme" not in c.lower() and "{$APP_DOMAIN}" not in c      # sin Let's Encrypt ni dominio
     assert "auto_https disable_redirects" in c                         # el redireccionamiento lo hacemos nosotros (puerto personalizado)
+    assert "default_sni {$LAN_PRIMARY_IP}" in c                        # sin SNI (acceso por IP) Caddy fallaría con ERR_SSL_PROTOCOL_ERROR
     assert "redir https://{host}:{$HTTPS_PORT}{uri}" in c
 
 
@@ -76,3 +77,17 @@ def test_lan_host_list_never_contains_host_port():
     # Caddy escucha siempre en 80/443 DENTRO del contenedor: si LAN_HOSTS llevara el puerto del anfitrión, el sitio quedaría inalcanzable.
     lib = _read("windows/lib.ps1")
     assert '$names | ForEach-Object { "https://$_" }' in lib
+
+
+def test_setup_exe_runs_powershell_hidden_inside_its_own_window():
+    iss = _read("installer/PHR-Contable-Setup.iss")
+    assert "-WindowStyle Hidden" in iss and "SW_HIDE" in iss and "-Ventana" in iss     # sin consola visible
+    assert "TNewMemo" in iss and "NeedRestart" in iss and "/RESUME=1" in _read("windows/instalar.ps1")
+    assert ".install-admin.dat" in iss and "S-1-5-32-544" in iss                         # el archivo con la contraseña se protege y no se empaqueta
+    assert "[Run]" not in iss                                                            # ya no se abre ninguna ventana de PowerShell
+
+
+def test_ventana_mode_never_asks_questions_on_the_console():
+    s = _read("windows/instalar.ps1")
+    assert "if (-not $Ventana) { Read-Host" in s and "if (-not $Ventana) { Clear-Host }" in s
+    assert "Write-Result 'REBOOT'" in s and "Write-Result 'ERROR'" in s and "Write-Result 'OK'" in s

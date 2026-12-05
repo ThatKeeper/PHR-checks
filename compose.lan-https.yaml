@@ -11,6 +11,7 @@ services:
     environment:
       HTTPS_PORT: ${HTTPS_PORT:-443}
       LAN_HOSTS: ${LAN_HOSTS:-https://localhost}
+      LAN_PRIMARY_IP: ${LAN_PRIMARY_IP:-localhost}
     volumes:
       - ./deploy/Caddyfile.lan-https:/etc/caddy/Caddyfile:ro
       - ./deploy/lan:/srv/lan:ro

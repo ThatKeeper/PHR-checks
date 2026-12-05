@@ -12,6 +12,26 @@ $script:TaskIp     = 'PHR-Contable-Revisar-IP'
 $script:FirewallRule = 'PHR Contable (HTTP/HTTPS)'
 
 # ----------------------------------------------------------------------------------------------- mensajes
+# Modo "ventana" (setup.exe): todo lo que se escribe con Write-Host se copia, en ANSI, a $script:GuiLog para que el asistente
+# lo muestre en su propia ventana. Sin ese modo, Write-Host se comporta exactamente igual que siempre.
+$script:GuiLog = $null
+$script:Ansi = [Text.Encoding]::GetEncoding(1252)
+
+function Write-Host {
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0, ValueFromRemainingArguments = $true)][object[]]$Object,
+        [object]$ForegroundColor, [object]$BackgroundColor, [switch]$NoNewline, [object]$Separator
+    )
+    $sep = if ($null -ne $Separator) { [string]$Separator } else { ' ' }
+    $text = (@($Object) | ForEach-Object { "$_" }) -join $sep
+    if ($script:GuiLog) { try { [IO.File]::AppendAllText($script:GuiLog, $text + "`r`n", $script:Ansi) } catch { } }
+    $p = @{}
+    if ($null -ne $ForegroundColor) { $p['ForegroundColor'] = $ForegroundColor }
+    if ($null -ne $BackgroundColor) { $p['BackgroundColor'] = $BackgroundColor }
+    Microsoft.PowerShell.Utility\Write-Host -Object $text -NoNewline:$NoNewline @p
+}
+
 function Write-Step([string]$Text) { Write-Host ''; Write-Host "==> $Text" -ForegroundColor Cyan }
 function Write-Ok([string]$Text)   { Write-Host "    [OK] $Text" -ForegroundColor Green }
 function Write-Warn2([string]$Text){ Write-Host "    [AVISO] $Text" -ForegroundColor Yellow }
@@ -48,11 +68,13 @@ function Start-DockerDesktop {
 }
 
 function Wait-DockerReady([int]$TimeoutSeconds = 600) {
-    $limit = (Get-Date).AddSeconds($TimeoutSeconds)
-    $shown = $false
-    while ((Get-Date) -lt $limit) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $next = 15
+    $first = $true
+    while ($sw.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
         if (Test-DockerReady) { return $true }
-        if (-not $shown) { Write-Host '    Esperando a que Docker Desktop termine de arrancar (la primera vez puede tardar varios minutos)...'; $shown = $true }
+        if ($first) { Write-Host '    Esperando a que Docker Desktop termine de arrancar (la primera vez puede tardar varios minutos)...'; $first = $false }
+        if ($sw.Elapsed.TotalSeconds -ge $next) { Write-Host ("    ... Docker arrancando ({0:mm\:ss} transcurridos)" -f $sw.Elapsed) -ForegroundColor DarkGray; $next += 15 }
         Start-DockerDesktop
         Start-Sleep -Seconds 5
     }
@@ -233,7 +255,7 @@ function Update-CertificatePage([string]$CertFile, [string]$AppUrl) {
 
 # ----------------------------------------------------------------------------------------------- estado de la instalacion
 function Get-InstallState {
-    $st = [pscustomobject]@{ Mode = 'https'; AdminEmail = ''; AdminCreated = $false; RootThumbprint = ''; Installed = '' }
+    $st = [pscustomobject]@{ Mode = 'https'; AdminEmail = ''; AdminCreated = $false; RootThumbprint = ''; Installed = ''; RebootCount = 0 }
     if (Test-Path $script:StatePath) {
         try {
             $saved = Get-Content $script:StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -248,5 +270,162 @@ function Save-InstallState($State) {
 }
 
 function Remove-ScheduledTaskSafe([string]$Name) {
-    try { Unregister-ScheduledTask -TaskName $Name -Confirm:$false -ErrorAction Stop } catch { }
+    # Solo si existe: así no se genera un error "terminante" (Start-Transcript lo anota aunque se capture).
+    if (Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $Name -Confirm:$false -ErrorAction SilentlyContinue
+    }
+}
+
+# ----------------------------------------------------------------------------------------------- compatibilidad y progreso visible
+function Get-InteractiveUser {
+    # Usuario que tiene la sesión abierta (puede diferir del administrador que aceptó el aviso UAC).
+    try { $u = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).UserName; if ($u) { return $u } } catch { }
+    return "$env:USERDOMAIN\$env:USERNAME"
+}
+
+function Disable-QuickEdit {
+    # Un clic dentro de la ventana de consola "congela" el script hasta pulsar Enter (modo Selección rápida): se desactiva.
+    try {
+        Add-Type -Namespace PhrWin -Name Con -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern System.IntPtr GetStdHandle(int h);
+[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(System.IntPtr h, out uint m);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(System.IntPtr h, uint m);
+'@ -ErrorAction Stop
+        $h = [PhrWin.Con]::GetStdHandle(-10)
+        [uint32]$mode = 0
+        if ([PhrWin.Con]::GetConsoleMode($h, [ref]$mode)) {
+            [int64]$m = $mode
+            if ($m -band 0x40) { $m -= 0x40 }          # quita ENABLE_QUICK_EDIT_MODE
+            if (-not ($m -band 0x80)) { $m += 0x80 }   # exige ENABLE_EXTENDED_FLAGS
+            [void][PhrWin.Con]::SetConsoleMode($h, [uint32]$m)
+        }
+    } catch { }
+}
+
+function Disable-SystemSleep {
+    # Evita que Windows se suspenda a mitad de la instalación (solo mientras este script corre; no cambia ajustes del sistema).
+    try {
+        Add-Type -Namespace PhrWin -Name Pwr -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);' -ErrorAction Stop
+        [void][PhrWin.Pwr]::SetThreadExecutionState([uint32]2147483649)   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    } catch { }
+}
+
+function Test-PendingReboot {
+    foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending',
+                   'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') {
+        if (Test-Path $k) { return $true }
+    }
+    return $false
+}
+
+function Wait-ProcessVisible($Process, [string]$Label, [int]$TimeoutMinutes = 30) {
+    # Espera un proceso mostrando cada 15 s que sigue vivo (así nunca parece "trabado"). $false si se agotó el tiempo.
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $next = 15
+    while (-not $Process.HasExited) {
+        Start-Sleep -Seconds 2
+        if ($sw.Elapsed.TotalSeconds -ge $next) {
+            Write-Host ("    ... {0}: sigue en curso ({1:mm\:ss} transcurridos)" -f $Label, $sw.Elapsed) -ForegroundColor DarkGray
+            $next += 15
+        }
+        if ($sw.Elapsed.TotalMinutes -ge $TimeoutMinutes) { try { $Process.Kill() } catch { }; return $false }
+    }
+    return $true
+}
+
+function Read-NewText([string]$Path, [ref]$Pos) {
+    try {
+        $fs = New-Object IO.FileStream($Path, 'Open', 'Read', 'ReadWrite')
+        try {
+            if ($fs.Length -le $Pos.Value) { return '' }
+            $null = $fs.Seek($Pos.Value, 'Begin')
+            $buf = New-Object byte[] ($fs.Length - $Pos.Value)
+            $n = $fs.Read($buf, 0, $buf.Length)
+            $Pos.Value += $n
+            $enc = [Text.Encoding]::GetEncoding([Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage)
+            return ($enc.GetString($buf, 0, $n) -replace "`0", '')   # wsl.exe escribe UTF-16: se quitan los NUL
+        } finally { $fs.Dispose() }
+    } catch { return '' }
+}
+
+function Write-ToolLines([string]$Text, [ref]$LastDecile, [ref]$LastLine) {
+    foreach ($l in ($Text -split '[\r\n]+')) {
+        $t = $l.Trim()
+        if (-not $t) { continue }
+        if ($t -match '(\d{1,3})(?:[.,]\d+)?\s*%') {   # barras de progreso de DISM: solo se muestra cada 10 %
+            $d = [math]::Floor([int]$Matches[1] / 10)
+            if ($d -eq $LastDecile.Value) { continue }
+            $LastDecile.Value = $d
+        }
+        if ($t -eq $LastLine.Value) { continue }
+        $LastLine.Value = $t
+        Write-Host "      $t"
+    }
+}
+
+function Invoke-Visible([string]$Exe, [string[]]$ArgList, [string]$Label, [int]$TimeoutMinutes = 15, [int]$StallMinutes = 0) {
+    # Ejecuta un programa y MUESTRA su salida en vivo (consola o ventana del setup). Devuelve su código de salida, o $null si se agotó el tiempo.
+    $out = [IO.Path]::GetTempFileName(); $err = [IO.Path]::GetTempFileName()
+    try {
+        $p = Start-Process -FilePath $Exe -ArgumentList $ArgList -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+        $null = $p.Handle   # necesario para poder leer ExitCode después
+        $po = [int64]0; $pe = [int64]0; $dec = -1; $last = ''
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $next = 15; $lastChange = Get-Date
+        $script:VisibleStalled = $false
+        while (-not $p.HasExited) {
+            Start-Sleep -Milliseconds 1500
+            $t1 = Read-NewText $out ([ref]$po); $t2 = Read-NewText $err ([ref]$pe)
+            if ($t1 -or $t2) { $lastChange = Get-Date }
+            Write-ToolLines $t1 ([ref]$dec) ([ref]$last)
+            Write-ToolLines $t2 ([ref]$dec) ([ref]$last)
+            $quiet = ((Get-Date) - $lastChange).TotalMinutes
+            if ($sw.Elapsed.TotalSeconds -ge $next) {
+                $extra = if ($quiet -ge 1) { (' - sin cambios desde hace {0:N0} min' -f $quiet) } else { '' }
+                Write-Host ("    ... {0}: sigue en curso ({1:mm\:ss} transcurridos{2})" -f $Label, $sw.Elapsed, $extra) -ForegroundColor DarkGray
+                $next += 15
+            }
+            if ($StallMinutes -gt 0 -and $quiet -ge $StallMinutes) {   # sin ninguna salida nueva: está bloqueado
+                Write-Warn2 "$Label no avanza desde hace $StallMinutes minutos: se cancela."
+                & taskkill.exe /f /t /pid $p.Id 2>&1 | Out-Null
+                Get-Process -Name DismHost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                $script:VisibleStalled = $true
+                return $null
+            }
+            if ($sw.Elapsed.TotalMinutes -ge $TimeoutMinutes) { & taskkill.exe /f /t /pid $p.Id 2>&1 | Out-Null; return $null }
+        }
+        $p.WaitForExit()
+        Write-ToolLines (Read-NewText $out ([ref]$po)) ([ref]$dec) ([ref]$last)
+        Write-ToolLines (Read-NewText $err ([ref]$pe)) ([ref]$dec) ([ref]$last)
+        return $p.ExitCode
+    } finally { Remove-Item -Path $out, $err -Force -ErrorAction SilentlyContinue }
+}
+
+function Invoke-ComposeLive([string[]]$ComposeArgs) {
+    # Como Invoke-Compose, pero cada línea de salida pasa por Write-Host (así también se ve en la ventana del setup).
+    $docker = Get-DockerExe
+    $overlay = Get-OverlayFile (Get-CurrentMode)
+    Push-Location $script:AppDir
+    try { & $docker compose -f compose.yaml -f $overlay @ComposeArgs 2>&1 | ForEach-Object { Write-Host "      $_" } }
+    finally { Pop-Location }
+}
+
+function Add-DockerUsers {
+    # Docker Desktop solo deja usarlo a los miembros del grupo docker-users.
+    foreach ($u in @((Get-InteractiveUser), "$env:USERDOMAIN\$env:USERNAME") | Select-Object -Unique) {
+        try { Add-LocalGroupMember -Group 'docker-users' -Member $u -ErrorAction Stop } catch { }
+    }
+}
+
+function Repair-ServicingServices {
+    # Los Windows "optimizados/recortados" suelen dejar desactivados los servicios que DISM necesita para activar funciones;
+    # entonces DISM se queda eternamente en un porcentaje. Se dejan en Manual y se arrancan.
+    $names = 'TrustedInstaller', 'cryptsvc', 'wuauserv', 'bits', 'msiserver'
+    foreach ($n in $names) {
+        try {
+            $svc = Get-Service -Name $n -ErrorAction Stop
+            $mode = (Get-CimInstance Win32_Service -Filter "Name='$n'" -ErrorAction Stop).StartMode
+            if ($mode -eq 'Disabled') { Set-Service -Name $n -StartupType Manual -ErrorAction Stop; Write-Host "    Servicio $n estaba desactivado: se dejó en Manual." }
+            if (($n -in @('TrustedInstaller', 'cryptsvc')) -and $svc.Status -ne 'Running') { Start-Service -Name $n -ErrorAction SilentlyContinue }
+        } catch { }
+    }
 }

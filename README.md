@@ -1,237 +1,198 @@
-# PHR Contable — Guía de uso
+# PHR Contable — Fases 1 a 6
 
-Esta guía es para quien **usa** la aplicación día a día. Si necesitas instalarla o administrar el servidor, mira `docs/servidor-local.md`.
+> **Entrega para usuario final (Windows, servidor local):** ejecuta `installer\construir-instalador.bat` para generar `PHR-Contable-Setup.exe`
+> (o `INSTALAR.bat` directamente). Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Servidor local HTTP/HTTPS sin dominio: [`docs/servidor-local.md`](docs/servidor-local.md).
 
----
+Aplicación web de gestión contable para un administrador con varios clientes contables.
+Esta fase incluye: FastAPI + PostgreSQL + Alembic, login por correo, sesiones por dispositivo,
+protección CSRF, límite de intentos, layout (sidebar / drawer / encabezado), Docker Compose y Caddy.
 
-## 1. Cómo entrar
+**Fase 2** añade el esquema completo (clientes, transacciones, inventario, activos, pasivos, patrimonio,
+documentos, flujo de caja, cotizaciones, ajustes), el aislamiento por cliente, el archivado y la auditoría.
 
-PHR Contable funciona en un **PC servidor** (el equipo donde se instaló) y se usa desde el navegador, ya sea en ese mismo PC o desde un celular, tablet u otro computador **conectado a la misma red wifi**.
 
-| Desde dónde | Qué escribir en el navegador |
+## Decisiones confirmadas
+| Tema | Decisión |
 |---|---|
-| El PC servidor | Doble clic en el acceso **PHR Contable** del escritorio |
-| Celular u otro equipo | La dirección que mostró el instalador, por ejemplo `https://192.168.1.50` |
-
-Si no recuerdas la dirección: en el PC servidor, **Inicio → PHR Contable → Estado del servidor**.
-
-> **Importante:** el PC servidor debe estar **encendido y con la sesión de Windows iniciada**. Si está apagado, nadie puede entrar.
-
-### Primera vez en un celular (solo una vez por dispositivo)
-
-Para que el celular reconozca el servidor como seguro (y para poder usar la cámara del escáner):
-
-1. En el celular, conectado al **mismo wifi**, abre en el navegador: `http://` + la IP del servidor + `/certificado`
-   (por ejemplo `http://192.168.1.50/certificado`).
-2. Toca **Descargar certificado** y sigue los pasos de esa página (iPhone y Android).
-3. En el iPhone no olvides el paso final: **Ajustes → General → Información → Ajustes de confianza de certificados** y activar el certificado.
-4. Abre la dirección `https://…` de la aplicación. Ya no debe mostrar avisos.
-
-Si instalaste la versión simple **HTTP**, no hace falta nada de esto, pero la cámara del celular no funcionará (puedes tomar la foto con la app de cámara del teléfono e importarla).
-
-### Iniciar sesión
-
-Escribe tu **correo** y **contraseña** y pulsa **Iniciar sesión**.
-
-- La contraseña tiene mínimo **12 caracteres**.
-- Después de **5 intentos fallidos** el acceso se bloquea **15 minutos**.
-- Si pasas **3 horas sin usar** la aplicación, la sesión se cierra sola.
-- Puedes entrar desde varios dispositivos a la vez (por ejemplo PC y celular).
-
-¿Olvidaste la contraseña? En el PC servidor: **Inicio → PHR Contable → Cambiar contraseña del administrador**.
-
----
-
-## 2. Lo básico: cliente activo y período
-
-Esta aplicación está pensada para **llevar la contabilidad de varias empresas (clientes)**. Cada una guarda sus datos completamente separados.
-
-- **Cliente activo:** el selector de arriba. Casi todo lo que ves (ventas, compras, inventario, impuestos…) pertenece al cliente que tengas seleccionado. **Antes de registrar algo, confirma que el cliente correcto esté activo.**
-- **Período:** en las pantallas que lo usan hay un selector: *Este mes*, *Mes anterior*, *Este año*, *Año anterior*, *Todo el historial* o *Rango personalizado*. Solo cambia qué fechas se muestran y se suman.
-
-El menú lateral (en el celular, el botón de las tres rayas) tiene estas secciones:
-
-| Sección | Para qué sirve |
-|---|---|
-| **Dashboard** | Resumen del cliente: indicadores, gráficos y alertas |
-| **Clientes** | Las empresas que administras |
-| **Contabilidad** | Ventas, Compras, Gastos, Inventario, Activos fijos, Pasivos, Patrimonio |
-| **Finanzas** | Estados financieros y Flujo de caja |
-| **Impuestos DGII** | ITBIS, ISR estimado y archivos 606/607 |
-| **Documentos** | Archivo documental y Escáner |
-| **Cotizaciones** | Cotizaciones a clientes |
-| **Configuración** | Contraseña, dispositivos, parámetros fiscales, copias de seguridad |
-
----
-
-## 3. Paso a paso
-
-### 3.1 Crear un cliente
-
-1. **Clientes → Nuevo cliente.**
-2. Completa **Razón social**, **RNC o cédula** (9 u 11 dígitos; los guiones se aceptan), **Régimen tributario** (texto libre) y **Teléfono**. Correo y dirección son opcionales.
-3. Guarda y pulsa **Abrir cliente** (o usa **Abrir** en la fila) para dejarlo como cliente activo.
-
-Solo puede haber **un cliente activo por RNC**.
-
-**Archivar o eliminar:** *Archivar* esconde al cliente sin borrar nada y se puede *Restaurar* (marca «Ver archivados»). *Eliminar* es **definitivo**: si el cliente tiene datos, la aplicación te lo advierte y pide una segunda confirmación. No se puede deshacer; archiva si tienes dudas.
-
-### 3.2 Registrar ventas, compras y gastos
-
-**Contabilidad → Ventas / Compras / Gastos → Agregar…**
-
-| Campo | Qué poner |
-|---|---|
-| Fecha | Fecha del comprobante |
-| NCF | Número de comprobante (11 a 19 letras o números). Puede quedar vacío |
-| Cliente / Proveedor | Nombre de la contraparte (en ventas, tu cliente; en compras, el proveedor) |
-| RNC o cédula | De la contraparte |
-| Base imponible | Monto antes de ITBIS. **Usa un valor negativo para notas de crédito** |
-| Tratamiento del ITBIS | *Aplicar tasa de ITBIS*, *Exento de ITBIS* o *Indicar monto de ITBIS* |
-| Monto exento / retenido | Si aplica |
-
-El **ITBIS y el total los calcula la aplicación al guardar** (no se escriben a mano, salvo la opción «Indicar monto»). La tasa normal se define en **Configuración → Parámetros fiscales** (18 % por defecto).
-
-**Aviso de NCF repetido:** si registras un NCF que ya existe, la aplicación te **avisa**, pero te deja guardarlo (por si es correcto).
-
-Cada tabla muestra abajo los totales del período y tiene búsqueda por NCF o nombre. Los tres botones de cada fila permiten **editar**, **archivar** o **eliminar**.
-
-### 3.3 Inventario
-
-**Contabilidad → Inventario → Nuevo artículo.** Código (único entre los artículos activos del cliente), nombre, existencia, costo unitario y precio de venta. El valor de cada artículo es **existencia × costo**.
-
-> El inventario **no se descuenta solo** cuando registras una venta: actualiza la existencia manualmente.
-
-### 3.4 Activos fijos
-
-**Contabilidad → Activos fijos → Nuevo activo.** Indica nombre, fecha de adquisición, costo, vida útil en años y valor residual. La aplicación calcula la **depreciación en línea recta, por meses completos** hasta la fecha de corte del período.
-
-> Es depreciación **contable**. No es la depreciación fiscal por categorías de la DGII.
-
-### 3.5 Pasivos y patrimonio
-
-**Contabilidad → Pasivos / Patrimonio.** Cada partida lleva concepto, monto, fecha (opcional) y notas. Una partida **sin fecha** cuenta en cualquier fecha de corte.
-
-### 3.6 Flujo de caja
-
-**Finanzas → Flujo de caja → Registrar movimiento.** Indica fecha, si es **Entrada** o **Salida**, categoría, descripción y monto (**siempre positivo**; el tipo dice si entra o sale).
-
-> El flujo de caja solo incluye lo que **tú registras aquí**. Las ventas y compras **no** generan movimientos de caja automáticamente. El bloque «Referencia devengada» muestra lo facturado, pero **eso no es caja**.
-
-### 3.7 Estados financieros
-
-**Finanzas → Estados financieros.** Muestra el **Estado de resultados** y el **Balance general** del período.
-
-- Utilidad = ventas − compras − gastos − depreciación. Las compras se tratan como costo.
-- El **balance no se fuerza a cuadrar**: si hay diferencia, se muestra tal cual para que la revises.
-- **Exportar PDF** descarga el informe.
-
-### 3.8 Impuestos DGII
-
-**Impuestos DGII** resume, para el período elegido:
-
-- **ITBIS:** facturado, adelantado y el saldo a pagar o a favor.
-- **ISR estimado:** solo aparece si configuraste la tasa en **Configuración → Parámetros fiscales**. Es una **estimación**, no una declaración.
-- **Exportar 606 (compras y gastos) y 607 (ventas)** en archivos CSV.
-
-> ⚠️ **Los archivos 606 y 607 son PRELIMINARES.** No son el formato oficial validado por la DGII. Sirven de borrador; revísalos antes de usarlos. Las filas sin NCF (o sin RNC del proveedor en el 606) se omiten y la pantalla te avisa cuántas fueron.
-
-### 3.9 Cotizaciones
-
-**Cotizaciones → Nueva cotización.** Número, fechas, estado, impuesto (se escribe a mano) y las líneas de detalle; el subtotal y el total se calculan al guardar. En la fila, **Exportar PDF** genera el documento para enviar. *(Esta pantalla tiene una estructura provisional.)*
-
----
-
-## 4. Documentos
-
-### 4.1 Archivo documental
-
-**Documentos → Archivo documental.** Aquí guardas facturas, contratos y demás archivos **del cliente activo**.
-
-- **Subir documento:** puedes elegir varios a la vez (también arrastrándolos). Se aceptan **PDF, JPG, PNG, WEBP, Word (.docx) y Excel (.xlsx)**, de hasta **30 MB** cada uno. La aplicación revisa el contenido real del archivo; si no es lo que dice ser, lo rechaza.
-- **Buscar y filtrar** por categoría, tipo, clasificación, fecha o «Sin vincular a una transacción».
-- **Ver** (vista previa), **Descargar**, editar datos, **vincular a una transacción** (una factura puede enlazarse a la venta o compra correspondiente) o eliminar.
-- La clasificación automática solo **sugiere** una categoría («Por revisar»); queda como «Clasificado» cuando tú la confirmas. Las reglas se editan en **Configuración**.
-
-Los archivos de Word y Excel solo se descargan (no tienen vista previa).
-
-### 4.2 Escáner (celular)
-
-**Documentos → Escáner** convierte fotos en un **PDF** guardado en el cliente.
-
-1. **Elige cómo agregar páginas:** *Usar cámara*, *Tomar foto con el dispositivo* o *Importar imágenes o PDF*. Hasta **20 páginas** por escaneo.
-2. **Revisa y ordena:** gira, recorta, reordena o quita páginas.
-3. **Clasifica y guarda:** pon nombre, categoría, fecha y, si quieres, vincula una transacción. Marca la casilla que **confirma que las páginas pertenecen a ese cliente** y pulsa **Generar PDF**.
-
-Consejos: buena luz, el papel sobre una superficie oscura y lisa, y la cámara paralela a la hoja.
-Si **«Usar cámara»** no está disponible, es porque el celular aún no confía en el servidor (repite la instalación del certificado de la sección 1) o porque se instaló en modo HTTP. Mientras tanto usa *Tomar foto con el dispositivo*.
-
-> **Si sales de la pantalla del escáner antes de generar el PDF, las páginas se pierden.**
-
----
-
-## 5. Configuración y seguridad
-
-**Configuración** reúne:
-
-- **Sesiones y dispositivos:** lista los dispositivos donde está abierta tu cuenta. Puedes **cerrar la sesión de uno** o **de todos**. Si ves un dispositivo que no reconoces, cierra todas las sesiones y cambia la contraseña.
-- **Contraseña:** cambiarla (te pide la actual y mínimo 12 caracteres nuevos).
-- **Parámetros fiscales:** tasa de ITBIS predeterminada y tasa de ISR estimado.
-- **Categorías documentales y reglas de clasificación.**
-- **Estado del sistema y copias de seguridad:** debe decir *Base de datos: Conectada*, *Almacenamiento: Disponible* y la **última copia «Al día»**. Si dice «Falló» o «Atrasada», avisa a quien administra el servidor.
-
-Buenas costumbres:
-
-- Usa una contraseña larga y única (una frase de varias palabras funciona muy bien).
-- Cierra sesión (menú arriba a la derecha → **Cerrar sesión**) en equipos compartidos.
-- No compartas la cuenta: guarda un registro de quién hizo qué (la aplicación registra cada cambio).
-
----
-
-## 6. Copias de seguridad
-
-El servidor hace **una copia cifrada cada día a las 3:00 a. m.** (si el PC estaba apagado, la hace al encenderse). Incluye la base de datos y todos los documentos. Las copias quedan en `C:\PHR-Contable\backups`.
-
-**Lo que debes hacer tú:**
-
-1. **Copia esa carpeta `backups` a un lugar fuera del PC** (disco USB externo, otro computador, nube) al menos una vez por semana. *Una copia que está solo en el mismo PC no te protege si el PC se daña.*
-2. **Guarda bien la «clave de las copias»** (el archivo `CLAVE-DE-COPIAS-PHR-Contable.txt` que apareció en el escritorio al instalar). Muévela a un USB o gestor de contraseñas y bórrala del escritorio. **Sin esa clave, las copias no se pueden abrir.**
-3. Para una copia inmediata (por ejemplo, antes de un cambio grande): **Inicio → PHR Contable → Hacer copia de seguridad ahora**.
-
-Restaurar una copia es un proceso de administrador (guía en `docs/recuperacion.md`).
-
----
-
-## 7. Problemas frecuentes
-
-| Qué pasa | Qué hacer |
-|---|---|
-| **No abre desde el celular** | Verifica que esté en el **mismo wifi** que el PC servidor, que el PC esté encendido, y que uses la dirección correcta (**Inicio → PHR Contable → Estado del servidor**). |
-| **El navegador dice «conexión no privada» / «no es seguro»** | Falta instalar el certificado en ese dispositivo: sección 1, «Primera vez en un celular». En iPhone, revisa el paso de «Ajustes de confianza de certificados». |
-| **Antes funcionaba y hoy no** | Probablemente el router le cambió la IP al PC servidor. Reinicia sesión en el PC servidor y espera 2 minutos (se corrige solo); si no, **Inicio → PHR Contable → Estado del servidor** y usa la IP nueva. Quien administra puede reservar la IP en el router para que no vuelva a cambiar. |
-| **«Cargando…» eterno o error de conexión** | El servidor puede estar iniciando (tarda hasta 2–3 minutos tras encender el PC). Si persiste: **Inicio → PHR Contable → Abrir PHR Contable**. |
-| **«Demasiadas solicitudes»** | Espera el tiempo que indica el mensaje y reintenta. |
-| **Cuenta bloqueada** | Son 15 minutos tras 5 intentos fallidos. Espera o pide el cambio de contraseña. |
-| **Se cerró la sesión sola** | Normal tras 3 horas sin actividad. Inicia sesión de nuevo. |
-| **No me deja subir un archivo** | Solo PDF, JPG, PNG, WEBP, DOCX y XLSX de hasta 30 MB; los PDF con contraseña no se aceptan. |
-| **No puedo guardar un cliente (RNC ya existe)** | Ya hay un cliente activo con ese RNC. Búscalo (o revisa archivados) en lugar de crear otro. |
-| **En Configuración sale «Cookies sin HTTPS (solo desarrollo)»** | Es normal si se instaló en modo HTTP. |
-
----
-
-## 8. Qué NO hace (todavía)
-
-Para que no haya sorpresas:
-
-- Los **606/607 son borradores**, no el formato oficial de la DGII.
-- El **ISR es una estimación** y solo si defines la tasa.
-- Las **cotizaciones** usan una estructura provisional.
-- No hay **OCR** (lectura automática del texto de las facturas) ni **empleados / varios usuarios**: existe un único administrador.
-- El inventario **no se descuenta** automáticamente con las ventas.
-- Los gráficos del dashboard son propios de la aplicación; la personalización de widgets queda para una versión posterior.
-
----
-
-## 9. Ayuda
-
-Ante cualquier duda técnica, en el PC servidor abre **Inicio → PHR Contable → Estado del servidor** y toma una captura de pantalla; es lo primero que pedirá quien te dé soporte. El registro de instalación está en `C:\PHR-Contable\logs`.
+| Login | Correo + contraseña (mín. 12 caracteres, Argon2id) |
+| Inactividad | 3 horas cierran la sesión (`SESSION_IDLE_MINUTES=180`); duración absoluta máx. 30 días |
+| Intentos | 5 fallos bloquean 15 min (por correo y por IP) |
+| Proxy | Caddy; local por HTTP en http://localhost:8080 |
+| Para fases siguientes | Código de inventario único por cliente · depreciación línea recta · varios regímenes en ISR · 30 MB por archivo · 606/607 como exportación preliminar |
+
+## Arranque con Docker (recomendado)
+```bash
+cp .env.example .env
+# Edita .env: APP_SECRET_KEY y POSTGRES_PASSWORD (letras y números)
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # para APP_SECRET_KEY
+
+docker compose up --build -d
+docker compose exec app python -m scripts.create_admin --email tu@correo.com
+```
+Abre http://localhost:8080 e inicia sesión. Las migraciones se aplican solas al arrancar.
+
+Restablecer contraseña (cierra todas las sesiones):
+`docker compose exec app python -m scripts.create_admin --email tu@correo.com --reset-password`
+
+## Sin Docker
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env     # apunta DATABASE_URL a tu PostgreSQL
+alembic upgrade head
+python -m scripts.create_admin --email tu@correo.com
+uvicorn app.main:app --reload --port 8000
+```
+Revertir la migración: `alembic downgrade base`.
+
+## Pruebas
+```bash
+pytest                                   # SQLite temporal
+TEST_DATABASE_URL=postgresql+psycopg://usuario:clave@localhost:5432/phr_test pytest   # PostgreSQL
+```
+Desde Docker: `INSTALL_DEV=true docker compose build app && docker compose run --rm --entrypoint pytest app`.
+
+## Notas
+- **Fuentes e iconos:** Inter se usa si está instalada en el equipo; para autoalojarla coloca el `.woff2`
+  en `app/static/vendor/fonts/` y añade su `url(...)` en `app/static/css/tokens.css`.
+  Los iconos son geometría Lucide embebida en `app/static/js/core/icons.js`.
+- **Token extra de diseño:** `--primary-solid` (#2F6BC4) para botones con texto blanco (contraste AA).
+- **Producción:** `APP_ENV=production`, `SESSION_COOKIE_SECURE=true`, dominio en `deploy/Caddyfile` (HTTPS automático).
+  La cámara del escáner (Fase 5) requiere HTTPS.
+- La app no se publica directamente: solo Caddy expone el puerto 8080; PostgreSQL no se expone.
+
+## Fase 2 — cómo funciona el aislamiento por cliente
+Se aplica en **tres capas**, y las tres se prueban (`tests/integration/test_isolation.py`):
+
+1. **Base de datos.** Toda tabla de negocio lleva `client_id NOT NULL`. Las relaciones entre registros usan
+   **claves foráneas compuestas** `(client_id, id)`: PostgreSQL rechaza vincular, por ejemplo, un documento del
+   cliente B con una transacción del cliente A (`document_transactions`, `cash_movements`, `quotation_items`).
+2. **Repositorio** (`app/repositories/scoped.py`). Toda consulta filtra por `client_id`; un registro ajeno es
+   indistinguible de uno inexistente (404); `client_id` no se puede inyectar ni modificar desde los datos.
+3. **API** (`require_client` en `app/api/deps.py`). Valida en el servidor que el cliente existe, no está archivado
+   y que el administrador puede acceder (`app/core/permissions.py`, único punto a cambiar al añadir empleados).
+
+Los módulos de la Fase 3 deben usar `RecordService` (`app/services/records.py`): cada creación, edición, archivado
+o eliminación y su registro de auditoría se confirman en **una sola transacción**.
+
+**Reglas de datos decididas** (ver `app/models/`):
+- Importes `NUMERIC(14,2)`; las transacciones admiten importes negativos (notas de crédito).
+- El NCF **no** es único en la base: la detección de duplicados será una validación de servicio (Fase 3).
+- Código de inventario único por cliente entre artículos activos; archivar libera el código.
+- Archivado lógico (`archived_at`) en todos los registros financieros; el borrado definitivo existe pero está restringido.
+- Depreciación: solo `straight_line`, y la acumulada se **deriva**, no se guarda.
+- Documento ↔ transacción: tabla puente `document_transactions` (permite varios documentos por transacción).
+- Cotizaciones: estructura **provisional** (campos de BACKEND_SCHEMA §3.12), pendiente de confirmar.
+- Categorías documentales iniciales sembradas por la migración `0002`.
+
+No se incluye importador de datos antiguos: no hay código ni datos originales que importar (ver notas de la Fase 0).
+
+## Fase 3 — módulos contables
+Clientes, ventas, compras, gastos, inventario, activos fijos, pasivos, patrimonio, flujo de caja, estados
+financieros, impuestos DGII y cotizaciones: listado con búsqueda y filtros, alta, edición, archivado/borrado con
+confirmación, validación en el servidor, auditoría y estados de carga/vacío/error. El cliente activo y el período
+se eligen en la interfaz; **cada petición lleva `client_id` y el servidor lo valida**.
+
+**Decisiones confirmadas:** un solo cliente *activo* por RNC (archivar libera el RNC) · régimen tributario como
+texto libre · borrado definitivo permitido (con confirmación; para clientes con datos, confirmación reforzada
+y eliminación en cascada).
+
+**Reglas de cálculo (todas en el servidor, `app/services/`)** — son supuestos documentados, revísalos:
+- ITBIS = base × tasa / 100, redondeo a centavos (mitad hacia arriba). Tasa por defecto **18 %, configurable**;
+  cada registro puede usar otra tasa, ser exento o llevar el monto a mano. **Total = base + exento + ITBIS**;
+  el monto retenido se guarda aparte y no resta del total. Los campos derivados no se aceptan desde el navegador.
+- NCF duplicado = **advertencia, no bloqueo**: mismo cliente, tipo y NCF (en compras/gastos, además mismo RNC del proveedor).
+- RNC/cédula: 9 u 11 dígitos (se aceptan guiones). No se verifica el dígito de control.
+- Depreciación: línea recta, **meses completos** transcurridos hasta la fecha de corte (el último día del mes cuenta
+  como mes completo). No es la depreciación fiscal por categorías de la DGII.
+- Estado de resultados: ventas − compras − gastos − depreciación (sin base ITBIS). Las compras se tratan como costo;
+  no hay costo de ventas por inventario. Balance: **no se fuerza a cuadrar**; el descuadre se muestra.
+  El efectivo sale solo de movimientos de caja registrados.
+- **ISR estimado:** sin tasa por defecto; se calcula solo si defines la tasa en Configuración.
+- **606/607:** exportación **preliminar** (CSV) con los campos que la app captura; no es el formato oficial. Las filas sin
+  NCF (o sin RNC del proveedor en el 606) se omiten y se informan. Se listan los campos oficiales que faltan.
+- Cotizaciones: estructura provisional; el impuesto se indica a mano; subtotal y total los calcula el servidor.
+
+**Pendiente (fases posteriores):** exportar estados financieros a PDF y las exportaciones de cotizaciones (Fase 6),
+documentos y escáner (Fase 5), dashboard con gráficos (Fase 4).
+
+Migraciones: `0003` (RNC único entre activos y orden de líneas de cotización). Si ya existieran RNC repetidos
+entre clientes activos, la migración falla a propósito para que los resuelvas.
+
+## Fase 4 — dashboard
+`GET /api/v1/dashboard?client_id&date_from&date_to` (`app/services/dashboard/`) devuelve todo lo que pinta la pantalla,
+calculado para **un solo cliente** y reutilizando los servicios contables (no hay fórmulas duplicadas ni en la
+interfaz ni aquí): la serie mensual de utilidad suma exactamente el KPI de utilidad (hay una prueba).
+
+**Contenido:** 8 KPI con variación frente al período anterior comparable (meses/años calendario completos → el mes
+o año anterior; otros rangos → los mismos días justo antes) · ventas/compras/gastos por mes · utilidad y margen ·
+flujo de caja (solo movimientos registrados) · distribución de gastos · ITBIS facturado y adelantado · comparación
+anual (ventas, compras o gastos) · tabla actual vs. anterior · alertas · documentos y actividad recientes.
+Más de 36 meses de rango → se agrupa por año. «Todo el historial» parte del primer registro.
+
+**Decisiones y límites (revísalos):**
+- **Gráficos propios en SVG, no ECharts.** El TRD pide ECharts local, pero no pude descargarlo (sin red) y
+  no iba a dejar una dependencia rota. Los gráficos (`app/static/js/components/charts.js`) no usan librerías, cumplen
+  la CSP, son responsive, tienen leyenda con nombres, tooltip y una **tabla de datos como alternativa textual**.
+  Si prefieres ECharts: copia `echarts.min.js` a `app/static/vendor/` y sustituye las tres funciones de ese módulo
+  (la página solo llama a `barChart`, `lineChart` y `donutChart`).
+- **Gastos por proveedor, no por categoría:** los gastos no tienen categoría en el modelo y no se inventan; se agrupan
+  por proveedor/beneficiario (6 principales + «Otros»).
+- **Utilidad** = ventas − compras − gastos − depreciación; el **inventario** es el valor actual y no se compara con el pasado.
+- **«Documentos pendientes»:** cuenta documentos sin clasificar y sin asociar; hasta la Fase 5 siempre será 0.
+- La **selección y reorganización de widgets** queda para una fase posterior (el brief lo difiere).
+- El selector de período está en cada pantalla (no en el encabezado) para no saturarlo en móvil.
+
+## Fase 5 — documentos y escáner
+**Archivo documental** (`/documentos/archivo`): subir (uno o varios, con arrastrar y soltar y barra de progreso), buscar,
+filtrar (categoría, tipo, clasificación, sin vincular, fechas), **vista previa**, **descarga**, editar datos, vincular a
+transacciones y eliminar con confirmación. **Escáner** (`/documentos/escaner`): cámara, «tomar foto» del dispositivo o
+importar imágenes/PDF; girar, recortar, reordenar y quitar páginas; hasta **20 páginas**; el PDF se genera en el servidor
+y se guarda en el cliente elegido (con confirmación explícita del cliente).
+
+**Seguridad de archivos** (`app/services/documents/`):
+- Lista blanca: PDF, JPG, PNG, WEBP, DOCX y XLSX. Máximo **30 MB** por archivo (`MAX_UPLOAD_SIZE`).
+- Se comprueba el **contenido real** (firma del archivo; imágenes con Pillow; docx/xlsx como zip con su estructura), nunca el
+  MIME ni la extensión del navegador. Imágenes de más de 80 Mpx, zips sospechosos y PDF con contraseña se rechazan.
+- El nombre físico lo genera el servidor (`clients/{cliente}/{año}/{categoría}/{uuid}.{ext}`), fuera de `static/`; el nombre
+  original es solo metadato (se limpian rutas y caracteres de control). La ruta física **nunca** se devuelve por la API.
+- Descarga y vista previa pasan siempre por rutas autenticadas que verifican el cliente; otro cliente recibe 404.
+  Las descargas se auditan. Los office nunca se sirven «inline».
+- Escritura atómica; si falla la base de datos se borra el archivo huérfano; al borrar un documento el archivo se elimina
+  **después** de confirmar la base de datos. Al eliminar un cliente (con confirmación reforzada) se borran también sus archivos.
+
+**Vista previa:** los PDF se renderizan **en el servidor** a imagen por página (PyMuPDF), así se ven igual en móvil
+(Safari solo muestra la primera página de un PDF incrustado) y sin depender del visor del navegador. Word/Excel solo se descargan.
+
+**Clasificación:** manual + **reglas configurables** (nombre y/o extensión; Configuración → Reglas). Las reglas solo
+**sugieren** («Por revisar»); nada queda «Clasificado» hasta que lo confirmas. No hay OCR ni IA.
+Categorías editables en Configuración (el identificador no cambia al renombrar).
+
+**Decisiones y límites (revísalos):**
+- **Rotar y recortar ocurre en el navegador** (lo que ves es lo que se guarda); el servidor vuelve a normalizar (orientación
+  EXIF, fondo blanco, tamaño máximo A4 a 200 ppp, JPEG 85 %). No hay detección automática de bordes: el recorte es manual.
+- Un PDF importado al escáner aporta sus páginas al límite de 20 (se expande en el servidor).
+- **No se guardan los originales** del escaneo (solo el PDF final). El árbol `originals/` del esquema no se usa.
+- **Al salir de la pantalla del escáner se descartan las páginas** (hay aviso solo al cerrar/recargar la pestaña).
+- Documentos ↔ transacciones por tabla puente (varios por transacción). El formulario de ventas/compras/gastos aún no tiene
+  «adjuntar»: se vincula desde el documento o al escanear.
+- La cámara exige **HTTPS** (o localhost); sin ella, «Tomar foto» e importar siguen funcionando. Probado con cámara simulada.
+- Dependencias nuevas: `python-multipart`, `Pillow`, `PyMuPDF` (y `pypdf` solo para pruebas).
+
+## Fase 6 — exportaciones, seguridad y puesta en producción
+
+- **PDF**: `GET /api/v1/financial-statements/pdf` (botón «Exportar PDF» en Estados financieros) y `GET /api/v1/quotations/{id}/pdf` (acción de fila en Cotizaciones). Solo presentan lo que ya calculó el servicio de dominio.
+- **606/607**: siguen **preliminares** (falta la especificación oficial: `docs/dgii.md`). Ahora con totales de lo incluido/omitido y protección contra fórmulas en Excel.
+- **Seguridad**: cambio de contraseña, límite de peticiones por IP, tope de tamaño de petición, cabeceras COOP/CORP, redes Docker separadas. Informe completo y riesgos residuales: `docs/seguridad.md`.
+- **Copias y restauración**: `backup`, `verify` y `restore` (cifradas, con SHA-256, retención y estado en Configuración): `docs/recuperacion.md`.
+- **Producción con HTTPS**: `compose.prod.yaml` + `deploy/Caddyfile.prod` + `scripts/preflight.py`: `docs/instalacion.md`. Actualización y reversión: `docs/actualizacion.md`.
+- **Aceptación**: `docs/aceptacion.md`.
+
+```bash
+pip install -r requirements-dev.txt
+pytest                                   # toda la suite
+pytest tests/security tests/acceptance   # seguridad y aceptación
+python3 scripts/preflight.py .env        # revisión del .env de producción
+```
+
+> Desarrollo: `docker compose up` (carga `compose.override.yaml`, puerto 8080 por HTTP). Producción: `docker compose -f compose.yaml -f compose.prod.yaml up -d --build`.

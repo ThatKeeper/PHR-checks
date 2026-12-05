@@ -6,6 +6,9 @@
 # - El puerto 80 no sirve la aplicación: redirige a HTTPS y ofrece la CA pública (root.crt) para instalarla en los dispositivos.
 {
 	local_certs
+	# Los navegadores NO envían SNI cuando se entra por una IP (https://192.168.x.x): sin esto Caddy no sabe qué certificado
+	# entregar y la conexión falla con ERR_SSL_PROTOCOL_ERROR. Se usa el certificado de la IP principal del servidor.
+	default_sni {$LAN_PRIMARY_IP}
 	skip_install_trust
 	auto_https disable_redirects
 	servers {
