@@ -33,7 +33,7 @@ Name: "{app}\backups"
 
 [Files]
 ; Todo el proyecto, salvo lo que es de datos/desarrollo (así reinstalar o actualizar nunca pisa .env, copias ni documentos).
-Source: "..\*"; DestDir: "{app}"; Excludes: ".env,.git,.git\*,installer,installer\*,backups,backups\*,storage\*,tests,tests\*,__pycache__,*.pyc,.pytest_cache,logs,logs\*,certificado,certificado\*,.install-state.json"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\*"; DestDir: "{app}"; Excludes: ".env,.git,.git\*,installer,installer\*,backups,backups\*,storage\*,tests,tests\*,__pycache__,*.pyc,.pytest_cache,logs,logs\*,certificado,certificado\*,.install-state.json,.install-admin.dat"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{group}\Abrir PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized

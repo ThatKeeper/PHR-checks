@@ -48,11 +48,13 @@ function Start-DockerDesktop {
 }
 
 function Wait-DockerReady([int]$TimeoutSeconds = 600) {
-    $limit = (Get-Date).AddSeconds($TimeoutSeconds)
-    $shown = $false
-    while ((Get-Date) -lt $limit) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $next = 15
+    $first = $true
+    while ($sw.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
         if (Test-DockerReady) { return $true }
-        if (-not $shown) { Write-Host '    Esperando a que Docker Desktop termine de arrancar (la primera vez puede tardar varios minutos)...'; $shown = $true }
+        if ($first) { Write-Host '    Esperando a que Docker Desktop termine de arrancar (la primera vez puede tardar varios minutos)...'; $first = $false }
+        if ($sw.Elapsed.TotalSeconds -ge $next) { Write-Host ("    ... Docker arrancando ({0:mm\:ss} transcurridos)" -f $sw.Elapsed) -ForegroundColor DarkGray; $next += 15 }
         Start-DockerDesktop
         Start-Sleep -Seconds 5
     }
@@ -233,7 +235,7 @@ function Update-CertificatePage([string]$CertFile, [string]$AppUrl) {
 
 # ----------------------------------------------------------------------------------------------- estado de la instalacion
 function Get-InstallState {
-    $st = [pscustomobject]@{ Mode = 'https'; AdminEmail = ''; AdminCreated = $false; RootThumbprint = ''; Installed = '' }
+    $st = [pscustomobject]@{ Mode = 'https'; AdminEmail = ''; AdminCreated = $false; RootThumbprint = ''; Installed = ''; RebootCount = 0 }
     if (Test-Path $script:StatePath) {
         try {
             $saved = Get-Content $script:StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -248,5 +250,80 @@ function Save-InstallState($State) {
 }
 
 function Remove-ScheduledTaskSafe([string]$Name) {
-    try { Unregister-ScheduledTask -TaskName $Name -Confirm:$false -ErrorAction Stop } catch { }
+    # Solo si existe: así no se genera un error "terminante" (Start-Transcript lo anota aunque se capture).
+    if (Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $Name -Confirm:$false -ErrorAction SilentlyContinue
+    }
+}
+
+# ----------------------------------------------------------------------------------------------- compatibilidad y progreso visible
+function Get-InteractiveUser {
+    # Usuario que tiene la sesión abierta (puede diferir del administrador que aceptó el aviso UAC).
+    try { $u = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).UserName; if ($u) { return $u } } catch { }
+    return "$env:USERDOMAIN\$env:USERNAME"
+}
+
+function Disable-QuickEdit {
+    # Un clic dentro de la ventana de consola "congela" el script hasta pulsar Enter (modo Selección rápida): se desactiva.
+    try {
+        Add-Type -Namespace PhrWin -Name Con -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern System.IntPtr GetStdHandle(int h);
+[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(System.IntPtr h, out uint m);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(System.IntPtr h, uint m);
+'@ -ErrorAction Stop
+        $h = [PhrWin.Con]::GetStdHandle(-10)
+        [uint32]$mode = 0
+        if ([PhrWin.Con]::GetConsoleMode($h, [ref]$mode)) {
+            [int64]$m = $mode
+            if ($m -band 0x40) { $m -= 0x40 }          # quita ENABLE_QUICK_EDIT_MODE
+            if (-not ($m -band 0x80)) { $m += 0x80 }   # exige ENABLE_EXTENDED_FLAGS
+            [void][PhrWin.Con]::SetConsoleMode($h, [uint32]$m)
+        }
+    } catch { }
+}
+
+function Disable-SystemSleep {
+    # Evita que Windows se suspenda a mitad de la instalación (solo mientras este script corre; no cambia ajustes del sistema).
+    try {
+        Add-Type -Namespace PhrWin -Name Pwr -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);' -ErrorAction Stop
+        [void][PhrWin.Pwr]::SetThreadExecutionState([uint32]2147483649)   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    } catch { }
+}
+
+function Test-PendingReboot {
+    foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending',
+                   'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') {
+        if (Test-Path $k) { return $true }
+    }
+    return $false
+}
+
+function Wait-ProcessVisible($Process, [string]$Label, [int]$TimeoutMinutes = 30) {
+    # Espera un proceso mostrando cada 15 s que sigue vivo (así nunca parece "trabado"). $false si se agotó el tiempo.
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $next = 15
+    while (-not $Process.HasExited) {
+        Start-Sleep -Seconds 2
+        if ($sw.Elapsed.TotalSeconds -ge $next) {
+            Write-Host ("    ... {0}: sigue en curso ({1:mm\:ss} transcurridos)" -f $Label, $sw.Elapsed) -ForegroundColor DarkGray
+            $next += 15
+        }
+        if ($sw.Elapsed.TotalMinutes -ge $TimeoutMinutes) { try { $Process.Kill() } catch { }; return $false }
+    }
+    return $true
+}
+
+function Invoke-Visible([string]$Exe, [string[]]$ArgList, [string]$Label, [int]$TimeoutMinutes = 15) {
+    # Ejecuta un programa MOSTRANDO su salida en esta ventana. Devuelve su código de salida, o $null si se agotó el tiempo.
+    $p = Start-Process -FilePath $Exe -ArgumentList $ArgList -NoNewWindow -PassThru
+    $null = $p.Handle   # necesario para poder leer ExitCode después
+    if (-not (Wait-ProcessVisible $p $Label $TimeoutMinutes)) { return $null }
+    return $p.ExitCode
+}
+
+function Add-DockerUsers {
+    # Docker Desktop solo deja usarlo a los miembros del grupo docker-users.
+    foreach ($u in @((Get-InteractiveUser), "$env:USERDOMAIN\$env:USERNAME") | Select-Object -Unique) {
+        try { Add-LocalGroupMember -Group 'docker-users' -Member $u -ErrorAction Stop } catch { }
+    }
 }

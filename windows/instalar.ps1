@@ -39,6 +39,8 @@ New-Item -ItemType Directory -Path $script:LogDir -Force | Out-Null
 $transcript = Join-Path $script:LogDir ("instalacion-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 try { Start-Transcript -Path $transcript | Out-Null } catch { }
 $Host.UI.RawUI.WindowTitle = 'Instalador de PHR Contable'
+Disable-QuickEdit     # un clic en la ventana ya no pausa la instalación
+Disable-SystemSleep   # el PC no se suspende mientras se instala
 
 # --------------------------------------------------------------------------------------------- utilidades locales
 function ConvertTo-PlainText([securestring]$Secure) {
@@ -64,8 +66,27 @@ function Read-AdminCredentials([string]$DefaultEmail) {
     }
 }
 
+$script:AdminSecretPath = Join-Path $script:AppDir '.install-admin.dat'
+
+function Save-AdminSecret($Cred) {
+    # La contraseña se guarda cifrada con DPAPI (solo este usuario de Windows en este PC puede leerla) y se borra al terminar.
+    $json = @{ Email = $Cred.Email; Password = (ConvertFrom-SecureString $Cred.Password) } | ConvertTo-Json
+    Write-TextUtf8 $script:AdminSecretPath $json
+    Protect-EnvFile $script:AdminSecretPath
+}
+
+function Get-AdminSecret {
+    if (-not (Test-Path $script:AdminSecretPath)) { return $null }
+    try {
+        $o = Get-Content $script:AdminSecretPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        return @{ Email = $o.Email; Password = (ConvertTo-SecureString $o.Password) }
+    } catch { return $null }   # otro usuario/equipo: no se puede descifrar, se pedirá de nuevo
+}
+
+function Remove-AdminSecret { Remove-Item -Path $script:AdminSecretPath -Force -ErrorAction SilentlyContinue }
+
 function Register-ResumeTask {
-    $user = "$env:USERDOMAIN\$env:USERNAME"
+    $user = Get-InteractiveUser
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Modo $Modo -Continuar"
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
@@ -74,11 +95,13 @@ function Register-ResumeTask {
 
 function Request-Reboot($State, [string]$Reason) {
     $State.Mode = $Modo
+    $State.RebootCount = [int]$State.RebootCount + 1
     Save-InstallState $State
     Register-ResumeTask
     Write-Host ''
     Write-Host "Windows necesita reiniciar para continuar ($Reason)." -ForegroundColor Yellow
-    Write-Host 'El equipo se reiniciará en 60 segundos. Al volver a iniciar sesión, la instalación continuará sola.' -ForegroundColor Yellow
+    Write-Host 'El equipo se reiniciará en 60 segundos. Al volver a iniciar sesión, ESTA VENTANA SE ABRIRÁ SOLA y la instalación continuará' -ForegroundColor Yellow
+    Write-Host 'sin pedirte nada más (el correo y la contraseña ya quedaron guardados de forma segura hasta terminar).' -ForegroundColor Yellow
     Write-Host 'Para cancelar el reinicio ejecuta:  shutdown /a   (y vuelve a abrir el instalador cuando quieras).'
     & shutdown.exe /r /t 60 /c "PHR Contable: reinicio necesario para continuar la instalación"
     try { Stop-Transcript | Out-Null } catch { }
@@ -91,9 +114,14 @@ function Get-DockerInstaller {
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }
     $url = "https://desktop.docker.com/win/main/$arch/Docker%20Desktop%20Installer.exe"
     $dest = Join-Path $env:TEMP 'DockerDesktopInstaller.exe'
-    Write-Host "    Descargando Docker Desktop (~600 MB) desde desktop.docker.com ..."
-    $ProgressPreference = 'SilentlyContinue'   # sin barra: la descarga es mucho más rápida en PowerShell 5.1
-    Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+    Write-Host '    Descargando Docker Desktop (~600 MB). Se muestra el avance...'
+    try {
+        Start-BitsTransfer -Source $url -Destination $dest -DisplayName 'Docker Desktop' -ErrorAction Stop   # con barra de progreso y reanudable
+    } catch {
+        Write-Warn2 'BITS no disponible; se usa la descarga normal (sin barra, puede tardar unos minutos).'
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+    }
     return $dest
 }
 
@@ -118,12 +146,24 @@ try {
     }
     Write-Ok "Windows compilación $build"
 
+    $os = Get-CimInstance Win32_OperatingSystem
+    if ($os.ProductType -ne 1) { throw 'Este instalador es para Windows 10/11. Docker Desktop no es compatible con Windows Server; en un servidor usa Docker Engine (ver docs/servidor-local.md, instalación manual).' }
+    Write-Ok $os.Caption
+
     $cs = Get-CimInstance Win32_ComputerSystem
     $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
     if (-not $cs.HypervisorPresent -and -not $cpu.VirtualizationFirmwareEnabled) {
-        throw 'La virtualización está desactivada. Entra a la BIOS/UEFI del equipo y activa "Intel VT-x / Virtualization Technology" (o "SVM Mode" en AMD); luego vuelve a ejecutar el instalador.'
+        if ($cs.Model -match 'Virtual|VMware|KVM|QEMU|HVM') {
+            Write-Warn2 'Estás en una máquina virtual: debe tener activada la "virtualización anidada" para que Docker funcione.'
+        } else {
+            throw 'La virtualización está desactivada. Entra a la BIOS/UEFI del equipo y activa "Intel VT-x / Virtualization Technology" (o "SVM Mode" en AMD); luego vuelve a ejecutar el instalador.'
+        }
+    } else { Write-Ok 'Virtualización disponible' }
+
+    if ((Test-PendingReboot) -and [int]$state.RebootCount -lt 2) {
+        Write-Warn2 'Windows tiene un reinicio pendiente (actualizaciones). Se reinicia ahora para evitar que la instalación se quede trabada.'
+        Request-Reboot $state 'terminar actualizaciones pendientes'
     }
-    Write-Ok 'Virtualización disponible'
 
     $ramGb = [math]::Round($cs.TotalPhysicalMemory / 1GB, 1)
     if ($ramGb -lt 4) { Write-Warn2 "Solo hay $ramGb GB de memoria. Se recomiendan 8 GB; la aplicación puede ir lenta." } else { Write-Ok "$ramGb GB de memoria" }
@@ -135,35 +175,71 @@ try {
 
     $offlineDocker = Test-Path (Join-Path $script:AppDir 'prereqs\Docker Desktop Installer.exe')
     $dockerInstalled = (Test-Path (Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe')) -or (Test-DockerReady)
-    try { [void][Net.Dns]::GetHostAddresses('registry-1.docker.io'); Write-Ok 'Conexión a Internet disponible' }
-    catch { throw 'No hay conexión a Internet. Es necesaria durante la instalación (para descargar Docker y construir la aplicación). Después, el servidor funciona sin Internet.' }
+    $online = $false
+    for ($i = 0; $i -lt 12 -and -not $online; $i++) {   # tras un reinicio la red tarda unos segundos en estar lista
+        try { [void][Net.Dns]::GetHostAddresses('registry-1.docker.io'); $online = $true } catch { if ($i -eq 0) { Write-Host '    Esperando conexión a Internet...' }; Start-Sleep -Seconds 5 }
+    }
+    if ($online) { Write-Ok 'Conexión a Internet disponible' }
+    else { throw 'No hay conexión a Internet. Es necesaria durante la instalación (para descargar Docker y construir la aplicación). Después, el servidor funciona sin Internet.' }
 
     # ----------------------------------------------------------------------------------- 2. datos del administrador
+    Write-Step '2/9  Cuenta del administrador (se pide UNA sola vez)'
     $admin = $null
-    if (-not $state.AdminCreated) {
-        Write-Step '2/9  Cuenta del administrador'
-        $admin = Read-AdminCredentials $state.AdminEmail
-        $state.AdminEmail = $admin.Email
-        Save-InstallState $state
-    } else { Write-Step '2/9  Cuenta del administrador'; Write-Ok "Ya existe ($($state.AdminEmail))" }
+    if ($state.AdminCreated) { Write-Ok "Ya existe ($($state.AdminEmail))" }
+    else {
+        $admin = Get-AdminSecret
+        if ($admin) { Write-Ok "Se usan los datos que ya escribiste ($($admin.Email)); no se vuelven a pedir." }
+        else {
+            $admin = Read-AdminCredentials $state.AdminEmail
+            Save-AdminSecret $admin
+            $state.AdminEmail = $admin.Email
+            Save-InstallState $state
+        }
+    }
 
     # ----------------------------------------------------------------------------------- 3. WSL2
-    Write-Step '3/9  Preparando WSL2 (requisito de Docker)'
+    Write-Step '3/9  Preparando WSL2 y la plataforma de máquina virtual (requisitos de Docker)'
+    Write-Host '    Puede tardar entre 2 y 10 minutos. Verás aquí el avance de Windows (barra de DISM); NO cierres la ventana.' -ForegroundColor White
     $needReboot = $false
+    $featureError = $null
     foreach ($feature in 'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform') {
+        Write-Host "    Comprobando $feature ..."
         $f = Get-WindowsOptionalFeature -Online -FeatureName $feature -ErrorAction SilentlyContinue
         if ($f -and $f.State -eq 'Enabled') { Write-Ok "$feature ya activado"; continue }
-        Write-Host "    Activando $feature ..."
-        $r = Enable-WindowsOptionalFeature -Online -FeatureName $feature -All -NoRestart -ErrorAction Stop
-        if ($r.RestartNeeded) { $needReboot = $true }
+        if ($f -and $f.State -eq 'EnablePending') { Write-Ok "$feature activado (falta reiniciar)"; $needReboot = $true; continue }
+        Write-Host "    Activando $feature (verás el porcentaje a continuación)..."
+        $code = Invoke-Visible 'dism.exe' @('/online', '/enable-feature', "/featurename:$feature", '/all', '/norestart') "Activando $feature" 25
+        if ($null -eq $code) { $featureError = 'Windows tardó más de 25 minutos en responder'; break }
+        elseif ($code -eq 0) { Write-Ok "$feature activado" }
+        elseif ($code -eq 3010) { Write-Ok "$feature activado (falta reiniciar)"; $needReboot = $true }
+        else { $featureError = "DISM terminó con el código $code"; break }
+    }
+    if ($featureError) {
+        Write-Warn2 "No se pudo activar la función por el método normal: $featureError"
+        Write-Host '    Plan B: instalando WSL con el comando propio de Windows (wsl --install)...'
+        $code = $null
+        try { $code = Invoke-Visible 'wsl.exe' @('--install', '--no-distribution') 'Instalando WSL' 20 } catch { }
+        if ($code -eq 0 -or $code -eq 3010) { $needReboot = $true }
+        else {
+            throw ("Windows no pudo activar WSL ($featureError).`n" +
+                "    Suele significar que el almacén de componentes de Windows está dañado o que es un Windows modificado. Repáralo así y vuelve a ejecutar el instalador:`n" +
+                "      1) Abre PowerShell como administrador y ejecuta:  DISM /Online /Cleanup-Image /RestoreHealth`n" +
+                "      2) Luego:  sfc /scannow`n" +
+                "      3) Reinicia el PC y ejecuta de nuevo INSTALAR.bat")
+        }
     }
     if ($needReboot) { Request-Reboot $state 'activar WSL2' }
-    & wsl.exe --update 2>&1 | Out-Null
-    & wsl.exe --set-default-version 2 2>&1 | Out-Null
+
+    Write-Host '    Actualizando el componente WSL (máximo 3 minutos; si no responde se continúa)...'
+    $c = $null
+    try { $c = Invoke-Visible 'wsl.exe' @('--update') 'Actualizando WSL' 3 } catch { Write-Warn2 'No se encontró wsl.exe; Docker Desktop lo completará.' }
+    if ($null -eq $c) { Write-Warn2 'WSL tardó en actualizarse; se continúa (Docker Desktop termina de configurarlo).' }
+    try { [void](Invoke-Visible 'wsl.exe' @('--set-default-version', '2') 'Configurando WSL 2' 2) } catch { }
     Write-Ok 'WSL2 listo'
 
     # ----------------------------------------------------------------------------------- 4. Docker Desktop
     Write-Step '4/9  Docker Desktop'
+    $dockerFresh = $false
     if (-not $dockerInstalled) {
         $installer = Get-DockerInstaller
         $sig = Get-AuthenticodeSignature -FilePath $installer
@@ -171,15 +247,20 @@ try {
             throw "El instalador de Docker no tiene una firma digital válida de Docker Inc. (estado: $($sig.Status)). Se detiene por seguridad."
         }
         Write-Ok 'Firma digital de Docker verificada'
-        Write-Host '    Instalando Docker Desktop (unos minutos)...'
-        $p = Start-Process -FilePath $installer -ArgumentList 'install', '--quiet', '--accept-license', '--backend=wsl-2' -Wait -PassThru
-        if ($p.ExitCode -ne 0) { throw "La instalación de Docker Desktop terminó con código $($p.ExitCode). Revisa el registro: $transcript" }
+        Write-Host '    Instalando Docker Desktop (5 a 15 minutos; se muestra que sigue trabajando)...'
+        $p = Start-Process -FilePath $installer -ArgumentList 'install', '--quiet', '--accept-license', '--backend=wsl-2' -PassThru
+        $null = $p.Handle
+        if (-not (Wait-ProcessVisible $p 'Instalando Docker Desktop' 40)) { throw 'La instalación de Docker Desktop tardó más de 40 minutos. Reinicia el PC y vuelve a ejecutar el instalador.' }
+        if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "La instalación de Docker Desktop terminó con código $($p.ExitCode). Revisa el registro: $transcript" }
         Write-Ok 'Docker Desktop instalado'
-        Request-Reboot $state 'terminar de instalar Docker Desktop'
-    } else { Write-Ok 'Docker Desktop ya está instalado' }
+        $dockerFresh = $true
+        Add-DockerUsers
+        if ($p.ExitCode -eq 3010) { Request-Reboot $state 'terminar de instalar Docker Desktop' }
+    } else { Write-Ok 'Docker Desktop ya está instalado'; Add-DockerUsers }
 
     Start-DockerDesktop
-    if (-not (Wait-DockerReady 900)) {
+    if (-not (Wait-DockerReady 600)) {
+        if ($dockerFresh -and [int]$state.RebootCount -lt 3) { Request-Reboot $state 'terminar de configurar Docker Desktop' }
         throw 'Docker Desktop no llegó a iniciar. Ábrelo desde el menú Inicio, acepta lo que pida, espera a que diga "Engine running" y vuelve a ejecutar el instalador.'
     }
     Write-Ok 'Docker está funcionando'
@@ -233,6 +314,7 @@ HTTP_PORT=$($ports.Http)
 HTTPS_PORT=$($ports.Https)
 LAN_HOSTS=$($net.LanHosts)
 LAN_PRIMARY_URL=$($net.PrimaryUrl)
+LAN_PRIMARY_IP=$($net.PrimaryIp)
 
 # Copias de seguridad
 BACKUP_PASSPHRASE=$backupKey
@@ -281,6 +363,7 @@ BACKUP_STALE_HOURS=36
         else { Write-Warn2 "No se pudo crear el administrador: $outText"; Write-Warn2 'Créalo después con:  windows\phr.ps1 clave' }
         Save-InstallState $state
     }
+    if ($state.AdminCreated) { Remove-AdminSecret }   # ya no hace falta guardar la contraseña
 
     $certDir = Join-Path $script:AppDir 'certificado'
     if ($Modo -eq 'https') {
@@ -300,7 +383,7 @@ BACKUP_STALE_HOURS=36
 
     # ----------------------------------------------------------------------------------- 9. tareas programadas y primera copia
     Write-Step '9/9  Copias diarias, vigilancia de la IP y primera copia de seguridad'
-    $me = "$env:USERDOMAIN\$env:USERNAME"
+    $me = Get-InteractiveUser
     $psExe = 'powershell.exe'
     $phr = Join-Path $script:AppDir 'windows\phr.ps1'
     $principal = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited

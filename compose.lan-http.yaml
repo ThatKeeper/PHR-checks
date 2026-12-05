@@ -1,9 +1,0 @@
-# Servidor LOCAL solo HTTP (sin dominio, sin cifrado): http://IP-del-equipo[:puerto]
-# Más simple, pero: el tráfico va sin cifrar por tu red y la cámara del celular NO funciona (exige HTTPS).
-#   docker compose -f compose.yaml -f compose.lan-http.yaml up -d --build
-services:
-  caddy:
-    ports:
-      - "${HTTP_PORT:-80}:80"
-    volumes:
-      - ./deploy/Caddyfile.lan-http:/etc/caddy/Caddyfile:ro

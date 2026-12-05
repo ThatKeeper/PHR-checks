@@ -1,9 +1,0 @@
-[Unit]
-Description=PHR Contable - copia de seguridad cifrada
-Requires=docker.service
-After=docker.service
-
-[Service]
-Type=oneshot
-WorkingDirectory=/opt/phr-contable
-ExecStart=/usr/bin/docker compose -f compose.yaml -f compose.prod.yaml --profile tools run --rm -T backup
