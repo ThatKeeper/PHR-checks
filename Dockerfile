@@ -1,18 +1,32 @@
-FROM python:3.12.8-slim
+# PHR Contable - imagen de la aplicación.
+# Dos etapas: 1) se compilan las dependencias en un entorno aislado (con caché de pip, así actualizar es rápido);
+#             2) la imagen final solo copia ese entorno + el código: más pequeña y sin herramientas de compilación.
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
-WORKDIR /srv
-RUN useradd --system --create-home --uid 10001 phr
-
+# ---------------------------------------------------------------- 1. dependencias
+FROM python:3.12.8-slim AS deps
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_COMPILE=1
+RUN python -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
 COPY requirements.txt requirements-dev.txt ./
 ARG INSTALL_DEV=false
-RUN pip install --no-cache-dir -r requirements.txt \
-    && if [ "$INSTALL_DEV" = "true" ]; then pip install --no-cache-dir -r requirements-dev.txt; fi
+# La caché de pip sobrevive entre construcciones: tras un parche que no cambia requirements, esta capa ni se repite.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements.txt \
+    && if [ "$INSTALL_DEV" = "true" ]; then pip install -r requirements-dev.txt; fi
 
+# ---------------------------------------------------------------- 2. imagen final
+FROM python:3.12.8-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH=/opt/venv/bin:$PATH
+
+WORKDIR /srv
+RUN useradd --system --create-home --uid 10001 phr && mkdir -p /srv/storage && chown phr:phr /srv/storage
+
+COPY --from=deps /opt/venv /opt/venv
 COPY --chown=phr:phr . .
-RUN mkdir -p /srv/storage && chown phr:phr /srv/storage && chmod +x scripts/entrypoint.sh
+# Bytecode precompilado: el primer arranque y la primera petición son más rápidos.
+RUN chmod +x scripts/entrypoint.sh && python -m compileall -q -j 0 app scripts migrations >/dev/null
 
 USER phr
 EXPOSE 8000

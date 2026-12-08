@@ -4,6 +4,10 @@ Esta guía es para quien **usa** la aplicación día a día. Si necesitas instal
 
 ---
 
+> **Novedades de la versión 1.1:** tema claro u oscuro (menú de tu usuario, arriba a la derecha), búsqueda rápida con **Ctrl + K**
+> (escribe "ventas", "flujo", "escáner"… y pulsa Enter), accesos rápidos en el Dashboard y la opción de instalarla como app en el celular
+> (Safari: **Compartir → Agregar a pantalla de inicio**; Chrome: **⋮ → Instalar aplicación**).
+
 ## 1. Cómo entrar
 
 PHR Contable funciona en un **PC servidor** (el equipo donde se instaló) y se usa desde el navegador, ya sea en ese mismo PC o desde un celular, tablet u otro computador **conectado a la misma red wifi**.

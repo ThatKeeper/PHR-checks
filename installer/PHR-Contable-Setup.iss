@@ -6,7 +6,7 @@
 ; se usa el aviso normal de reinicio y, al volver a iniciar sesión, este mismo asistente se reabre solo y continúa.
 
 #define AppName "PHR Contable"
-#define AppVersion "0.6.0"
+#define AppVersion "1.1.0"
 
 [Setup]
 AppId={{8D0C9B7A-4E55-4F5B-9B1E-5A6D2C1F0A77}
@@ -27,6 +27,8 @@ WizardStyle=modern
 UninstallDisplayName={#AppName} (servidor local)
 CloseApplications=no
 SetupLogging=yes
+SetupIconFile=..\windows\phr.ico
+UninstallDisplayIcon={app}\windows\phr.ico
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -47,7 +49,9 @@ Source: "..\deploy\lan\certificado.html"; DestDir: "{app}\deploy\lan"; Flags: on
 Source: "{srcexe}"; DestDir: "{app}"; DestName: "PHR-Contable-Setup.exe"; Flags: external ignoreversion; Check: not IsResume
 
 [Icons]
-Name: "{group}\Abrir PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized
+Name: "{group}\Abrir PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized; IconFilename: "{app}\windows\phr.ico"
+Name: "{group}\Panel de PHR Contable (todas las opciones)"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" menu"; WorkingDir: "{app}"; IconFilename: "{app}\windows\phr.ico"
+Name: "{group}\Actualizar PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" actualizar"; WorkingDir: "{app}"
 Name: "{group}\Estado del servidor"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" estado"; WorkingDir: "{app}"
 Name: "{group}\Hacer copia de seguridad ahora"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" respaldo"; WorkingDir: "{app}"
 Name: "{group}\Certificado para el celular"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" certificado"; WorkingDir: "{app}"
@@ -55,7 +59,7 @@ Name: "{group}\Cambiar contraseña del administrador"; Filename: "powershell.exe
 Name: "{group}\Detener el servidor"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" detener"; WorkingDir: "{app}"
 Name: "{group}\Guía para conectar el celular"; Filename: "notepad.exe"; Parameters: """{app}\GUIA-CELULAR.md"""
 Name: "{group}\Guía de uso"; Filename: "notepad.exe"; Parameters: """{app}\README-USUARIO.md"""
-Name: "{autodesktop}\PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized
+Name: "{autodesktop}\PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized; IconFilename: "{app}\windows\phr.ico"
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" desinstalar"; Flags: runhidden waituntilterminated; RunOnceId: "PhrDesinstalar"

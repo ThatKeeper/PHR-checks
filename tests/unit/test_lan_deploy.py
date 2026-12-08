@@ -54,7 +54,7 @@ def test_windows_scripts_have_bom_and_batch_files_crlf():
     for p in (ROOT / "windows").glob("*.ps1"):
         assert p.read_bytes().startswith(b"\xef\xbb\xbf"), p.name
     assert (ROOT / "installer/PHR-Contable-Setup.iss").read_bytes().startswith(b"\xef\xbb\xbf")
-    for rel in ("INSTALAR.bat", "installer/construir-instalador.bat"):
+    for rel in ("INSTALAR.bat", "PHR-Contable.bat", "ACTUALIZAR-CONFIGURACION.bat", "installer/construir-instalador.bat"):
         data = (ROOT / rel).read_bytes()
         assert b"\r\n" in data and not re.search(rb"(?<!\r)\n", data), rel
         data.decode("ascii")                                            # sin acentos en .bat (la consola usa otra página de códigos)
@@ -116,3 +116,23 @@ def test_powershell_has_no_backslash_escaped_quotes():
             if re.search(r'(?<!\\)\\"', code) and "Remove-Item" not in code:
                 if not re.search(r"'[^']*\\\"[^']*'", code):   # permitido solo dentro de cadenas con comillas simples
                     raise AssertionError(f"{p.name}:{n}: {line.strip()[:80]}")
+
+
+def test_single_launcher_installs_first_and_then_opens_the_panel():
+    bat = _read("PHR-Contable.bat")
+    assert 'if not exist "%~dp0.env"' in bat and "INSTALAR.bat" in bat and "phr.ps1\" menu" in bat
+    phr = _read("windows/phr.ps1")
+    assert "'menu'" in phr and "'actualizar'" in phr and "function Update-App" in phr and "--remove-orphans" in phr
+
+
+def test_console_install_creates_shortcuts_and_setup_uses_the_icon():
+    assert "New-AppShortcuts" in _read("windows/instalar.ps1") and "function New-AppShortcuts" in _read("windows/lib.ps1")
+    iss = _read("installer/PHR-Contable-Setup.iss")
+    assert "phr.ico" in iss and "phr.ps1\"\" menu" in iss
+    assert (ROOT / "windows/phr.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"   # cabecera ICO
+
+
+def test_unix_launcher_never_reads_the_password_from_arguments():
+    sh = _read("phr.sh")
+    assert "--password-stdin" in sh and "read -rsp" in sh and "umask 077" in sh
+    assert "q() { compose \"$@\" </dev/null; }" in sh            # docker no consume lo que el usuario escribe después

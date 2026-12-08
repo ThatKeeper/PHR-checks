@@ -1,7 +1,9 @@
 ﻿<#
  PHR Contable - comandos del día a día (los accesos del menú Inicio llaman a este archivo).
 
+   phr.ps1 menu           Panel con todas las opciones (lo abre PHR-Contable.bat)
    phr.ps1 abrir          Arranca todo si hace falta y abre la aplicación en el navegador
+   phr.ps1 actualizar     Tras copiar una versión nueva o un parche: reconstruye y reinicia (los datos se conservan)
    phr.ps1 iniciar        Arranca Docker y la aplicación
    phr.ps1 detener        Detiene la aplicación (los datos se conservan)
    phr.ps1 reiniciar      Reinicia la aplicación
@@ -68,8 +70,77 @@ function Update-LanAddresses {
     Write-Host 'No hace falta reinstalar el certificado en los celulares: solo usa la nueva dirección.'
 }
 
+function Open-App {
+    Confirm-Env
+    $e = Read-EnvFile
+    if (Test-AppHealthy) { Start-Process $e['LAN_PRIMARY_URL']; return }   # ya está en marcha: se abre al instante
+    Show-Notice 'PHR Contable' 'Iniciando el servidor... se abrirá solo en cuanto esté listo (la primera vez tras encender el PC puede tardar 1-2 minutos).'
+    Ensure-Running
+    Start-Process $e['LAN_PRIMARY_URL']
+}
+
+function Update-App {
+    Confirm-Env
+    Write-Step "Actualizando PHR Contable a la versión $(Get-AppVersion) (tus datos, claves y copias se conservan)"
+    Start-DockerDesktop
+    if (-not (Wait-DockerReady 600)) { Write-Err 'Docker no arrancó.'; return }
+    Invoke-ComposeLive @('up', '-d', '--build', '--remove-orphans')
+    if ($LASTEXITCODE -ne 0) { Write-Err 'No se pudo reconstruir. Revisa los mensajes de arriba.'; return }
+    Write-Host '    Esperando a que la aplicación responda (aplica sola las migraciones de la base de datos)...'
+    if (-not (Wait-AppHealthy 360)) { Write-Err 'La aplicación no respondió a tiempo. Usa la opción "Ver registros".'; return }
+    & (Get-DockerExe) image prune -f 2>&1 | Out-Null   # borra imágenes viejas que ya no se usan (libera disco)
+    Write-Ok "Actualizado. Versión en marcha: $(Get-AppVersion)"
+    Show-Urls
+}
+
+function Show-Menu {
+    $items = [ordered]@{
+        '1' = @('Abrir PHR Contable en el navegador', 'abrir')
+        '2' = @('Ver estado y direcciones de acceso', 'estado')
+        '3' = @('Hacer una copia de seguridad ahora', 'respaldo')
+        '4' = @('Comprobar que la última copia se puede restaurar', 'verificar')
+        '5' = @('Actualizar (después de copiar una versión nueva o un parche)', 'actualizar')
+        '6' = @('Celulares: renovar y comprobar el certificado', 'certificado')
+        '7' = @('Cambió la IP del servidor: actualizar direcciones', 'ip')
+        '8' = @('Restablecer la contraseña del administrador', 'clave')
+        '9' = @('Reiniciar la aplicación', 'reiniciar')
+        'R' = @('Ver registros (para diagnosticar problemas)', 'logs')
+        'D' = @('Detener la aplicación (los datos se conservan)', 'detener')
+        'S' = @('Salir', $null)
+    }
+    while ($true) {
+        if ($Host.Name -eq 'ConsoleHost') { Clear-Host }
+        Write-Host ''
+        Write-Host '   ╔══════════════════════════════════════════════╗' -ForegroundColor Cyan
+        Write-Host ("   ║   PHR Contable  ·  panel del servidor  v{0,-5} ║" -f (Get-AppVersion)) -ForegroundColor Cyan
+        Write-Host '   ╚══════════════════════════════════════════════╝' -ForegroundColor Cyan
+        $running = Test-AppHealthy
+        if ($running) { $url = (Read-EnvFile)['LAN_PRIMARY_URL']; Write-Host '    ● En marcha  ' -ForegroundColor Green -NoNewline; Write-Host $url }
+        else { Write-Host '    ○ Detenida (la opción 1 la arranca)' -ForegroundColor Yellow }
+        Write-Host ''
+        foreach ($k in $items.Keys) {
+            $color = if ($k -eq '1') { 'White' } else { 'Gray' }
+            Write-Host ("    [{0}] {1}" -f $k, $items[$k][0]) -ForegroundColor $color
+        }
+        Write-Host ''
+        $choice = (Read-Host '    Elige una opción y pulsa Enter (Enter solo = 1)').Trim().ToUpper()
+        if (-not $choice) { $choice = '1' }
+        if (-not $items.Contains($choice)) { continue }
+        $cmd = $items[$choice][1]
+        if (-not $cmd) { return }
+        if ($cmd -eq 'certificado') {   # necesita permisos de administrador: se abre en su propia ventana
+            Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" certificado"
+            continue
+        }
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath $cmd
+        if ($cmd -eq 'abrir') { return }   # ya está abierta en el navegador: el panel se cierra
+    }
+}
+
 switch ($Comando.ToLower()) {
-    'abrir'      { Ensure-Running; $e = Read-EnvFile; Start-Process $e['LAN_PRIMARY_URL'] }
+    'menu'       { Show-Menu }
+    'abrir'      { Open-App }
+    'actualizar' { Update-App }
     'iniciar'    { Ensure-Running; Write-Ok 'PHR Contable está en marcha.'; Show-Urls }
     'detener'    { Confirm-Env; if (Wait-DockerReady 60) { Invoke-Compose @('stop'); Write-Ok 'Detenido. Los datos se conservan.' } else { Write-Warn2 'Docker no está en marcha.' } }
     'reiniciar'  { Confirm-Env; Invoke-Compose @('restart'); Show-Urls }
@@ -132,11 +203,11 @@ switch ($Comando.ToLower()) {
         Write-Ok 'Tareas, firewall y certificado quitados. Los datos siguen guardados en Docker y en la carpeta backups.'
     }
     default {
-        Write-Host 'Comandos:  abrir | iniciar | detener | reiniciar | estado | respaldo | verificar | ip | certificado | clave | logs | desinstalar'
+        Write-Host 'Comandos:  menu | abrir | iniciar | detener | reiniciar | estado | actualizar | respaldo | verificar | ip | certificado | clave | logs | desinstalar'
         Write-Host 'Ejemplo:   powershell -ExecutionPolicy Bypass -File phr.ps1 estado'
     }
 }
 
-if ($Comando -in 'iniciar', 'estado', 'respaldo', 'verificar', 'ip', 'revisar-ip', 'clave', 'logs', 'detener', 'reiniciar', 'certificado', 'diagnostico-certificado') {
+if ($Comando -in 'actualizar', 'iniciar', 'estado', 'respaldo', 'verificar', 'ip', 'revisar-ip', 'clave', 'logs', 'detener', 'reiniciar', 'certificado', 'diagnostico-certificado') {
     if ($Host.Name -eq 'ConsoleHost' -and [Environment]::UserInteractive -and $Comando -ne 'revisar-ip') { Read-Host 'Pulsa Enter para cerrar' }
 }

@@ -485,6 +485,10 @@ Con esta clave y una copia, cualquiera puede leer tus datos: no la compartas.
         Write-Warn2 "Se guardó la clave de las copias en tu escritorio: $keyFile"
     }
 
+    if (-not $Ventana) {   # el asistente .exe crea sus propios accesos; aquí se crean para la instalación con INSTALAR.bat
+        if (New-AppShortcuts) { Write-Ok 'Accesos directos creados: "PHR Contable" en el escritorio y "PHR Contable - Panel" en el menú Inicio' }
+    }
+
     $state.Installed = (Get-Date).ToString('s')
     Save-InstallState $state
 

@@ -227,6 +227,62 @@ function Wait-AppHealthy([int]$TimeoutSeconds = 300) {
     return $false
 }
 
+function Test-AppHealthy {
+    # Comprobación rápida (sin esperar): ¿Docker responde y la aplicación ya está sana?
+    if (-not (Test-DockerReady)) { return $false }
+    $docker = Get-DockerExe
+    $cid = (Invoke-Compose @('ps', '-q', 'app') 2>$null | Select-Object -First 1)
+    if (-not $cid) { return $false }
+    return ((& $docker inspect -f '{{.State.Health.Status}}' $cid 2>$null) -eq 'healthy')
+}
+
+function Get-AppVersion {
+    $f = Join-Path $script:AppDir 'app\__init__.py'
+    if (Test-Path $f) { $m = Select-String -Path $f -Pattern '__version__\s*=\s*"([^"]+)"' | Select-Object -First 1; if ($m) { return $m.Matches[0].Groups[1].Value } }
+    return '?'
+}
+
+function New-AppShortcuts {
+    # "PHR Contable" (escritorio): abre la aplicación, arrancando todo si hace falta, sin ventanas.
+    # "PHR Contable - Panel" (menú Inicio): todas las opciones del día a día (copias, actualizar, celulares...).
+    try {
+        $sh = New-Object -ComObject WScript.Shell
+        $ico = Join-Path $script:AppDir 'windows\phr.ico'
+        $phr = Join-Path $script:AppDir 'windows\phr.ps1'
+        $desk = [Environment]::GetFolderPath('Desktop')
+        $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'PHR Contable'
+        New-Item -ItemType Directory -Path $menu -Force | Out-Null
+        foreach ($target in @(
+                @{ Path = (Join-Path $desk 'PHR Contable.lnk'); Args = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$phr`" abrir"; Style = 7 },
+                @{ Path = (Join-Path $menu 'PHR Contable.lnk'); Args = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$phr`" abrir"; Style = 7 },
+                @{ Path = (Join-Path $menu 'PHR Contable - Panel.lnk'); Args = "-NoProfile -ExecutionPolicy Bypass -File `"$phr`" menu"; Style = 1 })) {
+            $lnk = $sh.CreateShortcut($target.Path)
+            $lnk.TargetPath = 'powershell.exe'
+            $lnk.Arguments = $target.Args
+            $lnk.WorkingDirectory = $script:AppDir
+            $lnk.WindowStyle = $target.Style
+            if (Test-Path $ico) { $lnk.IconLocation = "$ico,0" }
+            $lnk.Save()
+        }
+        return $true
+    } catch { Write-Warn2 "No se pudieron crear los accesos directos: $($_.Exception.Message)"; return $false }
+}
+
+function Show-Notice([string]$Title, [string]$Text, [int]$Seconds = 6) {
+    # Aviso tipo "globo" junto al reloj de Windows: así el acceso directo (que corre oculto) da señales de vida.
+    try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing -ErrorAction Stop
+        $n = New-Object System.Windows.Forms.NotifyIcon
+        $n.Icon = [System.Drawing.SystemIcons]::Information
+        $n.BalloonTipTitle = $Title
+        $n.BalloonTipText = $Text
+        $n.Visible = $true
+        $n.ShowBalloonTip($Seconds * 1000)
+        Start-Sleep -Milliseconds 300
+        $script:LastNotice = $n   # se libera al salir; si se libera ya, el aviso desaparece
+    } catch { }
+}
+
 # ----------------------------------------------------------------------------------------------- certificado
 function Export-CaddyRoot([string]$OutFile, [int]$TimeoutSeconds = 120) {
     $limit = (Get-Date).AddSeconds($TimeoutSeconds)

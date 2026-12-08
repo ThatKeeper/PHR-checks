@@ -1,7 +1,30 @@
-# PHR Contable — Fases 1 a 6
+# PHR Contable — v1.1
 
-> **Entrega para usuario final (Windows, servidor local):** ejecuta `installer\construir-instalador.bat` para generar `PHR-Contable-Setup.exe`
-> (o `INSTALAR.bat` directamente). Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Servidor local HTTP/HTTPS sin dominio: [`docs/servidor-local.md`](docs/servidor-local.md).
+## Inicio rápido (lo más simple)
+
+| Sistema | Qué hacer | Después |
+|---|---|---|
+| **Windows 10/11** | Doble clic en **`PHR-Contable.bat`** (la primera vez instala todo: WSL, Docker, claves, certificado, copias diarias) | Acceso **"PHR Contable"** en el escritorio: abre la app arrancando lo que haga falta. `PHR-Contable.bat` abre el **panel** con todas las opciones |
+| **Windows (instalador .exe)** | `installer\construir-instalador.bat` genera `PHR-Contable-Setup.exe` (Siguiente → Instalar) | Igual que arriba, más accesos en el menú Inicio |
+| **Linux / macOS** | `./phr.sh` (requiere Docker). Para HTTPS: `PHR_MODO=https ./phr.sh instalar` | `./phr.sh` de nuevo arranca y abre el navegador |
+
+**Actualizar a una versión nueva o aplicar un parche:** copia los archivos encima (tus `.env`, copias y documentos no se tocan) y elige
+**[5] Actualizar** en el panel (`PHR-Contable.bat`), o `./phr.sh actualizar`. Reconstruye, aplica migraciones y limpia imágenes viejas.
+
+Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detalladas: [`INSTRUCCIONES.md`](INSTRUCCIONES.md) · Servidor local HTTP/HTTPS sin dominio: [`docs/servidor-local.md`](docs/servidor-local.md).
+
+### Novedades de la v1.1
+- **Interfaz renovada:** nuevo diseño, fuente Inter incluida, **tema claro y oscuro** (automático según el sistema; se cambia en el menú del usuario o con el botón ☀/☾ del menú lateral).
+- **Inicio de sesión rediseñado** con saludo, aviso de Bloq Mayús y animaciones; **pantalla de carga** animada.
+- **Animaciones** en transiciones de sección, tarjetas, gráficos (barras que crecen, líneas que se dibujan), contadores de los indicadores, toasts y diálogos. Se desactivan solas si el sistema pide "reducir movimiento".
+- **Dashboard** con bienvenida, fecha y accesos rápidos.
+- **Paleta de comandos:** `Ctrl + K` (o `/`) para ir a cualquier sección o acción escribiendo unas letras.
+- **Instalable como app** en el celular ("Agregar a pantalla de inicio") y en el PC (icono en la barra de direcciones).
+- **Técnico:** imagen Docker en dos etapas con caché de pip (las actualizaciones reconstruyen en segundos), bytecode precompilado, sin logs duplicados,
+  JS/CSS revalidados con ETag (tras actualizar nunca queda código viejo en el navegador), fuentes e iconos en caché, y corrección del registro de auditoría
+  al crear categorías documentales.
+
+---
 
 Aplicación web de gestión contable para un administrador con varios clientes contables.
 Esta fase incluye: FastAPI + PostgreSQL + Alembic, login por correo, sesiones por dispositivo,
@@ -20,7 +43,8 @@ documentos, flujo de caja, cotizaciones, ajustes), el aislamiento por cliente, e
 | Proxy | Caddy; local por HTTP en http://localhost:8080 |
 | Para fases siguientes | Código de inventario único por cliente · depreciación línea recta · varios regímenes en ISR · 30 MB por archivo · 606/607 como exportación preliminar |
 
-## Arranque con Docker (recomendado)
+## Arranque con Docker (manual, para desarrollo)
+`./phr.sh` hace todo esto solo. A mano:
 ```bash
 cp .env.example .env
 # Edita .env: APP_SECRET_KEY y POSTGRES_PASSWORD (letras y números)
@@ -53,10 +77,10 @@ TEST_DATABASE_URL=postgresql+psycopg://usuario:clave@localhost:5432/phr_test pyt
 Desde Docker: `INSTALL_DEV=true docker compose build app && docker compose run --rm --entrypoint pytest app`.
 
 ## Notas
-- **Fuentes e iconos:** Inter se usa si está instalada en el equipo; para autoalojarla coloca el `.woff2`
-  en `app/static/vendor/fonts/` y añade su `url(...)` en `app/static/css/tokens.css`.
+- **Fuentes e iconos:** Inter (variable, latin) va incluida en `app/static/fonts/` (licencia OFL en `Inter-OFL.txt`); no necesita Internet.
   Los iconos son geometría Lucide embebida en `app/static/js/core/icons.js`.
-- **Token extra de diseño:** `--primary-solid` (#2F6BC4) para botones con texto blanco (contraste AA).
+- **Diseño:** tokens en `app/static/css/tokens.css` (tema oscuro en `:root`, claro en `[data-theme="light"]`). El tema se aplica antes de pintar
+  con `static/js/theme-init.js` (script externo: la CSP no admite scripts en línea). `--primary-solid` (#2563EB) mantiene contraste AA con texto blanco.
 - **Producción:** `APP_ENV=production`, `SESSION_COOKIE_SECURE=true`, dominio en `deploy/Caddyfile` (HTTPS automático).
   La cámara del escáner (Fase 5) requiere HTTPS.
 - La app no se publica directamente: solo Caddy expone el puerto 8080; PostgreSQL no se expone.

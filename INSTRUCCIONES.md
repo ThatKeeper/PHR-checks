@@ -5,7 +5,32 @@
 
 ---
 
-## 1. Qué cambió en esta versión (parche)
+## 0. Versión 1.1 — lo nuevo y la forma más simple de usarla
+
+**Un solo archivo para todo: `PHR-Contable.bat`.**
+- Si el servidor **no está instalado**, lo instala (igual que `INSTALAR.bat`).
+- Si **ya está instalado**, abre el **panel** con un menú numerado: abrir la app, estado, copia de seguridad, verificar copia,
+  **actualizar**, certificado del celular, cambio de IP, contraseña, reiniciar, registros y detener. Pulsar **Enter** sin escribir nada abre la app.
+
+**Accesos directos automáticos** (también al instalar con `INSTALAR.bat`): "PHR Contable" en el escritorio (abre la app; si estaba apagada
+muestra un aviso junto al reloj y la abre en cuanto esté lista) y "PHR Contable - Panel" en el menú Inicio.
+
+**Actualizar desde la 1.0 (o aplicar cualquier parche futuro):**
+1. Descomprime la versión nueva **encima** de tu carpeta de instalación y acepta **Reemplazar** (no trae `.env`, `backups`, `logs`, `certificado`
+   ni `.install-state.json`, así que no se pisan).
+2. Doble clic en `PHR-Contable.bat` → opción **5 (Actualizar)**. Reconstruye la aplicación (la primera vez unos minutos; las siguientes, segundos
+   gracias a la caché), aplica las migraciones y borra las imágenes viejas.
+3. En el navegador basta con recargar la página: los archivos nuevos se cargan solos.
+4. Opcional: `installer\construir-instalador.bat` para generar el `PHR-Contable-Setup.exe` 1.1.
+
+Equivalente por comando: `powershell -ExecutionPolicy Bypass -File windows\phr.ps1 actualizar`.
+
+**Interfaz:** tema claro/oscuro (menú del usuario, arriba a la derecha), `Ctrl + K` para buscar secciones y acciones, pantalla de inicio de sesión
+y dashboard renovados, animaciones en toda la app. En el celular puedes usar **Compartir → Agregar a pantalla de inicio** para tenerla como app.
+
+---
+
+## 1. Qué cambió en la versión anterior (parche 1.0.x)
 
 | Archivo | Dónde va | Qué corrige |
 |---|---|---|
@@ -118,7 +143,9 @@ Formato: `powershell -ExecutionPolicy Bypass -File windows\phr.ps1 COMANDO`
 
 | Comando | Qué hace |
 |---|---|
-| `abrir` | Arranca todo si hace falta y abre el navegador |
+| `menu` | Panel con todas las opciones (es lo que abre `PHR-Contable.bat`) |
+| `abrir` | Arranca todo si hace falta y abre el navegador (si ya está en marcha, al instante) |
+| `actualizar` | Tras copiar una versión nueva o un parche: reconstruye, migra y limpia (conserva datos) |
 | `iniciar` / `detener` / `reiniciar` | Controla la app (detener **no** borra datos) |
 | `estado` | Estado, direcciones e IP actuales |
 | `respaldo` | Copia de seguridad cifrada ahora |
@@ -129,7 +156,8 @@ Formato: `powershell -ExecutionPolicy Bypass -File windows\phr.ps1 COMANDO`
 | `logs` | Últimos mensajes de la app y de Caddy |
 | `desinstalar` | Quita tareas, firewall y certificado (conserva datos) |
 
-### Crear un acceso directo en el escritorio (si instalaste con INSTALAR.bat)
+### Crear un acceso directo en el escritorio (solo si no se creó solo)
+Desde la versión 1.1 el instalador lo crea. Si lo borraste, vuelve a ejecutar `INSTALAR.bat` (es seguro) o hazlo a mano:
 1. Clic derecho en el escritorio → **Nuevo → Acceso directo**.
 2. Ubicación (ajusta la ruta a donde esté tu carpeta):
    ```
