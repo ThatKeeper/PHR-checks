@@ -6,6 +6,8 @@ import { createRouter } from './router.js';
 import { createSidebar } from '../components/sidebar.js';
 import { createHeader } from '../components/header.js';
 import { toast } from '../components/toast.js';
+import { createPalette } from '../components/palette.js';
+import { toggleTheme } from './theme.js';
 import { placeholderPage } from '../pages/placeholder.js';
 import { renderSettings } from '../pages/settings.js';
 import { clientsPage } from '../pages/clients.js';
@@ -66,11 +68,27 @@ function buildApp(me) {
   const scrim = h('div', { class: 'scrim', 'aria-hidden': 'true' });
   const content = h('main', { class: 'content', id: 'main', tabindex: '-1' });
 
+  // Paleta de comandos: secciones + acciones rápidas
+  const palette = createPalette(() => [
+    ...ROUTES.map((r) => ({
+      id: r.path, label: r.title, hint: r.group ? `${r.group} · ${r.description ?? ''}` : r.description, icon: r.icon,
+      keywords: r.path.replaceAll('/', ' ').replaceAll('-', ' '), run: () => { location.hash = `#${r.path}`; },
+    })),
+    { id: 'theme', label: document.documentElement.dataset.theme === 'light' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro',
+      hint: 'Apariencia de la aplicación', icon: document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun', keywords: 'tema modo noche dia claro oscuro', run: toggleTheme },
+    { id: 'menu', label: isDesktop() && !state.collapsed ? 'Contraer el menú lateral' : 'Mostrar el menú lateral', hint: 'Más espacio para trabajar',
+      icon: 'panel-left', keywords: 'sidebar barra lateral', run: onMenuClick },
+    { id: 'reload', label: 'Actualizar los datos de esta sección', hint: 'Vuelve a pedirlos al servidor', icon: 'rotate-cw', keywords: 'recargar refrescar', run: () => router.refresh() },
+    { id: 'logout', label: 'Cerrar sesión', hint: me.user.email, icon: 'log-out', keywords: 'salir', run: logout },
+  ]);
+
   const sidebar = createSidebar({
     onCloseDrawer: () => setDrawer(false, true),
     onRequestExpand: () => setCollapsedUi(false),
+    onSearch: () => palette.open(),
+    onToggleTheme: toggleTheme,
   });
-  const header = createHeader({ email: me.user.email, onMenu: onMenuClick, onLogout: logout });
+  const header = createHeader({ email: me.user.email, onMenu: onMenuClick, onLogout: logout, onSearch: () => palette.open() });
   const main = h('div', { class: 'main' }, header.element, content);
   shell.append(sidebar.element, scrim, main);
 
@@ -130,10 +148,15 @@ function buildApp(me) {
   on('client-change', () => router.refresh());
   on('period-change', () => router.refresh());
 
-  root.removeAttribute('aria-busy');
-  root.className = '';
-  root.replaceChildren(shell);
-  router.start();
+  // La pantalla de carga se desvanece y entra la aplicación
+  const mount = () => {
+    root.removeAttribute('aria-busy');
+    root.className = '';
+    root.replaceChildren(shell);
+    router.start();
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) mount();
+  else { root.classList.add('is-leaving'); setTimeout(mount, 200); }
 }
 
 async function boot() {

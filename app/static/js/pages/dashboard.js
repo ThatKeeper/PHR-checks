@@ -2,8 +2,8 @@ import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/api.js';
 import { scoped, withPeriod } from '../core/scope.js';
+import { state } from '../core/state.js';
 import { money, formatDate, formatDateTime, plain } from '../core/format.js';
-import { pageHeader } from '../components/page.js';
 import { periodControl } from '../components/toolbar.js';
 import { withClient } from '../components/guard.js';
 import { emptyState } from '../components/empty.js';
@@ -39,26 +39,50 @@ function delta(kpi, goodWhenUp) {
     h('span', { class: 'delta__ref' }, ' vs. anterior'));
 }
 
-function kpiCard({ label, value, kpi, goodWhenUp = null, extra = null }) {
-  return h('div', { class: 'kpi' },
-    h('p', { class: 'kpi__label' }, label),
-    h('p', { class: 'kpi__value tabular' }, value, extra),
+const REDUCED = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Cuenta animada desde 0 hasta el valor (solo presentación: al terminar se muestra el texto exacto del servidor). */
+function countUp(node, target, format, finalText) {
+  if (!Number.isFinite(target) || target === 0 || REDUCED()) { node.textContent = finalText; return; }
+  const dur = 900;
+  const t0 = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    const eased = 1 - (1 - p) ** 4;
+    node.textContent = p < 1 ? format(target * eased) : finalText;
+    if (p < 1 && node.isConnected) requestAnimationFrame(step);
+  };
+  node.textContent = format(0);
+  requestAnimationFrame(step);
+}
+
+function kpiCard({ label, value, raw = null, format = null, kpi, goodWhenUp = null, extra = null, icon: iconName = 'info', tone = 'blue' }) {
+  const amount = h('span', { class: 'kpi__amount' }, value);
+  if (raw !== null && format) requestAnimationFrame(() => countUp(amount, Number(raw), format, value));
+  return h('div', { class: `kpi kpi--${tone}` },
+    h('div', { class: 'kpi__top' },
+      h('p', { class: 'kpi__label' }, label),
+      h('span', { class: 'kpi__icon', 'aria-hidden': 'true' }, icon(iconName, { size: 18 }))),
+    h('p', { class: 'kpi__value tabular' }, amount, extra),
     delta(kpi, goodWhenUp));
 }
+
+const moneyNum = (n) => money(n.toFixed(2));
+const pctNum = (n) => pct(n.toFixed(1));
 
 function kpiRow(d) {
   const k = d.kpis;
   const itbis = Number(k.itbis_balance.value);
   return h('div', { class: 'kpis', role: 'list', 'aria-label': 'Indicadores principales' }, [
-    kpiCard({ label: 'Ventas', value: money(k.sales.value), kpi: k.sales, goodWhenUp: true }),
-    kpiCard({ label: 'Compras', value: money(k.purchases.value), kpi: k.purchases, goodWhenUp: false }),
-    kpiCard({ label: 'Gastos', value: money(k.expenses.value), kpi: k.expenses, goodWhenUp: false }),
-    kpiCard({ label: 'Utilidad', value: money(k.profit.value), kpi: k.profit, goodWhenUp: true,
+    kpiCard({ label: 'Ventas', value: money(k.sales.value), raw: k.sales.value, format: moneyNum, kpi: k.sales, goodWhenUp: true, icon: 'trending-up', tone: 'green' }),
+    kpiCard({ label: 'Compras', value: money(k.purchases.value), raw: k.purchases.value, format: moneyNum, kpi: k.purchases, goodWhenUp: false, icon: 'shopping-cart', tone: 'blue' }),
+    kpiCard({ label: 'Gastos', value: money(k.expenses.value), raw: k.expenses.value, format: moneyNum, kpi: k.expenses, goodWhenUp: false, icon: 'credit-card', tone: 'amber' }),
+    kpiCard({ label: 'Utilidad', value: money(k.profit.value), raw: k.profit.value, format: moneyNum, kpi: k.profit, goodWhenUp: true, icon: 'coins', tone: 'violet',
       extra: Number(k.profit.value) < 0 ? h('span', { class: 'badge badge--inline badge--loss' }, 'Pérdida') : null }),
-    kpiCard({ label: 'Margen', value: pct(k.margin_pct.value), kpi: k.margin_pct, goodWhenUp: true }),
-    kpiCard({ label: itbis < 0 ? 'Saldo a favor de ITBIS' : 'ITBIS por pagar', value: money(Math.abs(itbis).toString()), kpi: k.itbis_balance }),
-    kpiCard({ label: 'Saldo de caja', value: money(k.cash_balance.value), kpi: k.cash_balance, goodWhenUp: true }),
-    kpiCard({ label: 'Inventario', value: money(k.inventory_value.value), kpi: k.inventory_value }),
+    kpiCard({ label: 'Margen', value: pct(k.margin_pct.value), raw: k.margin_pct.value, format: pctNum, kpi: k.margin_pct, goodWhenUp: true, icon: 'percent', tone: 'cyan' }),
+    kpiCard({ label: itbis < 0 ? 'Saldo a favor de ITBIS' : 'ITBIS por pagar', value: money(Math.abs(itbis).toString()), raw: Math.abs(itbis), format: moneyNum, kpi: k.itbis_balance, icon: 'receipt', tone: 'rose' }),
+    kpiCard({ label: 'Saldo de caja', value: money(k.cash_balance.value), raw: k.cash_balance.value, format: moneyNum, kpi: k.cash_balance, goodWhenUp: true, icon: 'wallet', tone: 'green' }),
+    kpiCard({ label: 'Inventario', value: money(k.inventory_value.value), raw: k.inventory_value.value, format: moneyNum, kpi: k.inventory_value, icon: 'package', tone: 'blue' }),
   ].map((c) => h('div', { role: 'listitem', class: 'kpis__cell' }, c)));
 }
 
@@ -193,9 +217,32 @@ function skeleton() {
     h('div', { class: 'dash-grid' }, [0, 1, 2, 3].map(() => h('div', { class: 'skeleton skeleton--chart' }))));
 }
 
+// --------------------------------------------------------------------------- bienvenida
+function welcome() {
+  const now = new Date();
+  const hr = now.getHours();
+  const greet = hr < 12 ? 'Buenos días' : hr < 19 ? 'Buenas tardes' : 'Buenas noches';
+  let today;
+  try { today = new Intl.DateTimeFormat('es-DO', { weekday: 'long', day: 'numeric', month: 'long' }).format(now); } catch { today = now.toLocaleDateString(); }
+  const clientName = state.clientNames[state.clientId];
+  const quick = [
+    ['Registrar venta', '#/contabilidad/ventas', 'trending-up'],
+    ['Escanear documento', '#/documentos/escaner', 'scan-line'],
+    ['Impuestos DGII', '#/impuestos', 'receipt'],
+    ['Estados financieros', '#/finanzas/estados-financieros', 'landmark'],
+  ];
+  return h('section', { class: 'welcome', 'aria-labelledby': 'dash-title' },
+    h('div', { class: 'welcome__text' },
+      h('p', { class: 'welcome__eyebrow' }, `${greet} · ${today}`),
+      h('h1', { id: 'dash-title', tabindex: '-1' }, clientName ? clientName : 'Dashboard'),
+      h('p', { class: 'welcome__lead' }, 'Indicadores y gráficos del cliente activo y el período elegido.')),
+    h('nav', { class: 'welcome__quick', 'aria-label': 'Accesos rápidos' },
+      quick.map(([label, href, ic]) => h('a', { class: 'quick', href }, h('span', { class: 'quick__icon' }, icon(ic, { size: 18 })), h('span', {}, label), icon('arrow-right', { size: 16, class: 'quick__arrow' })))));
+}
+
 export const dashboardPage = withClient((view, { signal }) => {
   const body = h('div', { class: 'stack', 'aria-live': 'polite' });
-  view.append(pageHeader('Dashboard', 'Indicadores y gráficos del cliente activo y el período elegido.'), periodControl(), body);
+  view.append(welcome(), periodControl(), body);
 
   async function load() {
     body.setAttribute('aria-busy', 'true');

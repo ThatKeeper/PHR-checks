@@ -110,6 +110,11 @@ def create_app() -> FastAPI:
             response.headers["X-Frame-Options"] = "DENY"
         if not path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
+        elif path.startswith(("/static/fonts/", "/static/images/")):
+            response.headers["Cache-Control"] = "public, max-age=604800"   # no cambian entre versiones
+        else:
+            # JS/CSS: el navegador guarda la copia pero la revalida (ETag -> 304). Tras actualizar, nunca queda código viejo.
+            response.headers["Cache-Control"] = "no-cache"
         if settings.session_cookie_secure:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
@@ -117,6 +122,7 @@ def create_app() -> FastAPI:
     app.include_router(api_router, prefix="/api/v1")
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
+    page_context = {"app_name": "PHR Contable", "version": __version__}
 
     def has_session(request: Request, db: Session) -> bool:
         return auth_service.resolve_session(db, request.cookies.get(settings.session_cookie_name)) is not None
@@ -125,13 +131,13 @@ def create_app() -> FastAPI:
     def index(request: Request, db: Session = Depends(get_db)):
         if not has_session(request, db):
             return RedirectResponse("/login", status_code=303)
-        return templates.TemplateResponse(request, "app.html", {"app_name": "PHR Contable"})
+        return templates.TemplateResponse(request, "app.html", page_context)
 
     @app.get("/login", include_in_schema=False)
     def login_page(request: Request, db: Session = Depends(get_db)):
         if has_session(request, db):
             return RedirectResponse("/", status_code=303)
-        return templates.TemplateResponse(request, "login.html", {"app_name": "PHR Contable"})
+        return templates.TemplateResponse(request, "login.html", page_context)
 
     return app
 

@@ -1,0 +1,21 @@
+{
+  "name": "PHR Contable",
+  "short_name": "PHR Contable",
+  "description": "Contabilidad, impuestos DGII y archivo documental en tu servidor local.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#070C17",
+  "theme_color": "#070C17",
+  "icons": [
+    { "src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/images/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/images/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Escáner", "url": "/#/documentos/escaner" },
+    { "name": "Ventas", "url": "/#/contabilidad/ventas" },
+    { "name": "Dashboard", "url": "/#/dashboard" }
+  ]
+}

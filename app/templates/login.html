@@ -2,24 +2,40 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#070C17">
   <title>Iniciar sesión · {{ app_name }}</title>
-  <link rel="icon" href="/static/images/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/css/tokens.css">
-  <link rel="stylesheet" href="/static/css/base.css">
-  <link rel="stylesheet" href="/static/css/components.css">
-  <link rel="stylesheet" href="/static/css/login.css">
+  {% include "_head.html" %}
+  <link rel="stylesheet" href="/static/css/login.css?v={{ version }}">
+  <link rel="modulepreload" href="/static/js/core/api.js">
 </head>
 <body class="login-body">
+  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+
   <main class="login">
-    <div class="login__brand">
-      <span class="brand-mark" aria-hidden="true">PHR</span>
-      <span class="login__brand-name">{{ app_name }}</span>
-    </div>
+    <section class="login__hero" aria-hidden="true">
+      <div class="login__brand">
+        <span class="brand-mark brand-mark--lg">{% include "_logo.svg" %}</span>
+        <span class="login__brand-name">{{ app_name }}</span>
+      </div>
+      <h2 class="login__claim">Tu contabilidad, <span class="text-gradient">clara y en orden.</span></h2>
+      <ul class="login__features">
+        <li><span class="feat-dot"></span>Ventas, compras, gastos e inventario por cliente</li>
+        <li><span class="feat-dot"></span>ITBIS, ISR y archivos 606/607 para la DGII</li>
+        <li><span class="feat-dot"></span>Archivo documental y escáner desde el celular</li>
+        <li><span class="feat-dot"></span>Copias de seguridad cifradas todos los días</li>
+      </ul>
+      <p class="login__foot">Servidor local · tus datos no salen de tu red</p>
+    </section>
 
     <section class="login__card" aria-labelledby="login-title">
+      <div class="login__brand login__brand--compact">
+        <span class="brand-mark">{% include "_logo.svg" %}</span>
+        <span class="login__brand-name">{{ app_name }}</span>
+      </div>
       <div class="login__head">
+        <p class="login__greeting" id="login-greeting">Bienvenido</p>
         <h1 id="login-title" class="login__title">Iniciar sesión</h1>
         <p class="login__lead">Acceso exclusivo del administrador.</p>
       </div>
@@ -27,27 +43,33 @@
       <form id="login-form" class="form" novalidate>
         <div class="field">
           <label class="field__label" for="email">Correo electrónico</label>
-          <input class="input" id="email" name="email" type="email" autocomplete="username"
-                 inputmode="email" autocapitalize="none" spellcheck="false" required autofocus>
+          <input class="input input--lg" id="email" name="email" type="email" autocomplete="username"
+                 inputmode="email" autocapitalize="none" spellcheck="false" placeholder="tu@correo.com" required autofocus>
         </div>
 
         <div class="field">
           <label class="field__label" for="password">Contraseña</label>
           <div class="input-group">
-            <input class="input" id="password" name="password" type="password"
-                   autocomplete="current-password" required>
+            <input class="input input--lg" id="password" name="password" type="password"
+                   autocomplete="current-password" placeholder="••••••••••••" required>
             <button class="input-group__btn" id="toggle-password" type="button"
                     aria-label="Mostrar contraseña" aria-pressed="false"></button>
           </div>
+          <p class="field__help field__help--warn" id="caps-warning" hidden>Bloq Mayús está activado.</p>
         </div>
 
         <div id="login-error" class="alert alert--danger" role="alert" hidden></div>
 
-        <button class="btn btn--primary btn--block" id="login-submit" type="submit">Iniciar sesión</button>
+        <button class="btn btn--primary btn--block btn--lg" id="login-submit" type="submit"><span>Entrar</span></button>
       </form>
+
+      <div class="login__meta">
+        <span class="login__secure" id="login-secure" hidden></span>
+        <span class="login__version">v{{ version }}</span>
+      </div>
     </section>
   </main>
   <noscript><p class="login__noscript">Esta aplicación necesita JavaScript para funcionar.</p></noscript>
-  <script type="module" src="/static/js/pages/login.js"></script>
+  <script type="module" src="/static/js/pages/login.js?v={{ version }}"></script>
 </body>
 </html>

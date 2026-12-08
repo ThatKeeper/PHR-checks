@@ -1,9 +1,9 @@
 import { h } from '../core/dom.js';
-import { icon } from '../core/icons.js';
+import { icon, logo } from '../core/icons.js';
 import { NAV } from '../core/nav.js';
 import { state, setGroupOpen, isDesktop } from '../core/state.js';
 
-export function createSidebar({ onCloseDrawer, onRequestExpand }) {
+export function createSidebar({ onCloseDrawer, onRequestExpand, onSearch, onToggleTheme }) {
   const links = new Map(); // path -> <a>
   const groups = new Map(); // id -> { li, button, list, paths }
 
@@ -48,17 +48,31 @@ export function createSidebar({ onCloseDrawer, onRequestExpand }) {
     }
   }
 
+  const themeBtn = h('button', { class: 'btn btn--ghost btn--icon theme-btn', type: 'button', onclick: onToggleTheme });
   const closeBtn = h('button', { class: 'btn btn--ghost btn--icon sidebar__close', type: 'button', 'aria-label': 'Cerrar menú', onclick: onCloseDrawer }, icon('x'));
   const element = h('aside', { class: 'sidebar', id: 'sidebar', 'aria-label': 'Navegación principal' },
     h('div', { class: 'sidebar__top' },
-      h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'PHR'),
-      h('span', { class: 'sidebar__name' }, 'PHR Contable'),
+      h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, logo()),
+      h('span', { class: 'sidebar__name' }, 'PHR Contable', h('small', {}, 'Servidor local')),
       closeBtn,
     ),
     h('nav', { class: 'sidebar__nav', 'aria-label': 'Secciones' },
       h('ul', { class: 'nav' }, NAV.map((item) => (item.children ? buildGroup(item) : buildLink(item)))),
     ),
+    h('div', { class: 'sidebar__foot' },
+      h('button', { class: 'sidebar__search', type: 'button', onclick: onSearch, 'aria-label': 'Buscar secciones y acciones (Ctrl+K)', 'aria-keyshortcuts': 'Control+K' },
+        icon('search', { size: 16 }), h('span', {}, 'Buscar…'), h('kbd', {}, 'Ctrl K')),
+      themeBtn,
+    ),
   );
+  function syncTheme() {
+    const light = document.documentElement.dataset.theme === 'light';
+    themeBtn.replaceChildren(icon(light ? 'moon' : 'sun', { size: 18 }));
+    themeBtn.setAttribute('aria-label', light ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro');
+    themeBtn.dataset.tooltip = light ? 'Tema oscuro' : 'Tema claro';
+  }
+  window.addEventListener('phr:theme', syncTheme);
+  syncTheme();
   sync();
 
   return {

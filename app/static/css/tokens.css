@@ -1,50 +1,111 @@
-/* Tokens del brief UI/UX (valores originales) + --primary-solid para texto blanco con contraste AA. */
+/* Tokens de diseño v2 (refresco visual). Tema oscuro por defecto + tema claro opcional ([data-theme="light"]).
+   Contraste: el texto sobre --primary-solid y los colores de estado sobre --surface cumplen WCAG AA en ambos temas. */
 :root {
-  --bg: #0B1220;
-  --sidebar: #0E1728;
-  --surface: #131F33;
-  --surface-raised: #192840;
-  --surface-hover: #20324D;
-  --text-primary: #E8EEF7;
-  --text-secondary: #A5B4C8;
-  --text-muted: #71829B;
-  --border: #263750;
-  --primary: #3978D4;
-  --primary-hover: #4B8CEB;
-  --primary-soft: #172F50;
-  --success: #35B58A;
-  --warning: #E6AE55;
-  --danger: #E16B72;
-  --info: #63A8E8;
+  --bg: #070C17;
+  --bg-elevated: #0A1120;
+  --sidebar: #0A1120;
+  --surface: #0F182A;
+  --surface-raised: #152036;
+  --surface-hover: #1B2843;
+  --text-primary: #EAF0FA;
+  --text-secondary: #A3B2C9;
+  --text-muted: #73839C;
+  --border: #1F2C44;
+  --border-strong: #2C3D5C;
+  --primary: #3B82F6;
+  --primary-hover: #5B9BFF;
+  --primary-soft: rgba(59, 130, 246, 0.14);
+  --primary-solid: #2563EB;           /* blanco sobre este fondo: 5.2:1 */
+  --accent: #22D3EE;
+  --success: #34C38F;
+  --warning: #F0B45B;
+  --danger: #F2737B;
+  --info: #6CB2F5;
 
-  /* Derivado: fondo de botones primarios (blanco sobre #2F6BC4 = 5.2:1; sobre --primary = 4.4:1). */
-  --primary-solid: #2F6BC4;
+  --brand-gradient: linear-gradient(135deg, #2563EB 0%, #3B82F6 45%, #22D3EE 100%);
+  --brand-gradient-soft: linear-gradient(135deg, rgba(37, 99, 235, 0.22), rgba(34, 211, 238, 0.12));
+  --glass: rgba(10, 17, 32, 0.72);
+  --scrim: rgba(3, 6, 12, 0.66);
+  --ambient-1: rgba(37, 99, 235, 0.16);
+  --ambient-2: rgba(34, 211, 238, 0.08);
 
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --sidebar-w: 250px;
-  --sidebar-w-collapsed: 72px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 18px -6px rgba(0, 0, 0, 0.5), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.6), 0 8px 16px -8px rgba(0, 0, 0, 0.4);
+  --glow: 0 0 0 1px rgba(91, 155, 255, 0.35), 0 8px 24px -6px rgba(37, 99, 235, 0.55);
+  --ring: 0 0 0 3px rgba(91, 155, 255, 0.35);
+
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --sidebar-w: 256px;
+  --sidebar-w-collapsed: 76px;
   --header-h: 64px;
+
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --dur: 180ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 420ms;
   --tap: 44px;
   color-scheme: dark;
 }
 
-/* Inter se usa si está instalada o si se añade en static/vendor/fonts (ver README). */
+/* ---------- Tema claro ---------- */
+:root[data-theme="light"] {
+  --bg: #F3F6FB;
+  --bg-elevated: #FFFFFF;
+  --sidebar: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-raised: #F7F9FD;
+  --surface-hover: #EDF2FA;
+  --text-primary: #0E1726;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --primary-soft: rgba(37, 99, 235, 0.09);
+  --primary-solid: #2563EB;
+  --accent: #0891B2;
+  --success: #047857;
+  --warning: #B45309;
+  --danger: #DC2626;
+  --info: #1D6FD8;
+
+  --brand-gradient-soft: linear-gradient(135deg, rgba(37, 99, 235, 0.10), rgba(8, 145, 178, 0.06));
+  --glass: rgba(255, 255, 255, 0.78);
+  --scrim: rgba(15, 23, 42, 0.45);
+  --ambient-1: rgba(37, 99, 235, 0.10);
+  --ambient-2: rgba(8, 145, 178, 0.07);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 6px 16px -6px rgba(15, 23, 42, 0.12), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 24px 48px -12px rgba(15, 23, 42, 0.22), 0 8px 16px -8px rgba(15, 23, 42, 0.1);
+  --glow: 0 0 0 1px rgba(37, 99, 235, 0.25), 0 8px 20px -8px rgba(37, 99, 235, 0.45);
+  --ring: 0 0 0 3px rgba(37, 99, 235, 0.22);
+  color-scheme: light;
+}
+
+/* Inter variable incluida en la aplicación (sin depender de Internet). Licencia: static/fonts/Inter-OFL.txt */
 @font-face {
   font-family: "Inter";
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: local("Inter"), local("Inter Variable");
+  src: local("Inter Variable"), url("/static/fonts/inter-latin-var.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

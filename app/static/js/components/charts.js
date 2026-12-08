@@ -76,8 +76,11 @@ function frame(draw) {
   const paint = () => {
     const width = Math.floor(plot.clientWidth);
     if (!width || width === last) return;
+    const first = last === 0;
     last = width;
-    plot.replaceChildren(draw(width, api));
+    const svg = draw(width, api);
+    if (first) svg.classList.add('chart--anim'); // la animación de entrada solo se ve al aparecer, no al redimensionar
+    plot.replaceChildren(svg);
   };
   new ResizeObserver(paint).observe(plot);
   requestAnimationFrame(paint);
@@ -107,7 +110,9 @@ export function barChart({ labels, series, tooltip, description }) {
       if (v === null || v === 0) return;
       const x0 = ax.x(i) - (series.length * (bw + 2) - 2) / 2 + si * (bw + 2);
       const top = Math.min(ax.y(v), ax.y(0));
-      svg.append(s('rect', { class: `bar ${ser.cls}`, x: x0, y: top, width: bw, height: Math.max(1, Math.abs(ax.y(v) - ax.y(0))), rx: 2 }));
+      const bar = s('rect', { class: `bar ${ser.cls}${v < 0 ? ' bar--neg' : ''}`, x: x0, y: top, width: bw, height: Math.max(1, Math.abs(ax.y(v) - ax.y(0))), rx: Math.min(4, bw / 3) });
+      bar.style.setProperty('--i', String(i));
+      svg.append(bar);
     }));
     hoverBands(svg, ax, labels.length, (i, px, py) => { const t = tooltip(i); tip.show(t.title, t.rows, px, py); }, tip);
     return svg;
@@ -136,8 +141,13 @@ export function lineChart({ labels, series, tooltip, description }) {
         run.push(p);
       });
       flush();
-      svg.append(s('path', { class: `line ${ser.cls}`, d: path.trim(), fill: 'none' }));
-      ser.values.forEach((v, i) => { if (v !== null) svg.append(s('circle', { class: `dot ${ser.cls}`, cx: ax.x(i), cy: ax.y(v), r: 3 })); });
+      svg.append(s('path', { class: `line ${ser.cls}`, d: path.trim(), fill: 'none', pathLength: 1 }));
+      ser.values.forEach((v, i) => {
+        if (v === null) return;
+        const dot = s('circle', { class: `dot ${ser.cls}`, cx: ax.x(i), cy: ax.y(v), r: 3.5 });
+        dot.style.setProperty('--i', String(i));
+        svg.append(dot);
+      });
     }
     hoverBands(svg, ax, labels.length, (i, px, py) => { const t = tooltip(i); tip.show(t.title, t.rows, px, py); }, tip);
     return svg;
@@ -165,6 +175,7 @@ export function donutChart({ items, total, centerLabel, tooltip, description }) 
         tip.show(t.title, t.rows, e.clientX - box.left + (width - size) / 2, e.clientY - box.top);
       });
       slice.addEventListener('pointerleave', () => tip.hide());
+      slice.style.setProperty('--i', String(i));
       svg.append(slice);
       acc += len;
     });
