@@ -9,7 +9,7 @@
    phr.ps1 respaldo       Hace una copia de seguridad cifrada ahora
    phr.ps1 verificar      Prueba que la última copia se puede restaurar
    phr.ps1 ip             Actualiza el certificado si cambió la IP del servidor
-   phr.ps1 certificado    Muestra la huella del certificado y abre su carpeta (para el celular)
+   phr.ps1 certificado    Renueva/instala el certificado, lo comprueba y muestra su huella (para el celular)
    phr.ps1 clave          Restablece la contraseña del administrador
    phr.ps1 logs           Muestra los últimos mensajes de la aplicación
    phr.ps1 desinstalar    Quita tareas, firewall y certificado (NO borra datos)
@@ -61,7 +61,7 @@ function Update-LanAddresses {
     Invoke-Compose @('up', '-d')
     if ($mode -eq 'https') {
         $root = Join-Path $script:AppDir 'certificado\PHR-Contable-CA.crt'
-        if (Test-Path $root) { [void](Update-CertificatePage $root $net.PrimaryUrl) }
+        if (Test-Path $root) { [void](Update-CertificatePage $root $net.PrimaryUrl) }   # la raíz no cambia con la IP: solo se actualiza el enlace de la página
     }
     Write-Ok 'Certificado y direcciones actualizados.'
     Show-Urls
@@ -92,20 +92,28 @@ switch ($Comando.ToLower()) {
     }
     'verificar'  { Ensure-Running; Invoke-Compose @('--profile', 'tools', 'run', '--rm', '-T', 'verify') }
     { $_ -in 'ip', 'revisar-ip' } { Update-LanAddresses }
-    'certificado' {
+    { $_ -in 'certificado', 'diagnostico-certificado' } {
         Confirm-Env
-        $dir = Join-Path $script:AppDir 'certificado'
-        $file = Join-Path $dir 'PHR-Contable-CA.crt'
-        if (-not (Test-Path $file)) {
-            if (-not (Test-DockerReady)) { Write-Err 'Inicia primero la aplicación (phr.ps1 iniciar).'; break }
-            New-Item -ItemType Directory -Path $dir -Force | Out-Null
-            if (-not (Export-CaddyRoot $file 60)) { Write-Err 'No se pudo obtener el certificado.'; break }
+        if ((Get-CurrentMode) -ne 'https') { Write-Warn2 'Estás en modo HTTP: no hay certificado.'; break }
+        if (-not (Test-IsAdmin)) {   # instalar el certificado en este PC requiere permisos de administrador
+            Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" certificado"
+            break
         }
+        Start-DockerDesktop
+        if (-not (Wait-DockerReady 300)) { Write-Err 'Docker no está listo. Inicia la aplicación (phr.ps1 iniciar) y repite.'; break }
+        Invoke-Compose @('up', '-d')
+        $e = Read-EnvFile
+        $r = Sync-Certificate $e['LAN_PRIMARY_URL']
+        if (-not $r) { Write-Err 'No se pudo obtener el certificado de Caddy. Mira "phr.ps1 logs".'; break }
         Write-Host ''
-        Write-Host 'Huella SHA-256 del certificado (debe ser IGUAL a la que muestra el celular al descargarlo):' -ForegroundColor White
-        Write-Host ('    ' + (Get-CertFingerprint $file)) -ForegroundColor Yellow
+        Write-Host 'Huella SHA-256 del certificado (debe ser IGUAL a la que muestra el celular al abrir la página del certificado):' -ForegroundColor White
+        Write-Host ('    ' + $r.Fingerprint) -ForegroundColor Yellow
+        if ($r.Changed) { Write-Warn2 'El certificado raíz CAMBIÓ respecto al anterior: los celulares deben volver a instalarlo (borra el viejo y sigue GUIA-CELULAR.md).' }
+        $ip = ([uri]$e['LAN_PRIMARY_URL']).Host
+        [void](Test-ServerCertificate $ip ([int]$e['HTTPS_PORT']) $r.RootFile)
+        Write-Host ''
         Show-Urls
-        Start-Process explorer.exe $dir
+        Start-Process explorer.exe (Join-Path $script:AppDir 'certificado')
     }
     'clave' {
         Ensure-Running
@@ -129,6 +137,6 @@ switch ($Comando.ToLower()) {
     }
 }
 
-if ($Comando -in 'iniciar', 'estado', 'respaldo', 'verificar', 'ip', 'revisar-ip', 'clave', 'logs', 'detener', 'reiniciar') {
+if ($Comando -in 'iniciar', 'estado', 'respaldo', 'verificar', 'ip', 'revisar-ip', 'clave', 'logs', 'detener', 'reiniciar', 'certificado', 'diagnostico-certificado') {
     if ($Host.Name -eq 'ConsoleHost' -and [Environment]::UserInteractive -and $Comando -ne 'revisar-ip') { Read-Host 'Pulsa Enter para cerrar' }
 }

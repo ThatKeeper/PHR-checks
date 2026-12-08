@@ -363,6 +363,15 @@ function Write-ToolLines([string]$Text, [ref]$LastDecile, [ref]$LastLine) {
     }
 }
 
+function Get-ServicingCpu {
+    # CPU acumulada de los procesos que hacen el trabajo (DISM, TiWorker, WSL...). Si no sube, de verdad no están haciendo nada.
+    $t = 0.0
+    foreach ($pr in @(Get-Process -Name dism, DismHost, TiWorker, TrustedInstaller, wsl, msiexec -ErrorAction SilentlyContinue)) {
+        try { $t += $pr.TotalProcessorTime.TotalSeconds } catch { }
+    }
+    return $t
+}
+
 function Invoke-Visible([string]$Exe, [string[]]$ArgList, [string]$Label, [int]$TimeoutMinutes = 15, [int]$StallMinutes = 0) {
     # Ejecuta un programa y MUESTRA su salida en vivo (consola o ventana del setup). Devuelve su código de salida, o $null si se agotó el tiempo.
     $out = [IO.Path]::GetTempFileName(); $err = [IO.Path]::GetTempFileName()
@@ -370,12 +379,17 @@ function Invoke-Visible([string]$Exe, [string[]]$ArgList, [string]$Label, [int]$
         $p = Start-Process -FilePath $Exe -ArgumentList $ArgList -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
         $null = $p.Handle   # necesario para poder leer ExitCode después
         $po = [int64]0; $pe = [int64]0; $dec = -1; $last = ''
-        $sw = [Diagnostics.Stopwatch]::StartNew(); $next = 15; $lastChange = Get-Date
+        $sw = [Diagnostics.Stopwatch]::StartNew(); $next = 15; $lastChange = Get-Date; $lastCpu = Get-ServicingCpu
         $script:VisibleStalled = $false
         while (-not $p.HasExited) {
             Start-Sleep -Milliseconds 1500
             $t1 = Read-NewText $out ([ref]$po); $t2 = Read-NewText $err ([ref]$pe)
             if ($t1 -or $t2) { $lastChange = Get-Date }
+            if ($StallMinutes -gt 0) {   # trabajando en silencio (CPU) no es estar bloqueado
+                $cpu = Get-ServicingCpu
+                if (($cpu - $lastCpu) -gt 0.3) { $lastChange = Get-Date }
+                $lastCpu = $cpu
+            }
             Write-ToolLines $t1 ([ref]$dec) ([ref]$last)
             Write-ToolLines $t2 ([ref]$dec) ([ref]$last)
             $quiet = ((Get-Date) - $lastChange).TotalMinutes
@@ -385,7 +399,7 @@ function Invoke-Visible([string]$Exe, [string[]]$ArgList, [string]$Label, [int]$
                 $next += 15
             }
             if ($StallMinutes -gt 0 -and $quiet -ge $StallMinutes) {   # sin ninguna salida nueva: está bloqueado
-                Write-Warn2 "$Label no avanza desde hace $StallMinutes minutos: se cancela."
+                Write-Warn2 "$Label no muestra avance ni actividad desde hace $StallMinutes minutos: se cancela."
                 & taskkill.exe /f /t /pid $p.Id 2>&1 | Out-Null
                 Get-Process -Name DismHost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
                 $script:VisibleStalled = $true
@@ -428,4 +442,101 @@ function Repair-ServicingServices {
             if (($n -in @('TrustedInstaller', 'cryptsvc')) -and $svc.Status -ne 'Running') { Start-Service -Name $n -ErrorAction SilentlyContinue }
         } catch { }
     }
+}
+
+# ----------------------------------------------------------------------------------------------- certificado: perfil iPhone, sincronización y diagnóstico
+function New-MobileConfig([string]$CertFile, [string]$OutFile) {
+    # Perfil .mobileconfig con el certificado raíz (sin firmar: iOS avisa "no firmado", es normal). Es lo que mejor instala Safari.
+    $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList $CertFile
+    $b64 = [Convert]::ToBase64String($cert.RawData, [Base64FormattingOptions]::InsertLineBreaks)
+    $u1 = [guid]::NewGuid().ToString().ToUpper()
+    $u2 = [guid]::NewGuid().ToString().ToUpper()
+    $xml = @"
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadCertificateFileName</key><string>PHR-Contable-CA.cer</string>
+      <key>PayloadContent</key>
+      <data>
+$b64
+      </data>
+      <key>PayloadDescription</key><string>Certificado raiz de PHR Contable (servidor local)</string>
+      <key>PayloadDisplayName</key><string>PHR Contable - Autoridad local</string>
+      <key>PayloadIdentifier</key><string>com.phrcontable.local.ca</string>
+      <key>PayloadType</key><string>com.apple.security.root</string>
+      <key>PayloadUUID</key><string>$u1</string>
+      <key>PayloadVersion</key><integer>1</integer>
+    </dict>
+  </array>
+  <key>PayloadDescription</key><string>Permite que este dispositivo confie en el servidor local de PHR Contable.</string>
+  <key>PayloadDisplayName</key><string>PHR Contable</string>
+  <key>PayloadIdentifier</key><string>com.phrcontable.local</string>
+  <key>PayloadRemovalDisallowed</key><false/>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadUUID</key><string>$u2</string>
+  <key>PayloadVersion</key><integer>1</integer>
+</dict>
+</plist>
+"@
+    Write-TextUtf8 $OutFile $xml
+}
+
+function Sync-Certificate([string]$AppUrl) {
+    # Vuelve a tomar el certificado raíz que Caddy usa AHORA, lo instala en este PC y regenera la página y el perfil del celular.
+    $dir = Join-Path $script:AppDir 'certificado'
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $root = Join-Path $dir 'PHR-Contable-CA.crt'
+    $tmp = Join-Path $dir 'nuevo.crt'
+    Remove-Item -Path $tmp -Force -ErrorAction SilentlyContinue
+    if (-not (Export-CaddyRoot $tmp 120)) { return $null }
+    $changed = $true
+    if (Test-Path $root) { $changed = ((Get-CertFingerprint $root) -ne (Get-CertFingerprint $tmp)) }
+    Move-Item -Path $tmp -Destination $root -Force
+    $thumb = $null
+    try { $thumb = (Import-Certificate -FilePath $root -CertStoreLocation 'Cert:\LocalMachine\Root' -ErrorAction Stop).Thumbprint }
+    catch { Write-Warn2 'No se pudo instalar el certificado en este PC (ejecuta como administrador).' }
+    $fp = Update-CertificatePage $root $AppUrl
+    New-MobileConfig $root (Join-Path $script:AppDir 'deploy\lan\PHR-Contable.mobileconfig')
+    return @{ Fingerprint = $fp; Changed = $changed; Thumbprint = $thumb; RootFile = $root }
+}
+
+function Test-ServerCertificate([string]$HostName, [int]$Port, [string]$RootFile) {
+    # Se conecta como lo haría un celular entrando por la IP (sin SNI) y explica qué certificado entrega Caddy y si este PC confía.
+    $script:TlsErrors = $null; $script:TlsChain = $null
+    $tcp = New-Object Net.Sockets.TcpClient
+    try {
+        $tcp.Connect('127.0.0.1', $Port)
+        $cb = [Net.Security.RemoteCertificateValidationCallback]{ param($s, $c, $ch, $e) $script:TlsErrors = $e; $script:TlsChain = $ch; $true }
+        $ssl = New-Object Net.Security.SslStream($tcp.GetStream(), $false, $cb)
+        $ssl.AuthenticateAsClient($HostName)
+        $leaf = New-Object Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList $ssl.RemoteCertificate
+        $san = ($leaf.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.17' } | ForEach-Object { $_.Format($false) }) -join ' '
+        Write-Host ''
+        Write-Host "Certificado que entrega el servidor al entrar por https://$HostName :" -ForegroundColor White
+        Write-Host "    Direcciones incluidas : $san"
+        Write-Host "    Emitido por           : $($leaf.Issuer)"
+        Write-Host "    Válido hasta          : $($leaf.NotAfter)"
+        $rootInChain = $null
+        if ($script:TlsChain -and $script:TlsChain.ChainElements.Count -gt 0) {
+            $rootInChain = $script:TlsChain.ChainElements[$script:TlsChain.ChainElements.Count - 1].Certificate
+            Write-Host "    Raíz de la cadena     : $($rootInChain.Subject)  (huella $($rootInChain.Thumbprint))"
+        }
+        $ok = $true
+        if (Test-Path $RootFile) {
+            $mine = New-Object Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList $RootFile
+            if ($rootInChain -and $rootInChain.Thumbprint -eq $mine.Thumbprint) { Write-Ok 'La raíz del servidor coincide con el certificado que se reparte a los celulares.' }
+            else { $ok = $false; Write-Warn2 'La raíz que usa el servidor NO coincide con el archivo de certificado guardado. Ejecuta "phr.ps1 certificado" y reinstala el certificado en los celulares.' }
+        }
+        if ($san -notmatch [regex]::Escape($HostName)) { $ok = $false; Write-Warn2 ('La dirección ' + $HostName + ' no está dentro del certificado. Ejecuta: phr.ps1 ip') }
+        if ("$($script:TlsErrors)" -eq 'None') { Write-Ok 'Este PC confía en el certificado.' }
+        else { $ok = $false; Write-Warn2 ("Este PC NO confía en el certificado ($($script:TlsErrors)). Ejecuta como administrador: phr.ps1 certificado") }
+        return $ok
+    } catch {
+        Write-Warn2 "No se pudo comprobar el certificado: $($_.Exception.Message)"
+        return $false
+    } finally { $tcp.Close() }
 }

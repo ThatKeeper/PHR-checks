@@ -171,6 +171,16 @@ try {
     $state = Get-InstallState
     $state.Mode = $Modo
 
+    # Datos del administrador que pidió el asistente: se guardan cifrados YA (antes de cualquier reinicio) y se borra el archivo en claro.
+    if ($Ventana -and $AdminFile -and (Test-Path $AdminFile)) {
+        $lines = @([IO.File]::ReadAllLines($AdminFile, [Text.Encoding]::Default))   # el asistente lo escribe en ANSI
+        Remove-Item -Path $AdminFile -Force -ErrorAction SilentlyContinue
+        if ($lines.Count -ge 2 -and $lines[0] -and $lines[1]) {
+            Save-AdminSecret @{ Email = $lines[0].Trim(); Password = (ConvertTo-SecureString $lines[1] -AsPlainText -Force) }
+            $state.AdminEmail = $lines[0].Trim(); Save-InstallState $state
+        }
+    }
+
     # ----------------------------------------------------------------------------------- 1. requisitos
     Write-Step '1/9  Comprobando el equipo'
     $build = [Environment]::OSVersion.Version.Build
@@ -218,18 +228,10 @@ try {
     # ----------------------------------------------------------------------------------- 2. datos del administrador
     Write-Step '2/9  Cuenta del administrador (se pide UNA sola vez)'
     $admin = $null
-    if ($Ventana -and $AdminFile -and (Test-Path $AdminFile)) {   # el asistente ya las pidió: se guardan cifradas y se borra el archivo
-        $lines = @([IO.File]::ReadAllLines($AdminFile, [Text.Encoding]::Default))   # el asistente lo escribe en ANSI
-        Remove-Item -Path $AdminFile -Force -ErrorAction SilentlyContinue
-        if ($lines.Count -ge 2 -and $lines[0] -and $lines[1]) {
-            Save-AdminSecret @{ Email = $lines[0].Trim(); Password = (ConvertTo-SecureString $lines[1] -AsPlainText -Force) }
-            $state.AdminEmail = $lines[0].Trim(); Save-InstallState $state
-        }
-    }
     if ($state.AdminCreated) { Write-Ok "Ya existe ($($state.AdminEmail))" }
     else {
         $admin = Get-AdminSecret
-        if (-not $admin -and $Ventana) { throw 'Faltan el correo y la contraseña del administrador. Vuelve a ejecutar el instalador.' }
+        if (-not $admin -and $Ventana) { Remove-AdminSecret; throw 'No se pudieron leer el correo y la contraseña del administrador. Vuelve a ejecutar el instalador: te los pedirá de nuevo.' }
         if ($admin) { Write-Ok "Se usan los datos que ya escribiste ($($admin.Email)); no se vuelven a pedir." }
         else {
             $admin = Read-AdminCredentials $state.AdminEmail
@@ -253,7 +255,7 @@ try {
         $code = $null
         for ($try = 1; $try -le 2; $try++) {
             Repair-ServicingServices
-            $code = Invoke-Visible 'dism.exe' @('/online', '/enable-feature', "/featurename:$feature", '/all', '/norestart') "Activando $feature" 25 5
+            $code = Invoke-Visible 'dism.exe' @('/online', '/enable-feature', "/featurename:$feature", '/all', '/norestart') "Activando $feature" 25 6
             if (-not $script:VisibleStalled) { break }
             Write-Warn2 "DISM dejó de avanzar (intento $try de 2). Se cancela y se reintenta tras reparar los servicios de Windows."
             Start-Sleep -Seconds 5
@@ -420,17 +422,14 @@ BACKUP_STALE_HOURS=36
     }
     if ($state.AdminCreated) { Remove-AdminSecret }   # ya no hace falta guardar la contraseña
 
-    $certDir = Join-Path $script:AppDir 'certificado'
     if ($Modo -eq 'https') {
-        New-Item -ItemType Directory -Path $certDir -Force | Out-Null
-        $rootFile = Join-Path $certDir 'PHR-Contable-CA.crt'
-        if (Export-CaddyRoot $rootFile 150) {
-            $imported = Import-Certificate -FilePath $rootFile -CertStoreLocation 'Cert:\LocalMachine\Root'
-            $state.RootThumbprint = $imported.Thumbprint
-            $fp = Update-CertificatePage $rootFile $net.PrimaryUrl
+        $r = Sync-Certificate $net.PrimaryUrl
+        if ($r) {
+            $state.RootThumbprint = $r.Thumbprint
             Save-InstallState $state
-            Write-Ok 'Certificado instalado en este PC (Edge y Chrome ya confían en el servidor)'
-            Write-Host "    Huella SHA-256: $fp"
+            Write-Ok 'Certificado instalado en este PC y preparado para los celulares (perfil iPhone + archivo Android)'
+            Write-Host "    Huella SHA-256: $($r.Fingerprint)"
+            [void](Test-ServerCertificate $net.PrimaryIp $ports.Https (Join-Path $script:AppDir 'certificado\PHR-Contable-CA.crt'))
         } else {
             Write-Warn2 'No se pudo obtener el certificado de Caddy. Prueba más tarde con:  windows\phr.ps1 certificado'
         }

@@ -49,7 +49,15 @@ http:// {
 		root * /data/caddy/pki/authorities/local
 		rewrite * /root.crt
 		header Content-Type application/x-x509-ca-cert
-		header Content-Disposition "attachment; filename=PHR-Contable-CA.crt"
+		file_server
+	}
+
+	# Perfil de configuración para iPhone/iPad: es la vía que Safari instala sin rodeos. NO se envía como "adjunto" (attachment):
+	# con attachment iOS lo guarda como archivo en vez de ofrecer "Instalar perfil". Lo genera el instalador a partir del certificado raíz público.
+	handle /certificado/PHR-Contable.mobileconfig {
+		root * /srv/lan
+		rewrite * /PHR-Contable.mobileconfig
+		header Content-Type application/x-apple-aspen-config
 		file_server
 	}
 

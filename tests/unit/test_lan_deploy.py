@@ -91,3 +91,28 @@ def test_ventana_mode_never_asks_questions_on_the_console():
     s = _read("windows/instalar.ps1")
     assert "if (-not $Ventana) { Read-Host" in s and "if (-not $Ventana) { Clear-Host }" in s
     assert "Write-Result 'REBOOT'" in s and "Write-Result 'ERROR'" in s and "Write-Result 'OK'" in s
+
+
+def test_admin_credentials_are_stored_before_any_reboot_can_happen():
+    # Si el PC reinicia antes de guardar la contraseña (reinicio pendiente de Windows), el asistente ya no la tendría.
+    s = _read("windows/instalar.ps1")
+    assert s.index("Save-AdminSecret @{ Email = $lines[0]") < s.index("1/9  Comprobando el equipo")
+    assert "Get-ServicingCpu" in _read("windows/lib.ps1")        # un DISM trabajando en silencio no se cancela por error
+
+
+def test_iphone_profile_is_served_inline_and_android_cert_has_no_attachment():
+    c = _read("deploy/Caddyfile.lan-https")
+    assert "/certificado/PHR-Contable.mobileconfig" in c and "application/x-apple-aspen-config" in c
+    assert "Content-Disposition" not in c           # con "attachment" iOS guarda el archivo en vez de ofrecer instalar el perfil
+    lib = _read("windows/lib.ps1")
+    assert "com.apple.security.root" in lib and "function Sync-Certificate" in lib and "function Test-ServerCertificate" in lib
+
+
+def test_powershell_has_no_backslash_escaped_quotes():
+    # En PowerShell \" NO escapa la comilla (rompe el script); se usa `" o comillas simples.
+    for p in (ROOT / "windows").glob("*.ps1"):
+        for n, line in enumerate(p.read_text(encoding="utf-8-sig").splitlines(), 1):
+            code = line.split("#")[0] if line.strip().startswith("#") else line
+            if re.search(r'(?<!\\)\\"', code) and "Remove-Item" not in code:
+                if not re.search(r"'[^']*\\\"[^']*'", code):   # permitido solo dentro de cadenas con comillas simples
+                    raise AssertionError(f"{p.name}:{n}: {line.strip()[:80]}")

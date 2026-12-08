@@ -19,6 +19,8 @@ Si no recuerdas la dirección: en el PC servidor, **Inicio → PHR Contable → 
 
 ### Primera vez en un celular (solo una vez por dispositivo)
 
+> Guía completa con todos los pasos para **iPhone y Android** y sus soluciones: **`GUIA-CELULAR.md`**.
+
 Para que el celular reconozca el servidor como seguro (y para poder usar la cámara del escáner):
 
 1. En el celular, conectado al **mismo wifi**, abre en el navegador: `http://` + la IP del servidor + `/certificado`

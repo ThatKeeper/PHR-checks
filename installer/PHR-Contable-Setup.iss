@@ -40,7 +40,9 @@ Name: "{app}\backups"
 
 [Files]
 ; Todo el proyecto, salvo lo que es de datos/desarrollo (así reinstalar o actualizar nunca pisa .env, copias ni documentos).
-Source: "..\*"; DestDir: "{app}"; Excludes: ".env,.git,.git\*,installer,installer\*,backups,backups\*,storage\*,tests,tests\*,__pycache__,*.pyc,.pytest_cache,logs,logs\*,certificado,certificado\*,.install-state.json,.install-admin.dat"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\*"; DestDir: "{app}"; Excludes: ".env,.git,.git\*,installer,installer\*,backups,backups\*,storage\*,tests,tests\*,__pycache__,*.pyc,.pytest_cache,logs,logs\*,certificado,certificado\*,.install-state.json,.install-admin.dat,certificado.html,PHR-Contable.mobileconfig"; Flags: recursesubdirs createallsubdirs ignoreversion
+; La página del certificado se genera en cada instalación (lleva SU huella): solo se crea si no existe, nunca se pisa al reinstalar.
+Source: "..\deploy\lan\certificado.html"; DestDir: "{app}\deploy\lan"; Flags: onlyifdoesntexist
 ; Copia de este mismo instalador: se reabre tras un reinicio para continuar (no al reanudar, porque sería copiarse sobre sí mismo).
 Source: "{srcexe}"; DestDir: "{app}"; DestName: "PHR-Contable-Setup.exe"; Flags: external ignoreversion; Check: not IsResume
 
@@ -51,6 +53,7 @@ Name: "{group}\Hacer copia de seguridad ahora"; Filename: "powershell.exe"; Para
 Name: "{group}\Certificado para el celular"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" certificado"; WorkingDir: "{app}"
 Name: "{group}\Cambiar contraseña del administrador"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" clave"; WorkingDir: "{app}"
 Name: "{group}\Detener el servidor"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" detener"; WorkingDir: "{app}"
+Name: "{group}\Guía para conectar el celular"; Filename: "notepad.exe"; Parameters: """{app}\GUIA-CELULAR.md"""
 Name: "{group}\Guía de uso"; Filename: "notepad.exe"; Parameters: """{app}\README-USUARIO.md"""
 Name: "{autodesktop}\PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized
 

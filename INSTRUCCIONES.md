@@ -91,15 +91,16 @@ Muestra "IP(s) actuales de este PC". Usa la que empieza por `192.168.` o `10.`.
 
 ## 4. Instalar el certificado en el celular (una vez por dispositivo)
 
-1. Celular conectado al **mismo wifi** que el PC servidor.
-2. Abre `http://TU-IP/certificado` (con **http**, sin la "s").
-3. Toca **Descargar certificado**.
-4. Comprueba que la **huella SHA-256** de la página sea igual a la del PC: ejecuta `windows\phr.ps1 certificado` en el PC y compara. Si no coincide, **no lo instales**.
-5. **iPhone:** permite la descarga → *Ajustes → Perfil descargado → Instalar* → luego **obligatorio**: *Ajustes → General → Información → Ajustes de confianza de certificados* y activa el certificado.
-   **Android:** *Ajustes → buscar "certificado" → Instalar un certificado → Certificado de CA* → elige `PHR-Contable-CA.crt` de Descargas.
-6. Abre `https://TU-IP`.
+La guía completa, con **iPhone (Safari + perfil + activar confianza)** y **Android**, y su tabla de problemas, está en **`GUIA-CELULAR.md`**. Resumen:
 
-**Firefox en el PC:** usa su propio almacén. Abre `about:config` → busca `security.enterprise_roots.enabled` → ponlo en `true`. Edge y Chrome ya confían solos.
+1. Mismo wifi → en el celular abre `http://TU-IP/certificado` (con **http**).
+2. **iPhone (solo Safari):** «Descargar perfil para iPhone» → Permitir → Ajustes → *Perfil descargado* → Instalar → **Ajustes → General → Información → Ajustes de confianza de certificados → activar «PHR Contable - Autoridad local»** (el paso que más se olvida) → cerrar Safari y abrir `https://TU-IP`.
+3. **Android:** «Descargar certificado» → Ajustes → *Instalar un certificado → **Certificado de CA*** → elegir `PHR-Contable-CA.crt` → cerrar Chrome y abrir `https://TU-IP`.
+4. Compara la **huella SHA-256** de la página con la del PC (`windows\phr.ps1 certificado`).
+
+**Si sale «autoridad de certificado no válida» (ERR_CERT_AUTHORITY_INVALID) incluso en el PC:** ejecuta `windows\phr.ps1 certificado` (o *Inicio → PHR Contable → Certificado para el celular*). Toma el certificado vigente del servidor, lo instala en el PC, regenera el perfil del iPhone y **diagnostica** qué falla (raíz que no coincide, IP fuera del certificado, PC que no confía). Si dice que la raíz *cambió*, hay que reinstalar el certificado en los celulares.
+
+**Firefox en el PC:** `about:config` → `security.enterprise_roots.enabled` = `true`.
 
 ---
 
@@ -164,7 +165,7 @@ Muévela a `C:\PHR-Contable` y vuelve a ejecutar `INSTALAR.bat` desde ahí, para
 
 #### El instalador se queda en un porcentaje (p. ej. 14.6 %) en el paso 3
 
-Es **DISM esperando a un servicio de Windows** que no responde (muy típico en Windows modificado/optimizado). La versión actual lo detecta sola: si no hay avance en 5 minutos cancela, repara los servicios y reintenta; luego prueba `wsl --install` y `--web-download`. Si estás atascado **ahora mismo**:
+Es **DISM esperando a un servicio de Windows** que no responde (muy típico en Windows modificado/optimizado). La versión actual lo detecta sola: si en 6 minutos no hay ni avance en pantalla ni actividad de CPU, lo cancela, repara los servicios y reintenta; luego prueba `wsl --install` y `--web-download`. Si estás atascado **ahora mismo**:
 
 1. Cierra el instalador. En PowerShell **como administrador**:
    ```
