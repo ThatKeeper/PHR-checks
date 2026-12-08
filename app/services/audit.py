@@ -18,9 +18,9 @@ def _scrub(value: Any) -> Any:
             k: ("[omitido]" if any(s in str(k).lower() for s in _SENSITIVE) else _scrub(v))
             for k, v in value.items()
         }
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple)):
         return [_scrub(v) for v in value]
-    return value
+    return _jsonable(value)  # UUID, fechas e importes se guardan como texto: la columna es JSON
 
 
 def record(

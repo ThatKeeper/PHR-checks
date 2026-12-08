@@ -1,4 +1,5 @@
 """Documentos y escáner vía API: validación, aislamiento, vista previa, descarga, vínculos y borrado."""
+from urllib.parse import unquote
 import io
 import uuid
 
@@ -120,7 +121,7 @@ def test_download_returns_exact_bytes_and_is_audited(api, cid, db):
     doc = up(api, cid, "mi factura.pdf", data=data).json()["item"]
     r = api.get(f"/documents/{doc['id']}/download", client_id=cid)
     assert r.status_code == 200 and r.content == data and r.headers["content-type"] == "application/pdf"
-    assert r.headers["content-disposition"].startswith("attachment") and "mi factura.pdf" in r.headers["content-disposition"]
+    assert r.headers["content-disposition"].startswith("attachment") and "mi factura.pdf" in unquote(r.headers["content-disposition"])
     inline = api.get(f"/documents/{doc['id']}/download", client_id=cid, inline="true")
     assert inline.headers["content-disposition"].startswith("inline")
     assert r.headers["x-content-type-options"] == "nosniff"

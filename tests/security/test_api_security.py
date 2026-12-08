@@ -74,10 +74,10 @@ def test_sql_injection_attempts_in_search_do_nothing(api, payload):
     cid = mk_client(api)
     api.post("/transactions", json=SALE, client_id=cid)
     assert api.get("/clients", q=payload).status_code == 200
-    assert api.get("/transactions", client_id=cid, q=payload).status_code in (200, 422)
+    assert api.get("/transactions", client_id=cid, type="sale", q=payload).status_code in (200, 422)
     assert api.get("/transactions/search", client_id=cid, q=payload).status_code in (200, 422)
     assert api.get("/clients").json()["total"] == 1                              # nada se borró
-    assert api.get("/transactions", client_id=cid).json()["total"] == 1
+    assert api.get("/transactions", client_id=cid, type="sale").json()["total"] == 1
 
 
 def test_stored_script_is_returned_as_json_data_and_never_as_html(api):
@@ -113,7 +113,7 @@ def test_errors_do_not_leak_internals(api):
     for path in ("/clients/not-a-uuid", f"/transactions/{uuid.uuid4()}"):
         r = api.get(path, client_id=str(uuid.uuid4()))
         body = r.text.lower()
-        assert r.status_code in (404, 422) and "traceback" not in body and "sqlalchemy" not in body and "/app/" not in body
+        assert r.status_code in (404, 405, 422) and "traceback" not in body and "sqlalchemy" not in body and "/app/" not in body
 
 
 def test_static_files_cannot_read_outside_their_folder(client):

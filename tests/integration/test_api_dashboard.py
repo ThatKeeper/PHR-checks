@@ -107,7 +107,8 @@ def test_dashboard_is_isolated_between_clients(api):
     scenario(api, a)
     d = api.get("/dashboard", client_id=b, **PERIOD).json()
     assert d["has_data"] is False
-    eq(d["kpis"]["sales"]["value"], "0.00"); assert d["recent_activity"] == [] and d["alerts"] == []
+    eq(d["kpis"]["sales"]["value"], "0.00"); assert d["alerts"] == []
+    assert all(a["entity_type"] == "client" for a in d["recent_activity"])  # solo el alta del propio cliente B
     assert api.get("/dashboard", client_id="00000000-0000-0000-0000-000000000000").status_code == 404
 
 

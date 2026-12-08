@@ -106,9 +106,12 @@ def limited_app(monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_UPLOAD_PER_MIN", "2")
     get_settings.cache_clear()
     app = create_app()
-    get_settings.cache_clear()
-    with TestClient(app) as c:
-        yield c
+    try:
+        with TestClient(app) as c:
+            yield c
+    finally:
+        monkeypatch.undo()          # restaurar el entorno ANTES de vaciar la caché: si no, el resto de la suite
+        get_settings.cache_clear()  # heredaría los límites bajos y fallaría con 429
 
 
 def test_rate_limit_returns_429_with_retry_after_and_spares_health(limited_app):
