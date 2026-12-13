@@ -17,7 +17,7 @@ function apply(pref) {
   const root = document.documentElement;
   root.classList.add('theme-switching');
   root.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0F1513' : '#EEF2EC');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0A0E16' : '#EEF2EC');
   setTimeout(() => root.classList.remove('theme-switching'), 350);
   window.dispatchEvent(new CustomEvent('phr:theme', { detail: { pref, dark } }));
 }

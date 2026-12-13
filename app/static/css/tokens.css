@@ -65,27 +65,30 @@
   --dur-fast: 110ms;
   --dur: 180ms;
   --dur-slow: 360ms;
+  --ease-soft: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --dur-nav: 240ms;
   --tap: 42px;
   color-scheme: light;
 }
 
 /* ---------- Noche: el mismo libro, con la luz apagada ---------- */
 :root[data-theme="dark"] {
-  --bg: #0F1513;
-  --bg-elevated: #121A17;
-  --sidebar: #0C1210;
-  --surface: #151D1A;
-  --surface-raised: #1A2420;
-  --surface-hover: #202C27;
-  --rule: #33443C;
-  --rule-soft: #26332D;
-  --text-primary: #E4EAE4;
-  --text-secondary: #A9B6AE;
-  --text-muted: #8A978F;
+  /* Noche: negro azulado (tinta azul-negra), sin el tinte verde del papel */
+  --bg: #0A0E16;
+  --bg-elevated: #0E131D;
+  --sidebar: #080B12;
+  --surface: #111724;
+  --surface-raised: #161D2C;
+  --surface-hover: #1C2436;
+  --rule: #2A3348;
+  --rule-soft: #1E2638;
+  --text-primary: #E6EAF3;
+  --text-secondary: #A9B2C5;  /* 8.4:1 sobre --surface */
+  --text-muted: #8892A7;      /* 5.7:1 sobre --surface */
   --primary: #9DB4F2;
   --primary-hover: #B8CAF6;
   --primary-solid: #3556B0;   /* blanco encima: 6.8:1 */
-  --primary-soft: rgba(157, 180, 242, 0.12);
+  --primary-soft: rgba(157, 180, 242, 0.13);
   --primary-text: #A9BEF4;
   --negative: #F08A80;
   --success: #6FC79A;
@@ -95,13 +98,13 @@
   --warning-soft: rgba(227, 180, 90, 0.12);
   --danger-soft: rgba(240, 138, 128, 0.12);
   --success-soft: rgba(111, 199, 154, 0.12);
-  --glass: #18211D;
-  --scrim: rgba(4, 7, 6, 0.62);
+  --glass: #141B29;
+  --scrim: rgba(3, 5, 10, 0.66);
   --shadow-sm: none;
-  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px -6px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 16px -6px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.45), 0 24px 48px -12px rgba(0, 0, 0, 0.75);
   --ring: 0 0 0 3px rgba(157, 180, 242, 0.3);
-  --c-1: #8FA9EE; --c-2: #6FC79A; --c-3: #E3B45A; --c-4: #F08A80; --c-5: #B3A6E6; --c-6: #7CC6DC; --c-7: #7D8A83;
+  --c-1: #8FA9EE; --c-2: #6FC79A; --c-3: #E3B45A; --c-4: #F08A80; --c-5: #B3A6E6; --c-6: #7CC6DC; --c-7: #7F899C;
   color-scheme: dark;
 }
 

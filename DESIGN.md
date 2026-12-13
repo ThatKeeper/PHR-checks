@@ -1,4 +1,4 @@
-# PHR Contable — sistema de diseño "Libro mayor" (v1.2)
+# PHR Contable — sistema de diseño "Libro mayor" (v1.4)
 
 ## Para quién y para qué
 Un contador que lleva la contabilidad de varias empresas dominicanas (RD$, ITBIS, NCF, formatos 606/607 de la DGII),
@@ -13,10 +13,10 @@ papel verde de libro mayor, reglas verdes, tinta azul-negra y **tinta roja para 
 ## Color (tokens en `app/static/css/tokens.css`)
 | Nombre | Claro (papel) | Oscuro (noche) | Uso |
 |---|---|---|---|
-| Papel | `#EEF2EC` | `#0F1513` | fondo |
-| Hoja | `#FBFCFA` | `#151D1A` | paneles, campos |
-| Regla | `#C9D6CB` / `#DDE6DE` | `#33443C` / `#26332D` | bordes y divisiones |
-| Tinta | `#18221D` | `#E4EAE4` | texto |
+| Papel | `#EEF2EC` | `#0A0E16` (negro azulado) | fondo |
+| Hoja | `#FBFCFA` | `#111724` | paneles, campos |
+| Regla | `#C9D6CB` / `#DDE6DE` | `#2A3348` / `#1E2638` | bordes y divisiones |
+| Tinta | `#18221D` | `#E6EAF3` | texto |
 | Tinta azul | `#1F3D8C` | `#9DB4F2` | acciones, enlaces, selección |
 | Tinta roja | `#B3261E` | `#F08A80` | negativos, peligro, margen del papel |
 
@@ -43,6 +43,10 @@ los negativos llevan siempre el signo «−» y los estados llevan texto e icono
 - Un único momento orquestado: al llegar al dashboard las cifras cuentan y los gráficos se trazan (una vez).
 - En el inicio de sesión, los renglones se "escriben" de izquierda a derecha.
 - El resto del movimiento solo responde a acciones (abrir diálogos, menús, cajón lateral, avisos).
+- Cambio de sección: la vista anterior se desvanece y la nueva se asienta con un leve ascenso (View Transitions; sin
+  soporte, solo la entrada). El menú lateral y el encabezado no se mueven.
+- Menú lateral: los grupos se despliegan deslizándose, la regla azul de la sección activa se desliza de una entrada a
+  otra y, contraído, los textos se desvanecen en su sitio. El título emergente aparece tras una pausa breve, deslizándose.
 - Todo se desactiva si el sistema pide reducir el movimiento.
 
 ## Comportamientos de la interfaz
@@ -52,3 +56,6 @@ los negativos llevan siempre el signo «−» y los estados llevan texto e icono
 - Sin conexión: franja visible con texto y botón de reintento; aviso al recuperarla.
 - Celular: barra inferior (Inicio, Escanear, Ventas, Archivo, Más).
 - Preferencias del usuario: tema (sistema, claro, oscuro) y filas cómodas o compactas.
+- Listas desplegables propias (`js/components/select.js`) en lugar de las del navegador: mismo aspecto en todos los
+  sistemas, opción elegida marcada, teclado completo, y buscador cuando hay más de 10 opciones. El `<select>` original
+  sigue oculto debajo, así que formularios, validación y eventos funcionan igual.

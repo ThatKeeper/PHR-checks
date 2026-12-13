@@ -10,6 +10,7 @@ import { createPalette } from '../components/palette.js';
 import { toggleTheme } from './theme.js';
 import { installShortcuts } from '../components/shortcuts.js';
 import { createTabbar } from '../components/tabbar.js';
+import { autoEnhanceSelects } from '../components/select.js';
 
 // Secciones visitadas hace poco: la paleta las muestra primero (solo rutas, nunca datos).
 const RECENT_KEY = 'phr.recent';
@@ -124,6 +125,7 @@ function buildApp(me) {
     setCollapsed(value);
     shell.dataset.collapsed = String(value);
     syncMenuLabel();
+    sidebar.relayout();
   }
   function setDrawer(open, returnFocus = false) {
     state.drawerOpen = open;
@@ -178,6 +180,9 @@ function buildApp(me) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) mount();
   else { root.classList.add('is-leaving'); setTimeout(mount, 200); }
 }
+
+// Listas desplegables con el estilo de la app (también en diálogos y en las vistas que se pintan después)
+autoEnhanceSelects(document.body);
 
 async function boot() {
   try {

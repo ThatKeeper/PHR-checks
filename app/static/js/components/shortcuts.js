@@ -19,7 +19,7 @@ export const GO_KEYS = {
   s: ['/configuracion', 'Configuración'],
 };
 
-const isTyping = (el) => el?.closest?.('input, textarea, select, [contenteditable="true"]');
+const isTyping = (el) => el?.closest?.('input, textarea, select, .cselect, [contenteditable="true"]');
 
 export function installShortcuts({ onPalette }) {
   const rows = [

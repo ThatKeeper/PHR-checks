@@ -11,6 +11,24 @@ export function createRouter({ outlet, routes, onNavigate }) {
 
   const currentPath = () => location.hash.replace(/^#/, '') || DEFAULT_PATH;
 
+  // Transición entre secciones: con View Transitions la vista anterior se desvanece mientras entra la nueva.
+  // Sin soporte (o con movimiento reducido) se usa solo la animación de entrada de `.view`.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let first = true;
+  let viaTransition = false;
+  function navigate() {
+    if (first || reduced.matches || typeof document.startViewTransition !== 'function') { first = false; render(); return; }
+    const root = document.documentElement;
+    root.classList.add('vt-active');
+    try {
+      const t = document.startViewTransition(() => { viaTransition = true; try { render(); } finally { viaTransition = false; } });
+      t.finished.finally(() => root.classList.remove('vt-active'));
+    } catch {
+      root.classList.remove('vt-active');
+      render();
+    }
+  }
+
   function render() {
     if (typeof cleanup === 'function') cleanup();
     cleanup = null;
@@ -31,7 +49,7 @@ export function createRouter({ outlet, routes, onNavigate }) {
       ),
     };
 
-    const view = h('div', { class: 'view' });
+    const view = h('div', { class: viaTransition ? 'view view--vt' : 'view' });
     outlet.replaceChildren(view);
     onNavigate({ path, route });
     try {
@@ -49,9 +67,9 @@ export function createRouter({ outlet, routes, onNavigate }) {
   return {
     refresh: render,
     start() {
-      window.addEventListener('hashchange', render);
+      window.addEventListener('hashchange', navigate);
       if (!location.hash) history.replaceState(null, '', `#${DEFAULT_PATH}`);
-      render();
+      navigate();
     },
   };
 }

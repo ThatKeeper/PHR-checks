@@ -84,7 +84,7 @@ export function createPalette(getItems) {
 
   // Atajos globales: Ctrl/⌘+K abre; "/" también, si no se está escribiendo en un campo.
   document.addEventListener('keydown', (e) => {
-    const typing = e.target.closest?.('input, textarea, select, [contenteditable="true"]');
+    const typing = e.target.closest?.('input, textarea, select, .cselect, [contenteditable="true"]');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (dialog.open) dialog.close(); else open(); }
     else if (e.key === '/' && !typing && !document.querySelector('dialog[open]')) { e.preventDefault(); open(); }
   });

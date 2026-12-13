@@ -20,59 +20,83 @@
 .page-header { margin-bottom: 22px; }
 .page-header p { color: var(--text-secondary); margin-top: 6px; max-width: 70ch; }
 .page-header h1:focus { outline: none; }
-/* Cambio de sección: un fundido corto, sin desplazamientos */
-.view { animation: fade-in 140ms var(--ease) both; }
+/* Cambio de sección: la nueva vista se asienta (fundido y un leve ascenso). Con View Transitions, además, la anterior
+   se desvanece en lugar de desaparecer de golpe; el menú y el encabezado no se mueven. */
+/* Sin `forwards`/`both`: una animación de transform que se queda "llenando" convierte la vista en la referencia de
+   los elementos position: fixed (los menús desplegables se descolocarían). */
+.view { animation: view-in 300ms var(--ease-out) backwards; }
+.view--vt { animation: none; }
+@keyframes view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* Solo durante la transición: con el nombre puesto, `.content` sería la referencia de los menús con position: fixed */
+.vt-active .content { view-transition-name: content; }
+::view-transition-old(content) { animation: 140ms var(--ease-soft) both vt-out; }
+::view-transition-new(content) { animation: 300ms var(--ease-out) 40ms both vt-in; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 
 /* ---------- Menú lateral: el índice del libro ---------- */
 .sidebar {
   position: sticky; top: 0; height: 100vh; width: var(--sidebar-w); flex-shrink: 0;
   display: flex; flex-direction: column; background: var(--sidebar); border-right: 1px solid var(--rule);
-  transition: width var(--dur) var(--ease), transform var(--dur) var(--ease); z-index: 50;
+  transition: width var(--dur-nav) var(--ease-out), transform var(--dur-nav) var(--ease-out); z-index: 50;
 }
 .sidebar__top { display: flex; align-items: center; gap: 11px; height: var(--header-h); padding: 0 16px; flex-shrink: 0; }
-.sidebar__name { display: flex; flex-direction: column; line-height: 1.15; font-family: var(--font-serif); font-weight: 650; font-size: 17px; white-space: nowrap; overflow: hidden; font-variation-settings: "opsz" 20; }
+.sidebar__name { display: flex; flex-direction: column; line-height: 1.15; font-family: var(--font-serif); font-weight: 650; font-size: 17px; white-space: nowrap; overflow: hidden; font-variation-settings: "opsz" 20;
+  transition: opacity var(--dur) var(--ease-soft); }
 .sidebar__name small { font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 400; color: var(--text-muted); }
 .sidebar__close { display: none; margin-left: auto; }
 .sidebar__nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 10px 12px; }
-.nav { display: flex; flex-direction: column; gap: 1px; }
+.nav { position: relative; display: flex; flex-direction: column; gap: 1px; }
 
+/* El icono queda siempre en la misma columna (también con el menú contraído): nada salta al contraer. */
 .nav__item {
   position: relative; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 38px;
-  padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent;
+  padding: 0 10px 0 15px; border: 0; border-radius: var(--radius-sm); background: transparent;
   color: var(--text-secondary); text-decoration: none; cursor: pointer; text-align: left; font-size: var(--fs-base);
-  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background-color var(--dur) var(--ease-soft), color var(--dur) var(--ease-soft), box-shadow var(--dur) var(--ease-soft);
 }
-.nav__item svg { width: 18px; height: 18px; }
+.nav__item svg { width: 18px; height: 18px; transition: color var(--dur) var(--ease-soft), transform var(--dur) var(--ease-out); }
 .nav__item:hover { background: var(--surface-hover); color: var(--text-primary); }
+.nav__item:hover > svg:first-child { transform: translateX(1px); }
+.nav__item:active, .nav__subitem:active { transform: scale(0.985); }
 .nav__item[aria-current="page"] { background: var(--surface); color: var(--text-primary); font-weight: 600; box-shadow: inset 0 0 0 1px var(--rule-soft); }
 .nav__group[data-active="true"] > .nav__item { color: var(--text-primary); font-weight: 600; }
 .nav__item[aria-current="page"] > svg:first-child, .nav__group[data-active="true"] > .nav__item > svg:first-child { color: var(--primary-text); }
-/* La pestaña activa: un margen de tinta azul */
-.nav__item[aria-current="page"]::before {
-  content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0; background: var(--primary);
+/* La pestaña activa: un margen de tinta azul que se desliza de una entrada a otra */
+.nav__indicator {
+  position: absolute; left: -10px; top: 0; width: 3px; height: 22px; border-radius: 0 2px 2px 0; background: var(--primary);
+  pointer-events: none; z-index: 1; opacity: 0;
+  transition: transform 320ms var(--ease-out), height 320ms var(--ease-out), opacity var(--dur) var(--ease-soft);
 }
-.nav__label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nav__chevron { width: 15px !important; height: 15px !important; transition: transform var(--dur) var(--ease); color: var(--text-muted); }
+.nav__label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--dur) var(--ease-soft); }
+.nav__chevron { width: 15px !important; height: 15px !important; transition: transform var(--dur-nav) var(--ease-out), opacity var(--dur) var(--ease-soft) !important; color: var(--text-muted); }
 .nav__group[data-open="true"] .nav__chevron { transform: rotate(90deg); }
-.nav__sub { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 6px 19px; padding-left: 12px; border-left: 1px solid var(--rule); animation: fade-in 160ms var(--ease); }
+/* Submenú: se despliega deslizándose (0fr → 1fr) y sus entradas aparecen con un leve retraso */
+.nav__subwrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-nav) var(--ease-out); }
+.nav__group[data-open="true"] > .nav__subwrap { grid-template-rows: 1fr; }
+.nav__sub { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1px; margin: 0 0 0 19px; padding-left: 12px; border-left: 1px solid var(--rule);
+  opacity: 0; transform: translateY(-4px); transition: opacity 160ms var(--ease-soft), transform var(--dur-nav) var(--ease-out), margin var(--dur-nav) var(--ease-out); }
+.nav__group[data-open="true"] .nav__sub { opacity: 1; transform: none; margin: 1px 0 6px 19px; transition-delay: 40ms, 0ms, 0ms; }
 .nav__subitem {
   position: relative; display: flex; align-items: center; min-height: 34px; padding: 0 10px; border-radius: var(--radius-sm);
   color: var(--text-secondary); text-decoration: none; font-size: var(--fs-base);
-  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background-color var(--dur) var(--ease-soft), color var(--dur) var(--ease-soft), padding var(--dur) var(--ease-out);
 }
-.nav__subitem:hover { background: var(--surface-hover); color: var(--text-primary); }
+.nav__subitem:hover { background: var(--surface-hover); color: var(--text-primary); padding-left: 13px; }
 .nav__subitem[aria-current="page"] { background: var(--surface); color: var(--text-primary); font-weight: 600; box-shadow: inset 0 0 0 1px var(--rule-soft); }
-.nav__subitem[aria-current="page"]::before { content: ""; position: absolute; left: -13px; top: 7px; bottom: 7px; width: 2px; background: var(--primary); }
 
 .sidebar__foot { flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 10px; border-top: 1px solid var(--rule); }
 .sidebar__search {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 9px;
   border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-muted);
-  font-size: var(--fs-sm); cursor: pointer; transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  font-size: var(--fs-sm); cursor: pointer; transition: border-color var(--dur) var(--ease-soft), color var(--dur) var(--ease-soft), width var(--dur-nav) var(--ease-out);
 }
 .sidebar__search:hover { border-color: var(--text-muted); color: var(--text-primary); }
 .sidebar__search span { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar__search span, .sidebar__search kbd { transition: opacity var(--dur) var(--ease-soft); }
 .theme-btn { width: 36px; min-height: 36px; flex-shrink: 0; }
 
 .scrim { position: fixed; inset: 0; z-index: 45; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity var(--dur) var(--ease); }
@@ -123,23 +147,42 @@
 /* ---------- Escritorio ---------- */
 @media (min-width: 900px) {
   .shell[data-collapsed="true"] .sidebar { width: var(--sidebar-w-collapsed); }
-  .shell[data-collapsed="true"] .sidebar__top { padding: 0 17px; }
+  /* Al contraer, los textos se desvanecen en su sitio (sin saltos de maquetación) */
   .shell[data-collapsed="true"] .sidebar__name,
   .shell[data-collapsed="true"] .sidebar__search span,
   .shell[data-collapsed="true"] .sidebar__search kbd,
   .shell[data-collapsed="true"] .nav__label,
-  .shell[data-collapsed="true"] .nav__chevron,
-  .shell[data-collapsed="true"] .nav__sub { display: none; }
-  .shell[data-collapsed="true"] .nav__item { justify-content: center; padding: 0; }
+  .shell[data-collapsed="true"] .nav__chevron { opacity: 0; pointer-events: none; }
+  .shell[data-collapsed="true"] .nav__subwrap { grid-template-rows: 0fr; }
+  .shell[data-collapsed="true"] .nav__sub { opacity: 0; margin: 0 0 0 19px; }
+  .shell[data-collapsed="true"] .nav__item:hover > svg:first-child { transform: none; }
   .shell[data-collapsed="true"] .sidebar__foot { flex-direction: column; }
   .shell[data-collapsed="true"] .sidebar__search { flex: none; width: 38px; justify-content: center; padding: 0; }
+  .shell[data-collapsed="true"] .sidebar__search span, .shell[data-collapsed="true"] .sidebar__search kbd { display: none; }
+  /* Título emergente al pasar el ratón: aparece tras una breve pausa, deslizándose; se va enseguida */
   .shell[data-collapsed="true"] .nav__item::after {
-    content: attr(data-tooltip); position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%);
-    background: var(--text-primary); color: var(--bg); padding: 5px 9px; border-radius: var(--radius-sm); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap;
-    opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease); z-index: 70;
+    content: attr(data-tooltip); position: absolute; left: calc(100% + 14px); top: 50%;
+    transform: translate(-6px, -50%) scale(0.96); transform-origin: left center;
+    background: var(--text-primary); color: var(--bg); padding: 6px 10px; border-radius: var(--radius-md);
+    font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-md);
+    opacity: 0; pointer-events: none; z-index: 70;
+    transition: opacity 120ms var(--ease-soft), transform 120ms var(--ease-soft);
+  }
+  .shell[data-collapsed="true"] .nav__item::before {
+    content: ""; position: absolute; left: calc(100% + 10px); top: 50%; width: 8px; height: 8px; background: var(--text-primary);
+    transform: translate(-6px, -50%) rotate(45deg); border-radius: 1px; opacity: 0; pointer-events: none; z-index: 70;
+    transition: opacity 120ms var(--ease-soft), transform 120ms var(--ease-soft);
   }
   .shell[data-collapsed="true"] .nav__item:hover::after,
-  .shell[data-collapsed="true"] .nav__item:focus-visible::after { opacity: 1; }
+  .shell[data-collapsed="true"] .nav__item:focus-visible::after {
+    opacity: 1; transform: translate(0, -50%) scale(1);
+    transition: opacity 200ms var(--ease-out) 260ms, transform 260ms var(--ease-out) 260ms;
+  }
+  .shell[data-collapsed="true"] .nav__item:hover::before,
+  .shell[data-collapsed="true"] .nav__item:focus-visible::before {
+    opacity: 1; transform: translate(0, -50%) rotate(45deg);
+    transition: opacity 200ms var(--ease-out) 260ms, transform 260ms var(--ease-out) 260ms;
+  }
   .shell[data-collapsed="true"] .sidebar__nav { overflow: visible; }
 }
 
