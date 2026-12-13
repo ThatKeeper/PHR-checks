@@ -19,10 +19,19 @@ La app detecta Vercel sola (variable `VERCEL`): guarda los documentos en la base
 real del visitante (cabecera `X-Real-IP` de Vercel) y no mantiene un pool de conexiones propio.
 
 ## Archivos del despliegue
-- `api/index.py`: expone la aplicación FastAPI.
-- `vercel.json`: envía todas las rutas a la aplicación e incluye `app/` y `migrations/`.
+- No hace falta `vercel.json`: Vercel detecta solo la aplicación FastAPI en `app/main.py` (variable `app`), le envía
+  todas las rutas y sirve `/static` (el `StaticFiles` montado en la app) desde su CDN.
 - `.python-version`: Python 3.12. `requirements.txt`: dependencias.
-- `.vercelignore`: deja fuera datos, claves, pruebas y herramientas de Windows.
+- `.vercelignore`: deja fuera datos, claves, pruebas y herramientas de Windows; `app/templates` y `migrations/` sí se
+  incluyen (la app los lee al ejecutarse).
+
+## Cómo desplegar (desde el panel de Vercel, sin terminal)
+1. **Add New → Project → Import** el repositorio `thatkeeper/phr-checks` (rama `main`). Framework: FastAPI (lo detecta solo).
+2. Antes de **Deploy**, en *Environment Variables* añade las de la tabla siguiente (menos `DATABASE_URL`).
+3. Tras el primer despliegue: **Storage → Create Database → Neon** y conéctala al proyecto (crea `DATABASE_URL`).
+4. **Deployments → Redeploy**. Abre la dirección del proyecto e inicia sesión con el correo y la contraseña de
+   `BOOTSTRAP_ADMIN_*`. Después borra `BOOTSTRAP_ADMIN_PASSWORD` de las variables.
+5. Pon en `ALLOWED_ORIGINS` la dirección definitiva (`https://…vercel.app`) y vuelve a desplegar si cambió.
 
 ## Variables del proyecto en Vercel
 | Variable | Valor |
