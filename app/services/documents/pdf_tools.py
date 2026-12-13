@@ -33,10 +33,10 @@ def page_count(data: bytes) -> int:
         doc.close()
 
 
-def render_page_png(path: str, page_index: int, zoom: float = 1.6) -> tuple[bytes, int]:
-    """Devuelve (PNG de la página, total de páginas)."""
+def render_page_png(source: bytes | str, page_index: int, zoom: float = 1.6) -> tuple[bytes, int]:
+    """Devuelve (PNG de la página, total de páginas). `source`: contenido del PDF (bytes) o ruta en disco."""
     fitz = _fitz()
-    doc = _open(path=path)
+    doc = _open(data=source) if isinstance(source, (bytes, bytearray)) else _open(path=source)
     try:
         if not 0 <= page_index < doc.page_count:
             raise InvalidFile("La página no existe.")

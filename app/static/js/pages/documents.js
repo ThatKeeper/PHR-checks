@@ -9,7 +9,9 @@ import { openForm } from '../components/form.js';
 import { toast } from '../components/toast.js';
 import { openDocumentPreview, editDocumentData, loadCategories, downloadHref } from '../components/docPreview.js';
 
-const MAX_BYTES = 30 * 1024 * 1024;
+import { LIMITS, mb } from '../core/limits.js';
+
+const MAX_BYTES = LIMITS.upload;
 const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'docx', 'xlsx'];
 const KIND = { pdf: 'PDF', image: 'Imagen', office: 'Word / Excel' };
 const STATUS = { pending: 'Pendiente', classified: 'Clasificado', needs_review: 'Por revisar' };
@@ -22,7 +24,7 @@ async function uploadDialog(reload) {
     description: `Se guardará en el cliente activo: ${state.clientNames[state.clientId] ?? ''}`,
     fields: [
       { name: 'files', label: 'Archivos', type: 'file', multiple: true, required: true, wide: true, accept: EXTENSIONS.map((e) => `.${e}`).join(','),
-        extensions: EXTENSIONS, maxBytes: MAX_BYTES, help: 'PDF, JPG, PNG, WEBP, DOCX o XLSX. Máximo 30 MB por archivo.' },
+        extensions: EXTENSIONS, maxBytes: MAX_BYTES, help: `PDF, JPG, PNG, WEBP, DOCX o XLSX. Máximo ${mb(MAX_BYTES)} por archivo.` },
       { name: 'category_id', label: 'Categoría', type: 'select', options: [{ value: '', label: 'Sin categoría (se sugerirá por reglas)' }, ...categories.map((c) => ({ value: c.id, label: c.name }))] },
       { name: 'document_date', label: 'Fecha del documento', type: 'date' },
       { name: 'notes', label: 'Notas', type: 'textarea', wide: true },

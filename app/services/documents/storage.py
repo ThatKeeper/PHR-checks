@@ -19,7 +19,17 @@ class StorageError(RuntimeError):
     pass
 
 
-class DocumentStorage:
+class _KeyMaker:
+    def make_key(self, *, client_id: uuid.UUID, doc_id: uuid.UUID, extension: str, category_slug: str | None, year: int | None = None) -> str:
+        category = category_slug if category_slug and _SAFE_SEGMENT.match(category_slug) else "sin-categoria"
+        if not re.fullmatch(r"[a-z0-9]{1,8}", extension):
+            raise StorageError("Extensión no válida.")
+        return f"clients/{client_id}/{year or date.today().year}/{category}/{doc_id}.{extension}"
+
+
+class DocumentStorage(_KeyMaker):
+    """Archivos en disco (servidor local con Docker)."""
+
     def __init__(self, root: str | Path):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
@@ -29,12 +39,6 @@ class DocumentStorage:
         if self.root != path and self.root not in path.parents:
             raise StorageError("Ruta de almacenamiento no válida.")
         return path
-
-    def make_key(self, *, client_id: uuid.UUID, doc_id: uuid.UUID, extension: str, category_slug: str | None, year: int | None = None) -> str:
-        category = category_slug if category_slug and _SAFE_SEGMENT.match(category_slug) else "sin-categoria"
-        if not re.fullmatch(r"[a-z0-9]{1,8}", extension):
-            raise StorageError("Extensión no válida.")
-        return f"clients/{client_id}/{year or date.today().year}/{category}/{doc_id}.{extension}"
 
     def save(self, storage_key: str, data: bytes) -> None:
         path = self.path_for(storage_key)
@@ -64,8 +68,74 @@ class DocumentStorage:
             shutil.rmtree(tree, ignore_errors=True)
 
 
+_KEY_RE = re.compile(r"^clients/[0-9a-f-]{36}/\d{4}/[a-z0-9-]{1,99}/[0-9a-f-]{36}\.[a-z0-9]{1,8}$")
+
+
+class DatabaseStorage(_KeyMaker):
+    """Archivos dentro de PostgreSQL (tabla document_files), para entornos sin disco permanente como Vercel.
+
+    Cada operación usa su propia sesión y confirma en el acto, igual que escribir un archivo en disco: el servicio de
+    documentos ya compensa (borra el contenido) si después falla el registro del documento."""
+
+    def _check(self, storage_key: str) -> str:
+        if not _KEY_RE.match(storage_key):
+            raise StorageError("Clave de almacenamiento no válida.")
+        return storage_key
+
+    def save(self, storage_key: str, data: bytes) -> None:
+        from app.core.database import SessionLocal
+        from app.models.document_file import DocumentFile
+
+        with SessionLocal() as db:
+            db.merge(DocumentFile(storage_key=self._check(storage_key), data=data))
+            db.commit()
+
+    def read(self, storage_key: str) -> bytes:
+        from app.core.database import SessionLocal
+        from app.models.document_file import DocumentFile
+
+        with SessionLocal() as db:
+            row = db.get(DocumentFile, self._check(storage_key))
+            if row is None:
+                raise FileNotFoundError(storage_key)
+            return bytes(row.data)
+
+    def exists(self, storage_key: str) -> bool:
+        from sqlalchemy import select
+
+        from app.core.database import SessionLocal
+        from app.models.document_file import DocumentFile
+
+        with SessionLocal() as db:
+            return db.scalar(select(DocumentFile.storage_key).where(DocumentFile.storage_key == self._check(storage_key))) is not None
+
+    def delete(self, storage_key: str) -> None:
+        from sqlalchemy import delete
+
+        from app.core.database import SessionLocal
+        from app.models.document_file import DocumentFile
+
+        with SessionLocal() as db:
+            db.execute(delete(DocumentFile).where(DocumentFile.storage_key == self._check(storage_key)))
+            db.commit()
+
+    def delete_client_tree(self, client_id: uuid.UUID) -> None:
+        from sqlalchemy import delete
+
+        from app.core.database import SessionLocal
+        from app.models.document_file import DocumentFile
+
+        prefix = f"clients/{uuid.UUID(str(client_id))}/"   # el UUID validado evita comodines en el LIKE
+        with SessionLocal() as db:
+            db.execute(delete(DocumentFile).where(DocumentFile.storage_key.startswith(prefix, autoescape=True)))
+            db.commit()
+
+
 @lru_cache
-def get_storage() -> DocumentStorage:
+def get_storage() -> DocumentStorage | DatabaseStorage:
     from app.core.config import get_settings
 
-    return DocumentStorage(get_settings().storage_root)
+    settings = get_settings()
+    if settings.effective_storage_backend == "database":
+        return DatabaseStorage()
+    return DocumentStorage(settings.storage_root)

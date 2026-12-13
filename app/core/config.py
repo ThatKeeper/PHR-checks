@@ -1,7 +1,8 @@
 """Configuración por variables de entorno (sin secretos en el código)."""
+import os
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_SECRET_LENGTH = 32
@@ -45,6 +46,42 @@ class Settings(BaseSettings):
     status_dir: str = ""
     backup_stale_hours: int = 36
 
+    # ---------------------------------------------------------------- despliegue sin servidor (Vercel)
+    # Dónde se guardan los archivos: "file" (disco, servidor local), "database" (PostgreSQL, para entornos sin disco
+    # permanente) o "auto" (database si la app corre en Vercel; file en cualquier otro caso).
+    storage_backend: str = "auto"
+    # Aplicar migraciones y crear el administrador inicial en la primera petición (no hay terminal en Vercel).
+    # None = automático (sí en Vercel, no en el servidor local, donde lo hace scripts/entrypoint.sh).
+    auto_migrate: bool | None = None
+    # Administrador inicial: solo se usa si todavía NO existe ninguno. Después conviene borrar estas variables.
+    bootstrap_admin_email: str = ""
+    bootstrap_admin_password: str = ""
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, value):
+        """Acepta las URL que entregan Vercel/Neon (postgres://…, postgresql://…) y usa el controlador psycopg 3."""
+        value = (value or os.environ.get("POSTGRES_URL") or "").strip()
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix):]
+        return value
+
+    @property
+    def serverless(self) -> bool:
+        """True en Vercel: sin disco permanente, un proceso por petición y detrás del proxy de Vercel."""
+        return bool(os.environ.get("VERCEL"))
+
+    @property
+    def effective_storage_backend(self) -> str:
+        if self.storage_backend in ("file", "database"):
+            return self.storage_backend
+        return "database" if self.serverless else "file"
+
+    @property
+    def should_auto_migrate(self) -> bool:
+        return self.serverless if self.auto_migrate is None else self.auto_migrate
+
     @property
     def allowed_origins_list(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
@@ -68,6 +105,8 @@ class Settings(BaseSettings):
             raise ValueError("MAX_REQUEST_SIZE no puede ser menor que MAX_UPLOAD_SIZE.")
         if self.is_production and not self.lan_mode and any(not o.startswith("https://") for o in self.allowed_origins_list):
             raise ValueError("En producción ALLOWED_ORIGINS solo puede contener orígenes https://.")
+        if self.storage_backend not in ("auto", "file", "database"):
+            raise ValueError('STORAGE_BACKEND debe ser "auto", "file" o "database".')
         if self.session_idle_minutes < 1 or self.session_max_days < 1:
             raise ValueError("Los tiempos de sesión deben ser mayores que cero.")
         return self

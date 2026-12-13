@@ -28,6 +28,13 @@ class AuthContext:
 
 
 def get_client_ip(request: Request) -> str | None:
+    from app.core.config import get_settings
+
+    if get_settings().serverless:
+        # En Vercel la conexión llega desde su proxy; Vercel reescribe X-Real-IP con la IP real (el navegador no la controla).
+        real = request.headers.get("x-real-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if real:
+            return real
     return request.client.host if request.client else None
 
 

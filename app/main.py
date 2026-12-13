@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.api.v1.router import api_router
+from app.api.deps import get_client_ip
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import register_error_handlers
@@ -71,7 +72,7 @@ def create_app() -> FastAPI:
             rule = classify(request.method, path, limits)
             if rule:
                 group, maximum = rule
-                ip = request.client.host if request.client else "desconocida"
+                ip = get_client_ip(request) or "desconocida"
                 allowed, retry_after = limiter.hit(f"{group}:{ip}", maximum)
                 if not allowed:
                     return _early_error(429, "rate_limited", f"Demasiadas solicitudes. Vuelve a intentarlo en {retry_after} s.",
@@ -84,6 +85,10 @@ def create_app() -> FastAPI:
         started = time.perf_counter()
         status = 500
         try:
+            if settings.should_auto_migrate:
+                from app.core.bootstrap import ensure_ready
+
+                ensure_ready()   # solo hace algo en la primera petición de cada instancia
             early = guard(request)
             response = early if early is not None else await call_next(request)
             status = response.status_code
@@ -122,7 +127,11 @@ def create_app() -> FastAPI:
     app.include_router(api_router, prefix="/api/v1")
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
-    page_context = {"app_name": "PHR Contable", "version": __version__}
+    page_context = {
+        "app_name": "PHR Contable", "version": __version__,
+        # Límites reales del servidor: el navegador avisa ANTES de subir (en Vercel son menores que en el servidor local)
+        "limits": {"upload": settings.max_upload_size, "request": settings.max_request_size, "scan_pages": settings.max_scan_pages},
+    }
 
     def has_session(request: Request, db: Session) -> bool:
         return auth_service.resolve_session(db, request.cookies.get(settings.session_cookie_name)) is not None

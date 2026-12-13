@@ -40,6 +40,9 @@ def _migrations(db: Session) -> dict:
 
 
 def _storage() -> dict:
+    if get_settings().effective_storage_backend == "database":
+        # Sin disco propio (Vercel): los archivos viven en PostgreSQL y el espacio lo administra el proveedor.
+        return {"ok": True, "backend": "database", "free_bytes": None, "total_bytes": None, "used_percent": None}
     root = Path(get_settings().storage_root)
     try:
         usage = shutil.disk_usage(root)
@@ -55,6 +58,8 @@ def read_backup_status(status_dir: str, stale_hours: int, now: datetime | None =
     """Interpreta last_backup.json. Nunca lanza: un archivo ausente o dañado es un estado, no un error."""
     now = now or datetime.now(timezone.utc)
     if not status_dir:
+        if get_settings().serverless:
+            return {"state": "not_configured", "message": "En Vercel no se ejecutan las copias por Docker: la protección de los datos es la del proveedor de la base de datos (en Neon, restauración a un punto en el tiempo desde su panel)."}
         return {"state": "not_configured", "message": "No se configuró STATUS_DIR: la aplicación no puede ver el estado de las copias."}
     path = Path(status_dir) / BACKUP_STATUS_FILE
     try:

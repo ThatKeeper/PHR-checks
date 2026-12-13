@@ -1,4 +1,5 @@
 import { h } from '../core/dom.js';
+import { LIMITS, mb } from '../core/limits.js';
 import { icon } from '../core/icons.js';
 import { api, upload, fetchBlob } from '../core/api.js';
 import { scoped } from '../core/scope.js';
@@ -12,7 +13,7 @@ import { confirmDialog } from '../components/dialog.js';
 import { pickTransaction } from '../components/pickTransaction.js';
 import { loadCategories, downloadHref } from '../components/docPreview.js';
 
-const MAX_PAGES = 20;
+const MAX_PAGES = LIMITS.scanPages;
 const today = () => new Date().toISOString().slice(0, 10);
 let seq = 0;
 
@@ -234,6 +235,12 @@ export const scannerPage = withClient((view, { signal }) => {
     if (docDate.value) fd.append('document_date', docDate.value);
     if (notes.value.trim()) fd.append('notes', notes.value.trim());
     if (S.transaction) fd.append('transaction_id', S.transaction.id);
+    // El servidor rechaza peticiones más grandes que su límite (en Vercel, ~4.5 MB): se avisa antes de subir.
+    const total = S.pages.reduce((sum, p) => sum + (p.kind === 'image' ? p.blob.size : p.file.size), 0);
+    if (total > LIMITS.request - 64 * 1024) {
+      toast.error(`Las páginas suman ${mb(total)} y el servidor acepta hasta ${mb(LIMITS.request)} por escaneo. Guarda este documento en dos partes (quita algunas páginas y escanéalas después).`);
+      return;
+    }
     S.busy = true; updateForm();
     generate.classList.add('is-loading');
     status.hidden = false; progress.hidden = false; progress.value = 0; status.textContent = 'Subiendo páginas…';

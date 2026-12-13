@@ -5,7 +5,6 @@ from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
-from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -129,14 +128,21 @@ def unlink_transaction(doc_id: uuid.UUID, transaction_id: uuid.UUID, request: Re
 
 
 # ------------------------------------------------------------------ descarga y vista previa
-def _file_path(doc):
+def _file_bytes(doc) -> bytes:
     try:
-        path = get_storage().path_for(doc.storage_key)
+        return get_storage().read(doc.storage_key)
     except StorageError as exc:
         raise NotFound("El archivo no está disponible.") from exc
-    if not path.is_file():
-        raise NotFound("El archivo no está disponible en el almacenamiento.")
-    return path
+    except (FileNotFoundError, IsADirectoryError) as exc:
+        raise NotFound("El archivo no está disponible en el almacenamiento.") from exc
+
+
+def _disposition(kind: str, filename: str) -> str:
+    # Mismo formato que FileResponse de Starlette: ASCII si se puede; si no, filename*=utf-8''…
+    from urllib.parse import quote
+
+    quoted = quote(filename)
+    return f'{kind}; filename*=utf-8\'\'{quoted}' if quoted != filename else f'{kind}; filename="{filename}"'
 
 
 @router.get("/{doc_id}/download")
@@ -146,13 +152,13 @@ def download_document(
 ):
     """Descarga (o apertura en el navegador con `inline=true`, solo PDF e imágenes)."""
     doc = _doc(db, ctx, doc_id)
-    path = _file_path(doc)
+    data = _file_bytes(doc)
     can_inline = inline and doc.extension in ("pdf", "jpg", "png", "webp")
     audit.record(db, action="download", entity_type="document", entity_id=str(doc.id), admin_user_id=ctx.auth.user.id,
                  client_id=ctx.client_id, after={"inline": bool(can_inline)}, ip_address=actor_from(request, ctx.auth).ip_address)
     db.commit()
-    return FileResponse(path, media_type=doc.mime_type, filename=doc.original_filename,
-                        content_disposition_type="inline" if can_inline else "attachment")
+    return Response(data, media_type=doc.mime_type,
+                    headers={"Content-Disposition": _disposition("inline" if can_inline else "attachment", doc.original_filename)})
 
 
 @router.get("/{doc_id}/preview")
@@ -164,11 +170,11 @@ def preview_document(
     doc = _doc(db, ctx, doc_id)
     if doc.extension not in ("pdf", "jpg", "png", "webp"):
         raise UnsupportedMedia("Este tipo de archivo no tiene vista previa. Descárgalo para abrirlo.")
-    path = _file_path(doc)
+    data = _file_bytes(doc)
     if doc.extension != "pdf":
-        return FileResponse(path, media_type=doc.mime_type, content_disposition_type="inline", headers={"X-Total-Pages": "1"})
+        return Response(data, media_type=doc.mime_type, headers={"X-Total-Pages": "1", "Content-Disposition": "inline"})
     try:
-        png, total = pdf_tools.render_page_png(str(path), page - 1)
+        png, total = pdf_tools.render_page_png(data, page - 1)
     except InvalidFile as exc:
         raise ValidationFailed("page", str(exc)) from exc
     return Response(png, media_type="image/png", headers={"X-Total-Pages": str(total), "Content-Disposition": "inline"})

@@ -2,6 +2,7 @@
 from collections.abc import Iterator
 
 from sqlalchemy import MetaData, create_engine, event
+from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
@@ -23,6 +24,9 @@ def _make_engine(url: str):
     kwargs: dict = {"pool_pre_ping": True}
     if url.startswith("sqlite"):  # solo pruebas unitarias
         kwargs["connect_args"] = {"check_same_thread": False}
+    elif get_settings().serverless:
+        # En Vercel cada instancia vive poco: sin pool propio (el de Neon/PgBouncer ya agrupa las conexiones).
+        kwargs = {"poolclass": NullPool}
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")
