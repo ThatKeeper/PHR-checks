@@ -50,6 +50,9 @@ const BODY = {
   'scan-line': '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
   sparkles: '<path d="M9.94 14.06 8 20l-1.94-5.94L0 12l6.06-1.94L8 4l1.94 6.06L16 12Z" transform="translate(3 -1) scale(.85)"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
   keyboard: '<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+  rows: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/>',
+  'rows-compact': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 7.5h18"/><path d="M3 12h18"/><path d="M3 16.5h18"/>',
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   'panel-left': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
 };
 
@@ -72,8 +75,8 @@ export function icon(name, { size = 20, class: cls = '' } = {}) {
 export function logo() {
   const doc = parser.parseFromString(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">' +
-      '<path d="M9 25V8h7.5a5 5 0 0 1 0 10H9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<path d="M17.5 18l5.5 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".65"/></svg>',
+      '<path d="M11.5 21V7.5h5.25a4.25 4.25 0 0 1 0 8.5H11.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M8.5 24.6h15M8.5 27.4h15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     'image/svg+xml',
   );
   return document.importNode(doc.documentElement, true);

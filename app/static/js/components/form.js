@@ -1,6 +1,7 @@
 import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { confirmDialog } from './dialog.js';
+import { money } from '../core/format.js';
 
 let uid = 0;
 const MONEY_RE = /^-?\d+(\.\d{1,2})?$/;
@@ -68,7 +69,18 @@ function buildField(field) {
   const help = field.help ? h('p', { class: 'field__help', id: `${id}-h` }, field.help) : null;
   const label = h('label', { class: 'field__label', for: id }, field.label,
     field.required ? h('span', { class: 'field__req', 'aria-hidden': 'true' }, ' *') : null);
-  const wrap = h('div', { class: `field ${field.wide ? 'field--wide' : ''}` }, label, control.node, help, error);
+  // Importes: se repite la cifra ya formateada (RD$ 1,250,000.00) para detectar a simple vista un cero de más.
+  const echo = field.type === 'money' ? h('p', { class: 'field__echo', 'aria-hidden': 'true' }) : null;
+  if (echo) {
+    const refresh = () => {
+      const v = String(control.get() ?? '').trim().replace(/[,\s]/g, '');
+      echo.textContent = MONEY_RE.test(v) && Number(v) !== 0 ? money(v) : '';
+      echo.classList.toggle('is-neg', v.startsWith('-'));
+    };
+    control.input.addEventListener('input', refresh);
+    control.refreshEcho = refresh;
+  }
+  const wrap = h('div', { class: `field ${field.wide ? 'field--wide' : ''}` }, label, control.node, echo, help, error);
   control.input.setAttribute?.('aria-describedby', [help && `${id}-h`, `${id}-e`].filter(Boolean).join(' '));
   return {
     field, wrap, control, visible: true,
@@ -115,7 +127,7 @@ export function openForm({ title, description = null, fields, values = {}, submi
   return new Promise((resolve) => {
     const titleId = `form-title-${++uid}`;
     const controls = fields.map(buildField);
-    controls.forEach((c) => c.control.set(values[c.field.name] ?? c.field.default ?? ''));
+    controls.forEach((c) => { c.control.set(values[c.field.name] ?? c.field.default ?? ''); c.control.refreshEcho?.(); });
     prepare?.(controls);
 
     const alertBox = h('div', { class: 'alert alert--danger', role: 'alert', hidden: true });
@@ -129,7 +141,7 @@ export function openForm({ title, description = null, fields, values = {}, submi
       if (percent !== null) progress.value = percent;
     };
     const cancel = h('button', { class: 'btn btn--secondary', type: 'button' }, 'Cancelar');
-    const submit = h('button', { class: 'btn btn--primary', type: 'submit' }, submitLabel);
+    const submit = h('button', { class: 'btn btn--primary', type: 'submit', title: 'Ctrl + Enter' }, submitLabel);
     const form = h('form', { class: 'form', novalidate: true },
       h('div', { class: 'form-grid' }, controls.map((c) => c.wrap)), statusBox, alertBox,
       h('div', { class: 'dialog__actions dialog__actions--flush' }, cancel, submit));
@@ -154,6 +166,8 @@ export function openForm({ title, description = null, fields, values = {}, submi
       if (!dirty || await confirmDialog({ title: 'Descartar cambios', message: 'Tienes cambios sin guardar. Si cierras, se perderán.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', danger: true })) dialog.close('cancel');
     }
     cancel.addEventListener('click', requestClose);
+    // Ctrl/⌘ + Enter guarda desde cualquier campo (también desde las notas)
+    form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
     dialog.addEventListener('cancel', (e) => { e.preventDefault(); requestClose(); });
     dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'saved'); });
 

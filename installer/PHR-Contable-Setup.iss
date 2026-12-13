@@ -6,7 +6,7 @@
 ; se usa el aviso normal de reinicio y, al volver a iniciar sesión, este mismo asistente se reabre solo y continúa.
 
 #define AppName "PHR Contable"
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 
 [Setup]
 AppId={{8D0C9B7A-4E55-4F5B-9B1E-5A6D2C1F0A77}

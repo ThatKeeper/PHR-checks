@@ -170,5 +170,5 @@ function qsJoin(base, params) {
 }
 
 export function totalsView(items) {
-  return h('dl', { class: 'totals' }, items.map((t) => h('div', { class: 'totals__item' }, h('dt', {}, t.label), h('dd', { class: 'tabular' }, t.value))));
+  return h('dl', { class: 'totals' }, items.map((t) => h('div', { class: 'totals__item' }, h('dt', {}, t.label), h('dd', { class: `tabular${typeof t.value === 'string' && t.value.startsWith('−') ? ' is-neg' : ''}` }, t.value))));
 }

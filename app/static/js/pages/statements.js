@@ -14,9 +14,9 @@ const KIND = { recorded: 'Registrado', derived: 'Calculado' };
 function statementTable(caption, lines, total) {
   const rows = lines.map((l) => h('tr', {},
     h('th', { scope: 'row' }, l.label, h('span', { class: 'badge badge--inline' }, KIND[l.kind] ?? l.kind)),
-    h('td', { class: 'is-num tabular' }, money(l.amount)),
+    h('td', { class: `is-num tabular${Number(l.amount) < 0 ? ' is-neg' : ''}` }, money(l.amount)),
     h('td', { class: 'statement__formula' }, l.formula)));
-  if (total) rows.push(h('tr', { class: 'statement__total' }, h('th', { scope: 'row' }, total.label), h('td', { class: 'is-num tabular' }, money(total.amount)), h('td', {}, total.formula ?? '')));
+  if (total) rows.push(h('tr', { class: 'statement__total' }, h('th', { scope: 'row' }, total.label), h('td', { class: `is-num tabular${Number(total.amount) < 0 ? ' is-neg' : ''}` }, money(total.amount)), h('td', {}, total.formula ?? '')));
   return h('div', { class: 'table-wrap', role: 'region', tabindex: '0', 'aria-label': caption },
     h('table', { class: 'table table--statement' },
       h('caption', { class: 'statement__caption' }, caption),
@@ -59,7 +59,7 @@ export const statementsPage = withClient((view, { signal }) => {
       const bs = d.balance_sheet;
       const profit = inc.lines.find((l) => l.key === 'profit_before_tax');
       body.replaceChildren(
-        h('p', { class: 'note' }, `Generado: ${formatDateTime(d.generated_at)} · Período: ${d.period.date_from ? formatDate(d.period.date_from) : 'inicio de los registros'} – ${formatDate(d.period.date_to)}`),
+        h('p', { class: 'note' }, `Período: ${d.period.date_from ? formatDate(d.period.date_from) : 'desde el inicio de los registros'} – ${formatDate(d.period.date_to)}. Generado el ${formatDateTime(d.generated_at)}.`),
         h('section', { class: 'card', 'aria-label': 'Estado de resultados' }, statementTable('Estado de resultados', inc.lines.filter((l) => l !== profit), profit), h('div', { class: 'card__body' }, notes(inc.notes))),
         h('section', { class: 'card', 'aria-label': 'Balance general' },
           statementTable(`Balance general al ${formatDate(bs.as_of)} — Activos`, bs.assets, { label: 'Total activos', amount: bs.total_assets }),

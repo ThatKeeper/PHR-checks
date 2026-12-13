@@ -1,103 +1,126 @@
-/* Tokens de diseño v2 (refresco visual). Tema oscuro por defecto + tema claro opcional ([data-theme="light"]).
-   Contraste: el texto sobre --primary-solid y los colores de estado sobre --surface cumplen WCAG AA en ambos temas. */
-:root {
-  --bg: #070C17;
-  --bg-elevated: #0A1120;
-  --sidebar: #0A1120;
-  --surface: #0F182A;
-  --surface-raised: #152036;
-  --surface-hover: #1B2843;
-  --text-primary: #EAF0FA;
-  --text-secondary: #A3B2C9;
-  --text-muted: #73839C;
-  --border: #1F2C44;
-  --border-strong: #2C3D5C;
-  --primary: #3B82F6;
-  --primary-hover: #5B9BFF;
-  --primary-soft: rgba(59, 130, 246, 0.14);
-  --primary-solid: #2563EB;           /* blanco sobre este fondo: 5.2:1 */
-  --accent: #22D3EE;
-  --success: #34C38F;
-  --warning: #F0B45B;
-  --danger: #F2737B;
-  --info: #6CB2F5;
+/* PHR Contable — sistema "Libro mayor" (v1.2)
+   El mundo visual es el de la papelería contable: papel verde de libro mayor, reglas verdes, tinta azul-negra
+   y tinta roja para los negativos. Tema claro ("Papel") y oscuro ("Noche"). Contraste AA verificado:
+   texto principal y secundario sobre --bg y --surface, blanco sobre --primary, estados sobre --surface. */
+:root, :root[data-theme="light"] {
+  /* Papel */
+  --bg: #EEF2EC;              /* papel de libro mayor */
+  --bg-elevated: #FBFCFA;     /* campos de formulario */
+  --sidebar: #E5EBE4;
+  --surface: #FBFCFA;         /* hoja */
+  --surface-raised: #F3F6F1;
+  --surface-hover: #E8EEE7;
+  --rule: #C9D6CB;            /* regla verde */
+  --rule-soft: #DDE6DE;
+  --border: var(--rule-soft);
+  --border-strong: var(--rule);
 
-  --brand-gradient: linear-gradient(135deg, #2563EB 0%, #3B82F6 45%, #22D3EE 100%);
-  --brand-gradient-soft: linear-gradient(135deg, rgba(37, 99, 235, 0.22), rgba(34, 211, 238, 0.12));
-  --glass: rgba(10, 17, 32, 0.72);
-  --scrim: rgba(3, 6, 12, 0.66);
-  --ambient-1: rgba(37, 99, 235, 0.16);
-  --ambient-2: rgba(34, 211, 238, 0.08);
+  /* Tinta */
+  --text-primary: #18221D;
+  --text-secondary: #46544C;  /* 7.8:1 sobre --surface */
+  --text-muted: #5E6C64;      /* 5.4:1 sobre --surface, 4.6:1 sobre el menú */
+  --primary: #1F3D8C;         /* tinta azul */
+  --primary-hover: #183172;
+  --primary-solid: #1F3D8C;   /* blanco encima: 10:1 */
+  --primary-soft: rgba(31, 61, 140, 0.08);
+  --primary-text: #1F3D8C;
+  --negative: #B3261E;        /* tinta roja */
+  --success: #1E6B47;
+  --warning: #8A5A00;
+  --danger: #B3261E;
+  --info: #1F3D8C;
+  --warning-soft: rgba(176, 116, 0, 0.10);
+  --danger-soft: rgba(179, 38, 30, 0.08);
+  --success-soft: rgba(30, 107, 71, 0.09);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 6px 18px -6px rgba(0, 0, 0, 0.5), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.6), 0 8px 16px -8px rgba(0, 0, 0, 0.4);
-  --glow: 0 0 0 1px rgba(91, 155, 255, 0.35), 0 8px 24px -6px rgba(37, 99, 235, 0.55);
-  --ring: 0 0 0 3px rgba(91, 155, 255, 0.35);
+  /* Superficies especiales */
+  --glass: #FBFCFA;
+  --scrim: rgba(24, 34, 29, 0.42);
+  --shadow-sm: 0 1px 0 rgba(24, 34, 29, 0.04);
+  --shadow-md: 0 1px 2px rgba(24, 34, 29, 0.06), 0 4px 12px -4px rgba(24, 34, 29, 0.10);
+  --shadow-lg: 0 2px 6px rgba(24, 34, 29, 0.06), 0 18px 40px -12px rgba(24, 34, 29, 0.28);
+  --ring: 0 0 0 3px rgba(31, 61, 140, 0.22);
 
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 22px;
-  --sidebar-w: 256px;
-  --sidebar-w-collapsed: 76px;
-  --header-h: 64px;
+  /* Series de los gráficos (distinguibles también en escala de grises por su posición y leyenda) */
+  --c-1: #1F3D8C; --c-2: #2F7D5B; --c-3: #B07400; --c-4: #B3261E; --c-5: #6B5CA5; --c-6: #3F8FA8; --c-7: #8A948D;
 
+  /* Tipografía */
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-base: 14.5px; --fs-md: 16px; --fs-lg: 19px; --fs-xl: 24px; --fs-2xl: 30px;
+
+  /* Forma: el radio crece con la jerarquía (control < panel < diálogo) */
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --sidebar-w: 248px;
+  --sidebar-w-collapsed: 68px;
+  --header-h: 60px;
+
+  /* Movimiento */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --dur-fast: 120ms;
-  --dur: 200ms;
-  --dur-slow: 420ms;
-  --tap: 44px;
-  color-scheme: dark;
-}
-
-/* ---------- Tema claro ---------- */
-:root[data-theme="light"] {
-  --bg: #F3F6FB;
-  --bg-elevated: #FFFFFF;
-  --sidebar: #FFFFFF;
-  --surface: #FFFFFF;
-  --surface-raised: #F7F9FD;
-  --surface-hover: #EDF2FA;
-  --text-primary: #0E1726;
-  --text-secondary: #475569;
-  --text-muted: #64748B;
-  --border: #E2E8F0;
-  --border-strong: #CBD5E1;
-  --primary: #2563EB;
-  --primary-hover: #1D4ED8;
-  --primary-soft: rgba(37, 99, 235, 0.09);
-  --primary-solid: #2563EB;
-  --accent: #0891B2;
-  --success: #047857;
-  --warning: #B45309;
-  --danger: #DC2626;
-  --info: #1D6FD8;
-
-  --brand-gradient-soft: linear-gradient(135deg, rgba(37, 99, 235, 0.10), rgba(8, 145, 178, 0.06));
-  --glass: rgba(255, 255, 255, 0.78);
-  --scrim: rgba(15, 23, 42, 0.45);
-  --ambient-1: rgba(37, 99, 235, 0.10);
-  --ambient-2: rgba(8, 145, 178, 0.07);
-
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 6px 16px -6px rgba(15, 23, 42, 0.12), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 24px 48px -12px rgba(15, 23, 42, 0.22), 0 8px 16px -8px rgba(15, 23, 42, 0.1);
-  --glow: 0 0 0 1px rgba(37, 99, 235, 0.25), 0 8px 20px -8px rgba(37, 99, 235, 0.45);
-  --ring: 0 0 0 3px rgba(37, 99, 235, 0.22);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 110ms;
+  --dur: 180ms;
+  --dur-slow: 360ms;
+  --tap: 42px;
   color-scheme: light;
 }
 
-/* Inter variable incluida en la aplicación (sin depender de Internet). Licencia: static/fonts/Inter-OFL.txt */
+/* ---------- Noche: el mismo libro, con la luz apagada ---------- */
+:root[data-theme="dark"] {
+  --bg: #0F1513;
+  --bg-elevated: #121A17;
+  --sidebar: #0C1210;
+  --surface: #151D1A;
+  --surface-raised: #1A2420;
+  --surface-hover: #202C27;
+  --rule: #33443C;
+  --rule-soft: #26332D;
+  --text-primary: #E4EAE4;
+  --text-secondary: #A9B6AE;
+  --text-muted: #8A978F;
+  --primary: #9DB4F2;
+  --primary-hover: #B8CAF6;
+  --primary-solid: #3556B0;   /* blanco encima: 6.8:1 */
+  --primary-soft: rgba(157, 180, 242, 0.12);
+  --primary-text: #A9BEF4;
+  --negative: #F08A80;
+  --success: #6FC79A;
+  --warning: #E3B45A;
+  --danger: #F08A80;
+  --info: #9DB4F2;
+  --warning-soft: rgba(227, 180, 90, 0.12);
+  --danger-soft: rgba(240, 138, 128, 0.12);
+  --success-soft: rgba(111, 199, 154, 0.12);
+  --glass: #18211D;
+  --scrim: rgba(4, 7, 6, 0.62);
+  --shadow-sm: none;
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+  --ring: 0 0 0 3px rgba(157, 180, 242, 0.3);
+  --c-1: #8FA9EE; --c-2: #6FC79A; --c-3: #E3B45A; --c-4: #F08A80; --c-5: #B3A6E6; --c-6: #7CC6DC; --c-7: #7D8A83;
+  color-scheme: dark;
+}
+
+/* Fuentes incluidas (sin Internet). Licencias OFL en static/fonts/. */
 @font-face {
-  font-family: "Inter";
+  font-family: "IBM Plex Sans";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 100 700;
   font-display: swap;
-  src: local("Inter Variable"), url("/static/fonts/inter-latin-var.woff2") format("woff2");
+  src: url("/static/fonts/ibm-plex-sans-latin-var.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("/static/fonts/source-serif-4-latin-var.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }

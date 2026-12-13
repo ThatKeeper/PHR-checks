@@ -1,4 +1,4 @@
-# PHR Contable — v1.1
+# PHR Contable — v1.2
 
 ## Inicio rápido (lo más simple)
 
@@ -12,6 +12,20 @@
 **[5] Actualizar** en el panel (`PHR-Contable.bat`), o `./phr.sh actualizar`. Reconstruye, aplica migraciones y limpia imágenes viejas.
 
 Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detalladas: [`INSTRUCCIONES.md`](INSTRUCCIONES.md) · Servidor local HTTP/HTTPS sin dominio: [`docs/servidor-local.md`](docs/servidor-local.md).
+
+### Novedades de la v1.2: rediseño "Libro mayor"
+- **Identidad nueva** inspirada en la papelería contable: papel verde de libro mayor, tinta azul y tinta roja para los negativos.
+  Tipografías incluidas: Source Serif 4 para títulos y cifras, IBM Plex Sans para la interfaz. Detalle en [`DESIGN.md`](DESIGN.md).
+- **Cifras más legibles:** indicadores del dashboard en una sola hoja con reglas; importes negativos en rojo (con su signo);
+  estados financieros con la doble regla bajo los totales.
+- **Inicio de sesión** con una hoja rayada real; **nuevo logotipo** (la P sobre la doble regla del total).
+- **Celular:** barra inferior con Inicio, Escanear, Ventas, Archivo y Más.
+- **Teclado:** `?` muestra los atajos, `g` + letra va a una sección, `n` crea un registro, `Ctrl Enter` guarda.
+- **Formularios:** cada importe se repite formateado en RD$ mientras escribes.
+- **Sin conexión:** franja de aviso con botón de reintento y aviso al volver la conexión.
+- **Preferencias:** tema (sistema, claro, oscuro) y tablas cómodas o compactas, en el menú del usuario.
+- Accesibilidad: todos los textos cumplen contraste AA en ambos temas; el movimiento se limita a un momento
+  en el dashboard y a respuestas a tus acciones.
 
 ### Novedades de la v1.1
 - **Interfaz renovada:** nuevo diseño, fuente Inter incluida, **tema claro y oscuro** (automático según el sistema; se cambia en el menú del usuario o con el botón ☀/☾ del menú lateral).
@@ -77,10 +91,10 @@ TEST_DATABASE_URL=postgresql+psycopg://usuario:clave@localhost:5432/phr_test pyt
 Desde Docker: `INSTALL_DEV=true docker compose build app && docker compose run --rm --entrypoint pytest app`.
 
 ## Notas
-- **Fuentes e iconos:** Inter (variable, latin) va incluida en `app/static/fonts/` (licencia OFL en `Inter-OFL.txt`); no necesita Internet.
-  Los iconos son geometría Lucide embebida en `app/static/js/core/icons.js`.
-- **Diseño:** tokens en `app/static/css/tokens.css` (tema oscuro en `:root`, claro en `[data-theme="light"]`). El tema se aplica antes de pintar
-  con `static/js/theme-init.js` (script externo: la CSP no admite scripts en línea). `--primary-solid` (#2563EB) mantiene contraste AA con texto blanco.
+- **Fuentes e iconos:** Source Serif 4 e IBM Plex Sans (variables, subconjunto latino) van incluidas en `app/static/fonts/`
+  (licencias OFL junto a cada archivo); no necesitan Internet. Los iconos son geometría Lucide embebida en `app/static/js/core/icons.js`.
+- **Diseño:** sistema "Libro mayor" descrito en `DESIGN.md`; tokens en `app/static/css/tokens.css` (claro en `:root`, oscuro en
+  `[data-theme="dark"]`). Tema y densidad se aplican antes de pintar con `static/js/theme-init.js` (script externo: la CSP no admite scripts en línea).
 - **Producción:** `APP_ENV=production`, `SESSION_COOKIE_SECURE=true`, dominio en `deploy/Caddyfile` (HTTPS automático).
   La cámara del escáner (Fase 5) requiere HTTPS.
 - La app no se publica directamente: solo Caddy expone el puerto 8080; PostgreSQL no se expone.

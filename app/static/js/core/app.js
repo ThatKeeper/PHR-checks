@@ -8,6 +8,16 @@ import { createHeader } from '../components/header.js';
 import { toast } from '../components/toast.js';
 import { createPalette } from '../components/palette.js';
 import { toggleTheme } from './theme.js';
+import { installShortcuts } from '../components/shortcuts.js';
+import { createTabbar } from '../components/tabbar.js';
+
+// Secciones visitadas hace poco: la paleta las muestra primero (solo rutas, nunca datos).
+const RECENT_KEY = 'phr.recent';
+const readRecent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; } };
+function pushRecent(path) {
+  const list = [path, ...readRecent().filter((p) => p !== path)].slice(0, 5);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch { /* sin almacenamiento */ }
+}
 import { placeholderPage } from '../pages/placeholder.js';
 import { renderSettings } from '../pages/settings.js';
 import { clientsPage } from '../pages/clients.js';
@@ -69,11 +79,17 @@ function buildApp(me) {
   const content = h('main', { class: 'content', id: 'main', tabindex: '-1' });
 
   // Paleta de comandos: secciones + acciones rápidas
+  const recentFirst = () => {
+    const recent = readRecent();
+    const rank = (r) => { const i = recent.indexOf(r.path); return i === -1 ? 99 : i; };
+    return [...ROUTES].sort((a, b) => rank(a) - rank(b));
+  };
   const palette = createPalette(() => [
-    ...ROUTES.map((r) => ({
-      id: r.path, label: r.title, hint: r.group ? `${r.group} · ${r.description ?? ''}` : r.description, icon: r.icon,
+    ...recentFirst().map((r) => ({
+      id: r.path, label: r.title, hint: r.group ? `${r.group}: ${r.description ?? ''}` : r.description, icon: r.icon,
       keywords: r.path.replaceAll('/', ' ').replaceAll('-', ' '), run: () => { location.hash = `#${r.path}`; },
     })),
+    { id: 'help', label: 'Ver atajos de teclado', hint: 'Moverte sin el ratón', icon: 'keyboard', keywords: 'teclado ayuda shortcuts', run: () => shortcuts.help() },
     { id: 'theme', label: document.documentElement.dataset.theme === 'light' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro',
       hint: 'Apariencia de la aplicación', icon: document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun', keywords: 'tema modo noche dia claro oscuro', run: toggleTheme },
     { id: 'menu', label: isDesktop() && !state.collapsed ? 'Contraer el menú lateral' : 'Mostrar el menú lateral', hint: 'Más espacio para trabajar',
@@ -88,8 +104,10 @@ function buildApp(me) {
     onSearch: () => palette.open(),
     onToggleTheme: toggleTheme,
   });
-  const header = createHeader({ email: me.user.email, onMenu: onMenuClick, onLogout: logout, onSearch: () => palette.open() });
-  const main = h('div', { class: 'main' }, header.element, content);
+  const shortcuts = installShortcuts({ onPalette: () => palette.open() });
+  const header = createHeader({ email: me.user.email, onMenu: onMenuClick, onLogout: logout, onSearch: () => palette.open(), onHelp: () => shortcuts.help() });
+  const tabbar = createTabbar({ onMore: () => setDrawer(true) });
+  const main = h('div', { class: 'main' }, header.element, header.netbar, content, tabbar.element);
   shell.append(sidebar.element, scrim, main);
 
   // ----- sidebar (escritorio) y drawer (móvil)
@@ -138,7 +156,9 @@ function buildApp(me) {
     routes,
     onNavigate: ({ path, route }) => {
       sidebar.setActive(path);
+      tabbar.setActive(path);
       header.setTitle(route);
+      if (route.group !== undefined && route.title !== 'Página no encontrada') pushRecent(path);
       document.title = `${route.title} · PHR Contable`;
       if (state.drawerOpen) setDrawer(false);
     },

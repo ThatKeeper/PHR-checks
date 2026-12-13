@@ -59,10 +59,11 @@ function countUp(node, target, format, finalText) {
 function kpiCard({ label, value, raw = null, format = null, kpi, goodWhenUp = null, extra = null, icon: iconName = 'info', tone = 'blue' }) {
   const amount = h('span', { class: 'kpi__amount' }, value);
   if (raw !== null && format) requestAnimationFrame(() => countUp(amount, Number(raw), format, value));
-  return h('div', { class: `kpi kpi--${tone}` },
+  const negative = raw !== null && Number(raw) < 0;
+  return h('div', { class: `kpi kpi--${tone}${negative ? ' kpi--neg' : ''}` },
     h('div', { class: 'kpi__top' },
       h('p', { class: 'kpi__label' }, label),
-      h('span', { class: 'kpi__icon', 'aria-hidden': 'true' }, icon(iconName, { size: 18 }))),
+      h('span', { class: 'kpi__icon', 'aria-hidden': 'true' }, icon(iconName, { size: 16 }))),
     h('p', { class: 'kpi__value tabular' }, amount, extra),
     delta(kpi, goodWhenUp));
 }
@@ -233,11 +234,10 @@ function welcome() {
   ];
   return h('section', { class: 'welcome', 'aria-labelledby': 'dash-title' },
     h('div', { class: 'welcome__text' },
-      h('p', { class: 'welcome__eyebrow' }, `${greet} · ${today}`),
-      h('h1', { id: 'dash-title', tabindex: '-1' }, clientName ? clientName : 'Dashboard'),
-      h('p', { class: 'welcome__lead' }, 'Indicadores y gráficos del cliente activo y el período elegido.')),
+      h('p', { class: 'welcome__eyebrow' }, `${greet}. Hoy es ${today}.`),
+      h('h1', { id: 'dash-title', tabindex: '-1' }, clientName ? clientName : 'Dashboard')),
     h('nav', { class: 'welcome__quick', 'aria-label': 'Accesos rápidos' },
-      quick.map(([label, href, ic]) => h('a', { class: 'quick', href }, h('span', { class: 'quick__icon' }, icon(ic, { size: 18 })), h('span', {}, label), icon('arrow-right', { size: 16, class: 'quick__arrow' })))));
+      quick.map(([label, href, ic]) => h('a', { class: 'quick', href }, icon(ic, { size: 17 }), h('span', {}, label)))));
 }
 
 export const dashboardPage = withClient((view, { signal }) => {

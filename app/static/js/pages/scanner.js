@@ -263,7 +263,7 @@ export const scannerPage = withClient((view, { signal }) => {
     const preview = h('div', { class: 'result__preview' }, h('div', { class: 'skeleton viewer__skeleton' }));
     resultBox.hidden = false;
     resultBox.replaceChildren(
-      h('div', { class: 'card__header' }, h('div', {}, h('h2', {}, 'PDF generado'), h('p', {}, `«${doc.original_filename}» · ${doc.pages} página(s) · ${formatBytes(doc.size_bytes)} · ${doc.category_name ?? 'sin categoría'}`))),
+      h('div', { class: 'card__header' }, h('div', {}, h('h2', {}, 'PDF generado'), h('p', {}, `«${doc.original_filename}»: ${doc.pages} ${doc.pages === 1 ? 'página' : 'páginas'}, ${formatBytes(doc.size_bytes)}, ${doc.category_name ? `categoría ${doc.category_name}` : 'sin categoría'}.`))),
       h('div', { class: 'card__body result' }, preview,
         h('div', { class: 'preview__actions' },
           h('a', { class: 'btn btn--primary', href: downloadHref(doc.id), download: '' }, icon('download', { size: 18 }), 'Descargar'),

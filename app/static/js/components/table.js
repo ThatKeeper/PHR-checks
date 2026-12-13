@@ -8,8 +8,10 @@ export function dataTable({ columns, rows, actions = null, caption }) {
   const body = rows.map((row) => h('tr', {},
     columns.map((c, i) => {
       const content = c.cell(row);
+      // Tinta roja para los importes negativos (el signo «−» se mantiene: el color nunca es la única señal)
+      const neg = typeof content === 'string' && content.startsWith('−') ? ' is-neg' : '';
       return i === 0 ? h('th', { scope: 'row', class: 'table__primary' }, content)
-        : h('td', { class: c.align === 'right' ? 'is-num' : '' }, content);
+        : h('td', { class: `${c.align === 'right' ? 'is-num' : ''}${neg}` }, content);
     }),
     actions ? h('td', { class: 'table__actions' }, h('div', { class: 'row-actions' },
       actions(row).map((a) => h('button', { class: `btn btn--sm ${a.danger ? 'btn--danger' : 'btn--ghost'}`, type: 'button', onclick: (e) => a.onClick(row, e.currentTarget) }, a.label)))) : null));

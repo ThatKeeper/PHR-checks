@@ -4,6 +4,11 @@ Esta guía es para quien **usa** la aplicación día a día. Si necesitas instal
 
 ---
 
+> **Novedades de la versión 1.2:** diseño nuevo con cifras más legibles (los importes negativos se ven en rojo, con su signo);
+> en el celular, una **barra inferior** con Inicio, Escanear, Ventas y Archivo; pulsa **?** para ver los atajos de teclado
+> (por ejemplo, **g** y luego **v** abre Ventas, **n** crea un registro nuevo, **Ctrl + Enter** guarda un formulario);
+> en el menú de tu usuario puedes elegir el tema y si las tablas se ven cómodas o compactas.
+>
 > **Novedades de la versión 1.1:** tema claro u oscuro (menú de tu usuario, arriba a la derecha), búsqueda rápida con **Ctrl + K**
 > (escribe "ventas", "flujo", "escáner"… y pulsa Enter), accesos rápidos en el Dashboard y la opción de instalarla como app en el celular
 > (Safari: **Compartir → Agregar a pantalla de inicio**; Chrome: **⋮ → Instalar aplicación**).

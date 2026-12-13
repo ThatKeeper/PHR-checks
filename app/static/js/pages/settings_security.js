@@ -63,7 +63,7 @@ export function securityCards(signal) {
           h('div', {}, h('h2', { id: 'sys-title' }, 'Estado del sistema y copias de seguridad'), h('p', {}, `Comprobado: ${formatDateTime(s.checked_at)}`)),
           h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: loadSystem }, 'Actualizar')),
         h('dl', { class: 'sys-list' },
-          row('Aplicación', `Versión ${s.app_version} · entorno ${s.environment}`),
+          row('Aplicación', `Versión ${s.app_version} (entorno: ${s.environment})`),
           row('Base de datos', s.database.ok ? status('success', 'Conectada') : status('danger', 'Sin conexión'),
             mig ? h('p', { class: 'note' }, mig.up_to_date === false ? `Migraciones pendientes (actual ${mig.current ?? '—'}, última ${mig.head}).` : `Migraciones al día${mig.current ? ` (${mig.current})` : ''}.`) : null),
           row('Almacenamiento de documentos', s.storage.ok ? status('success', 'Disponible') : status('danger', 'No se puede escribir'),

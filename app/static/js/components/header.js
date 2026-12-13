@@ -1,10 +1,11 @@
 import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/api.js';
+import { toast } from './toast.js';
 import { state, setClient, on } from '../core/state.js';
-import { getThemePref, setThemePref, THEME_LABELS } from '../core/theme.js';
+import { getThemePref, setThemePref, THEME_LABELS, getDensity, setDensity, DENSITY_LABELS } from '../core/theme.js';
 
-export function createHeader({ email, onMenu, onLogout, onSearch }) {
+export function createHeader({ email, onMenu, onLogout, onSearch, onHelp }) {
   const menuBtn = h('button', { class: 'btn btn--ghost btn--icon', type: 'button', 'aria-controls': 'sidebar', 'aria-label': 'Abrir menú', onclick: onMenu }, icon('menu'));
 
   const crumb = h('span', { class: 'header__crumb' });
@@ -53,14 +54,27 @@ export function createHeader({ email, onMenu, onLogout, onSearch }) {
   }
   syncThemeItems();
   window.addEventListener('phr:theme', syncThemeItems);
+  const densityItems = Object.entries(DENSITY_LABELS).map(([value, label]) => h('button', {
+    class: 'dropdown__item', type: 'button', role: 'menuitemradio', 'data-density': value,
+    onclick: () => { setDensity(value); syncDensity(); },
+  }, icon(value === 'compact' ? 'rows-compact' : 'rows', { size: 18 }), label));
+  function syncDensity() {
+    const d = getDensity();
+    densityItems.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.density === d)));
+  }
+  syncDensity();
   const menu = h('div', { class: 'dropdown__menu', role: 'menu', hidden: true },
     h('div', { class: 'dropdown__label' }, h('span', { class: 'dropdown__hint' }, 'Sesión iniciada como'), email),
     h('div', { class: 'dropdown__sep', role: 'separator' }),
-    h('div', { class: 'dropdown__hint dropdown__hint--pad' }, 'Tema'),
+    h('div', { class: 'dropdown__hint dropdown__hint--pad' }, 'Apariencia'),
     themeItems,
+    h('div', { class: 'dropdown__hint dropdown__hint--pad' }, 'Filas de las tablas'),
+    densityItems,
     h('div', { class: 'dropdown__sep', role: 'separator' }),
     h('button', { class: 'dropdown__item', type: 'button', role: 'menuitem', onclick: () => { setMenuOpen(false); onSearch(); } },
-      icon('search', { size: 18 }), 'Buscar y atajos', h('kbd', {}, 'Ctrl K')),
+      icon('search', { size: 18 }), 'Buscar una sección', h('kbd', {}, 'Ctrl K')),
+    h('button', { class: 'dropdown__item', type: 'button', role: 'menuitem', onclick: () => { setMenuOpen(false); onHelp(); } },
+      icon('keyboard', { size: 18 }), 'Atajos de teclado', h('kbd', {}, '?')),
     h('button', { class: 'dropdown__item dropdown__item--danger', type: 'button', role: 'menuitem', onclick: onLogout }, icon('log-out', { size: 18 }), 'Cerrar sesión'),
   );
   const initial = (email || '?').trim().charAt(0).toUpperCase();
@@ -94,27 +108,36 @@ export function createHeader({ email, onMenu, onLogout, onSearch }) {
   const searchBtn = h('button', { class: 'btn btn--ghost btn--icon header__search', type: 'button', 'aria-label': 'Buscar secciones y acciones', onclick: onSearch }, icon('search'));
   const element = h('header', { class: 'header' }, menuBtn, heading, h('div', { class: 'header__spacer' }), client, searchBtn, status, dropdown);
 
-  // Indicador de conexión: consulta /health cada 30 s.
+  // Conexión: consulta /health cada 30 s (cada 5 s mientras está caída, para avisar en cuanto vuelva).
+  // Sin conexión se muestra una franja con texto: un punto rojo solo no basta para saber que no se guardará nada.
+  const retryBtn = h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => ping() }, 'Reintentar ahora');
+  const netbar = h('div', { class: 'netbar', role: 'alert', hidden: true }, icon('circle-alert', { size: 16 }),
+    h('span', {}, 'Sin conexión con el servidor. Lo que guardes no se registrará hasta que vuelva.'), retryBtn);
+  let timer = null;
+  let wasDown = false;
   function setStatus(ok) {
     status.dataset.state = ok ? 'ok' : 'error';
     statusText.textContent = ok ? 'Conectado' : 'Sin conexión';
+    netbar.hidden = ok;
+    if (ok && wasDown) toast.success('Conexión recuperada.');
+    wasDown = !ok;
+    clearTimeout(timer);
+    timer = setTimeout(ping, ok ? 30000 : 5000);
   }
   async function ping() {
     try { await api('/health'); setStatus(true); } catch { setStatus(false); }
   }
-  setInterval(ping, 30000);
+  timer = setTimeout(ping, 30000);
   window.addEventListener('online', ping);
   window.addEventListener('offline', () => setStatus(false));
 
   return {
     element,
+    netbar,
     menuButton: menuBtn,
     setTitle(route) {
       crumb.textContent = route.group ? `${route.group} /` : '';
       title.textContent = route.title;
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        heading.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
-      }
     },
     setMenuLabel(label, expanded) {
       menuBtn.setAttribute('aria-label', label);
