@@ -45,6 +45,17 @@ real del visitante (cabecera `X-Real-IP` de Vercel) y no mantiene un pool de con
 | `MAX_REQUEST_SIZE` | `4500000` |
 | `BOOTSTRAP_ADMIN_EMAIL` | Tu correo de administrador |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Mínimo 12 caracteres. **Bórrala** después del primer inicio de sesión |
+| `BOOTSTRAP_ADMIN_RESET` | Solo para recuperar el acceso: `true` (ver abajo). Bórrala después |
+
+### No puedo entrar (recuperar el acceso del propietario)
+`BOOTSTRAP_ADMIN_*` solo crea la cuenta la **primera vez** que la app arranca con la base vacía: si después cambias el
+correo o la contraseña, se ignoran. Para recuperar el acceso:
+1. Pon en `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` el correo y la contraseña (12+ caracteres) que quieres usar.
+2. Añade `BOOTSTRAP_ADMIN_RESET` = `true` y haz **Redeploy**.
+3. Abre la app: esa cuenta queda como propietaria activa con esa contraseña (se crea si no existía; si era una solicitud
+   pendiente, se aprueba). Entra y **borra** `BOOTSTRAP_ADMIN_RESET` y `BOOTSTRAP_ADMIN_PASSWORD`.
+
+Si en la base solo hay solicitudes pendientes y ningún propietario activo, esto ocurre solo, sin `BOOTSTRAP_ADMIN_RESET`.
 
 ### Registro de usuarios y correo (Gmail)
 Cualquier persona puede **solicitar acceso** desde la pantalla de inicio (enlace «Solicitar acceso»). La cuenta queda

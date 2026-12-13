@@ -95,3 +95,60 @@ def test_bootstrap_admin_is_created_once_and_only_without_an_admin(monkeypatch, 
         assert db.scalar(select(func.count()).select_from(AdminUser)) == 1
     finally:
         monkeypatch.undo(); get_settings.cache_clear()
+
+
+def _run_bootstrap(monkeypatch, *, email, password, reset=False):
+    from app.core import bootstrap
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("BOOTSTRAP_ADMIN_EMAIL", email)
+    monkeypatch.setenv("BOOTSTRAP_ADMIN_PASSWORD", password)
+    if reset:
+        monkeypatch.setenv("BOOTSTRAP_ADMIN_RESET", "true")
+    get_settings.cache_clear()
+    try:
+        bootstrap._bootstrap_admin()
+    finally:
+        monkeypatch.delenv("BOOTSTRAP_ADMIN_EMAIL"); monkeypatch.delenv("BOOTSTRAP_ADMIN_PASSWORD")
+        if reset:
+            monkeypatch.delenv("BOOTSTRAP_ADMIN_RESET")
+        get_settings.cache_clear()
+
+
+def _login(client, email, password):
+    return client.post("/api/v1/auth/login", json={"email": email, "password": password})
+
+
+def test_bootstrap_changed_later_is_ignored_without_reset(monkeypatch, client):
+    _run_bootstrap(monkeypatch, email="dueno@nube.do", password="una-clave-muy-larga-123")
+    _run_bootstrap(monkeypatch, email="otro@nube.do", password="otra-clave-muy-larga-456")
+    assert _login(client, "otro@nube.do", "otra-clave-muy-larga-456").status_code == 401
+    assert _login(client, "dueno@nube.do", "una-clave-muy-larga-123").status_code == 200
+
+
+def test_bootstrap_reset_restores_owner_access(monkeypatch, client):
+    _run_bootstrap(monkeypatch, email="dueno@nube.do", password="una-clave-muy-larga-123")
+    _run_bootstrap(monkeypatch, email="dueno@nube.do", password="nueva-clave-muy-larga-789", reset=True)
+    assert _login(client, "dueno@nube.do", "nueva-clave-muy-larga-789").status_code == 200
+    _run_bootstrap(monkeypatch, email="nuevo@nube.do", password="nueva-clave-muy-larga-789", reset=True)
+    r = _login(client, "nuevo@nube.do", "nueva-clave-muy-larga-789")
+    assert r.status_code == 200 and r.json()["user"]["role"] == "owner"
+
+
+def test_bootstrap_reset_is_idempotent_and_keeps_sessions(monkeypatch, client):
+    _run_bootstrap(monkeypatch, email="dueno@nube.do", password="una-clave-muy-larga-123")
+    assert _login(client, "dueno@nube.do", "una-clave-muy-larga-123").status_code == 200
+    _run_bootstrap(monkeypatch, email="dueno@nube.do", password="una-clave-muy-larga-123", reset=True)
+    assert client.get("/api/v1/auth/me").status_code == 200
+
+
+def test_pending_only_database_promotes_bootstrap_account(monkeypatch, client, db):
+    from app.models import AdminUser
+    from app.core.security import hash_password
+
+    db.add(AdminUser(email="dueno@nube.do", full_name="Dueño", password_hash=hash_password("otra-cosa-larga-000"),
+                     role="member", status="pending", is_active=False))
+    db.commit()
+    _run_bootstrap(monkeypatch, email="dueno@nube.do", password="una-clave-muy-larga-123")
+    r = _login(client, "dueno@nube.do", "una-clave-muy-larga-123")
+    assert r.status_code == 200 and r.json()["user"]["role"] == "owner"

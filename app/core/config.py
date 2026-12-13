@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # Administrador inicial: solo se usa si todavía NO existe ninguno. Después conviene borrar estas variables.
     bootstrap_admin_email: str = ""
     bootstrap_admin_password: str = ""
+    # true = recuperar el acceso: la cuenta BOOTSTRAP_ADMIN_EMAIL pasa a ser propietaria activa con esa contraseña.
+    bootstrap_admin_reset: bool = False
 
     # ---------------------------------------------------------------- registro con aprobación
     # Valores iniciales: el propietario puede cambiarlos después en Configuración (se guardan en la base de datos).

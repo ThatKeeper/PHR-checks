@@ -262,6 +262,39 @@ def create_admin(db: Session, *, email: str, password: str) -> AdminUser:
     return user
 
 
+def ensure_owner(db: Session, *, email: str, password: str) -> str | None:
+    """Recuperación del acceso en despliegues sin terminal (Vercel): deja la cuenta `email` como propietaria activa con
+    `password` (la crea si no existe). Idempotente: si ya lo es y la contraseña coincide, no toca nada (así no cierra
+    sesiones en cada arranque). Devuelve "created", "updated" o None. Lanza ValueError si los datos no son válidos."""
+    email_n = validate_email(email)
+    validate_password_strength(password)
+    user = db.scalar(select(AdminUser).where(AdminUser.email == email_n))
+    if user is None:
+        user = AdminUser(email=email_n, password_hash=hash_password(password), role=ROLE_OWNER, status=STATUS_ACTIVE)
+        db.add(user)
+        db.flush()
+        audit.record(db, action="create", entity_type="admin_user", entity_id=str(user.id), admin_user_id=user.id,
+                     after={"email": email_n, "via": "bootstrap"})
+        db.commit()
+        return "created"
+    if (user.role == ROLE_OWNER and user.status == STATUS_ACTIVE and user.is_active
+            and verify_password(user.password_hash, password)):
+        return None
+    before = {"role": user.role, "status": user.status, "is_active": user.is_active}
+    user.role, user.status, user.is_active = ROLE_OWNER, STATUS_ACTIVE, True
+    user.approval_token_hash = None
+    user.approval_expires_at = None
+    if not verify_password(user.password_hash, password):
+        user.password_hash = hash_password(password)
+        for row in db.scalars(select(UserSession).where(UserSession.admin_user_id == user.id, UserSession.revoked_at.is_(None))):
+            row.revoked_at = utcnow()
+    db.execute(delete(LoginAttempt).where(LoginAttempt.email == email_n))
+    audit.record(db, action="update", entity_type="admin_user", entity_id=str(user.id), admin_user_id=user.id,
+                 before=before, after={"role": ROLE_OWNER, "status": STATUS_ACTIVE, "is_active": True, "via": "bootstrap"})
+    db.commit()
+    return "updated"
+
+
 def reset_password(db: Session, *, email: str, password: str) -> AdminUser:
     """Cambia la contraseña, revoca todas las sesiones y limpia bloqueos."""
     email_n = validate_email(email)
