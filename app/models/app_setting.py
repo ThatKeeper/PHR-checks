@@ -9,7 +9,7 @@ from app.models.mixins import JSONType, utcnow
 
 
 class AppSetting(Base):
-    """Ajustes de la aplicación. No almacenar secretos aquí."""
+    """Ajustes de la aplicación. No almacenar secretos en claro (el token de Google Drive se guarda cifrado)."""
 
     __tablename__ = "app_settings"
 

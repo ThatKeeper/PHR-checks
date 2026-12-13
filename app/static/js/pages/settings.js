@@ -9,6 +9,7 @@ import { openForm } from '../components/form.js';
 import { documentSettingsCards } from './settings_documents.js';
 import { securityCards } from './settings_security.js';
 import { usersCards } from './settings_users.js';
+import { driveCards } from './settings_drive.js';
 
 // Configuración (Fase 1): sesiones y dispositivos con acceso a la cuenta.
 export function renderSettings(view, { signal }) {
@@ -17,8 +18,9 @@ export function renderSettings(view, { signal }) {
 
   const taxBox = h('section', { class: 'card', 'aria-labelledby': 'tax-title' });
   view.append(
-    pageHeader('Configuración', 'Usuarios, parámetros fiscales, documentos, seguridad de la cuenta y estado del sistema.'),
+    pageHeader('Configuración', 'Usuarios, Google Drive, parámetros fiscales, documentos, seguridad de la cuenta y estado del sistema.'),
     ...usersCards(signal),
+    ...driveCards(signal),
     taxBox,
     ...documentSettingsCards(signal),
     ...securityCards(signal),

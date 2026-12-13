@@ -128,6 +128,18 @@ def register_error_handlers(app: FastAPI) -> None:
             status_code=409,
         )
 
+    from app.services.gdrive.client import DriveAuthError, DriveError
+
+    @app.exception_handler(DriveError)
+    async def _drive(request: Request, exc: DriveError):
+        # Fallo al hablar con Google Drive: se informa sin detalles internos (el motivo de Google sí es útil).
+        logger.warning("Google Drive respondió %s (%s) en %s %s", exc.status, exc.reason, request.method, request.url.path)
+        if isinstance(exc, DriveAuthError):
+            return JSONResponse(_body("drive_auth", "Google Drive retiró el acceso. Vuelve a conectarlo en Configuración → Google Drive."), status_code=503)
+        if exc.reason in ("storageQuotaExceeded", "quotaExceeded"):
+            return JSONResponse(_body("drive_full", "Tu Google Drive no tiene espacio libre. Libera espacio o amplía el almacenamiento."), status_code=507)
+        return JSONResponse(_body("drive_error", f"Google Drive no pudo completar la operación: {exc}"), status_code=502)
+
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception):
         logger.exception("Error no controlado en %s %s", request.method, request.url.path)

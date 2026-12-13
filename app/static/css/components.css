@@ -340,3 +340,20 @@ dialog.dialog--wide { width: min(780px, calc(100vw - 24px)); }
 .cselect__option[aria-disabled="true"] { color: var(--text-muted); cursor: not-allowed; }
 .cselect__empty { padding: 14px 12px; color: var(--text-muted); font-size: var(--fs-sm); text-align: center; }
 @media (pointer: coarse) { .cselect__option { min-height: 44px; } }
+
+/* ---------- Google Drive (Configuración y archivo documental) ---------- */
+.drive-card h2 { display: flex; align-items: center; gap: 8px; }
+.drive-card__mark { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-md); background: var(--primary-soft); color: var(--primary-text); }
+.drive-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.drive-card .device .drive-card__actions { margin-top: 0; }
+.drive-card__backups { border-top: 1px solid var(--rule-soft); }
+.drive-card__backups h3 { padding: 14px 20px 4px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.drive-card__empty { padding: 4px 20px 16px; }
+.drive-card__code { display: block; padding: 9px 11px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--bg-elevated);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: var(--fs-sm); overflow-wrap: anywhere; user-select: all; }
+.drive-meter { display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
+.drive-meter__bar { height: 8px; border-radius: 999px; background: var(--rule-soft); overflow: hidden; }
+.drive-meter__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 600ms var(--ease-out); }
+.drive-meter__bar > span.is-full { background: var(--danger); }
+.doc-name { display: inline-flex; align-items: center; gap: 7px; }
+.doc-name__drive { display: inline-grid; place-items: center; color: var(--primary-text); opacity: 0.85; }

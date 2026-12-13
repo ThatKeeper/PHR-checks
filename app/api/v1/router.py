@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import verify_origin
 from app.api.v1.endpoints import (
-    assets, auth, balance, cashflow, clients, dashboard, documents, health, inventory, quotations, reports, settings, transactions, users,
+    assets, auth, balance, cashflow, clients, dashboard, documents, drive, health, inventory, quotations, reports, settings, transactions, users,
 )
 
 api_router = APIRouter(dependencies=[Depends(verify_origin)])
-for module in (health, auth, clients, dashboard, transactions, inventory, assets, cashflow, reports, quotations, settings, users):
+for module in (health, auth, clients, dashboard, transactions, inventory, assets, cashflow, reports, quotations, settings, users, drive):
     api_router.include_router(module.router)
 api_router.include_router(balance.liabilities_router)
 api_router.include_router(balance.equity_router)

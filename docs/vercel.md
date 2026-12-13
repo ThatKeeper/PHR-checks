@@ -7,10 +7,10 @@ accesible desde Internet con HTTPS. Esta guía explica qué cambia y cómo se de
 | | Servidor local (Docker) | Vercel |
 |---|---|---|
 | Dónde están los datos | En tu PC (PostgreSQL + carpeta `storage`) | En la nube: base de datos PostgreSQL (Neon) |
-| Documentos y escaneos | Archivos en disco | Dentro de la base de datos (tabla `document_files`), nunca en enlaces públicos |
+| Documentos y escaneos | Archivos en disco | En tu **Google Drive** si lo conectas (recomendado, ver `docs/google-drive.md`); si no, dentro de la base de datos (tabla `document_files`). Nunca en enlaces públicos |
 | Tamaño máximo por archivo | 30 MB | **4 MB** (Vercel acepta hasta 4.5 MB por petición) |
 | Escáner | Hasta 20 páginas | Hasta 20 páginas, siempre que sumen menos de ~4.3 MB (la app avisa antes de subir) |
-| Copias de seguridad | Diarias, cifradas, con `phr.ps1 respaldo` | Las del proveedor de la base de datos (Neon: restauración a un punto en el tiempo) |
+| Copias de seguridad | Diarias, cifradas, con `phr.ps1 respaldo` | Diarias en tu **Google Drive** (cifradas con `BACKUP_PASSPHRASE`), más las del proveedor de la base de datos |
 | Migraciones | `scripts/entrypoint.sh` | Automáticas en la primera petición (con bloqueo: solo una instancia migra) |
 | Administrador | `create_admin` en la terminal | Variables `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` (solo si no existe ninguno) |
 | Acceso | Solo tu red | Cualquier lugar con Internet (usa una contraseña larga) |
@@ -19,8 +19,9 @@ La app detecta Vercel sola (variable `VERCEL`): guarda los documentos en la base
 real del visitante (cabecera `X-Real-IP` de Vercel) y no mantiene un pool de conexiones propio.
 
 ## Archivos del despliegue
-- No hace falta `vercel.json`: Vercel detecta solo la aplicación FastAPI en `app/main.py` (variable `app`), le envía
-  todas las rutas y sirve `/static` (el `StaticFiles` montado en la app) desde su CDN.
+- Vercel detecta solo la aplicación FastAPI en `app/main.py` (variable `app`), le envía todas las rutas y sirve
+  `/static` (el `StaticFiles` montado en la app) desde su CDN. `vercel.json` solo declara la tarea diaria (Vercel Cron)
+  que hace la copia de seguridad en Google Drive.
 - `.python-version`: Python 3.12. `requirements.txt`: dependencias.
 - `.vercelignore`: deja fuera datos, claves, pruebas y herramientas de Windows; `app/templates` y `migrations/` sí se
   incluyen (la app los lee al ejecutarse).
@@ -46,6 +47,10 @@ real del visitante (cabecera `X-Real-IP` de Vercel) y no mantiene un pool de con
 | `BOOTSTRAP_ADMIN_EMAIL` | Tu correo de administrador |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Mínimo 12 caracteres. **Bórrala** después del primer inicio de sesión |
 | `BOOTSTRAP_ADMIN_RESET` | Solo para recuperar el acceso: `true` (ver abajo). Bórrala después |
+
+### Google Drive (documentos y copias de seguridad)
+La base de datos gratuita es pequeña: conecta Google Drive para guardar allí los archivos y las copias. Variables
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BACKUP_PASSPHRASE` y `CRON_SECRET`; pasos completos en **`docs/google-drive.md`**.
 
 ### No puedo entrar (recuperar el acceso del propietario)
 `BOOTSTRAP_ADMIN_*` solo crea la cuenta la **primera vez** que la app arranca con la base vacía: si después cambias el

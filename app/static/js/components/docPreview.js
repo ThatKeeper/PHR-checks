@@ -82,11 +82,12 @@ export async function openDocumentPreview(docId, { onChanged = () => {} } = {}) 
     }
   }
   function renderPager() {
-    pager.replaceChildren(
+    pager.replaceChildren(...[   // sin los botones de página cuando hay una sola (replaceChildren escribiría «null»)
       total > 1 ? h('button', { class: 'btn btn--secondary btn--sm', type: 'button', disabled: page <= 1, onclick: () => { page -= 1; loadPage(); } }, 'Anterior') : null,
       h('span', { class: 'viewer__count', 'aria-live': 'polite' }, `Página ${page} de ${total}`),
       total > 1 ? h('button', { class: 'btn btn--secondary btn--sm', type: 'button', disabled: page >= total, onclick: () => { page += 1; loadPage(); } }, 'Siguiente') : null,
-      h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'aria-pressed': String(actual), onclick: () => { actual = !actual; loadPage(); } }, actual ? 'Ajustar al ancho' : 'Tamaño real'));
+      h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'aria-pressed': String(actual), onclick: () => { actual = !actual; loadPage(); } }, actual ? 'Ajustar al ancho' : 'Tamaño real'),
+    ].filter(Boolean));
   }
 
   // ---------------------------------------------------------------- panel lateral
@@ -102,7 +103,7 @@ export async function openDocumentPreview(docId, { onChanged = () => {} } = {}) 
 
   function renderSide() {
     const review = doc.classification_status === 'needs_review';
-    side.replaceChildren(
+    side.replaceChildren(...[
       h('dl', { class: 'meta' },
         ...row('Categoría', doc.category_name ?? 'Sin categoría'),
         ...row('Clasificación', h('span', { class: `badge ${doc.classification_status === 'classified' ? 'badge--success' : ''}` }, STATUS[doc.classification_status])),
@@ -125,8 +126,10 @@ export async function openDocumentPreview(docId, { onChanged = () => {} } = {}) 
       h('div', { class: 'preview__actions' },
         h('a', { class: 'btn btn--primary', href: downloadHref(doc.id), download: '' }, icon('download', { size: 18 }), 'Descargar'),
         doc.previewable ? h('a', { class: 'btn btn--secondary', href: downloadHref(doc.id, true), target: '_blank', rel: 'noopener' }, 'Abrir en otra pestaña') : null,
+        doc.drive_url ? h('a', { class: 'btn btn--secondary', href: doc.drive_url, target: '_blank', rel: 'noopener' }, icon('cloud', { size: 18 }), 'Abrir en Google Drive') : null,
         h('button', { class: 'btn btn--secondary', type: 'button', onclick: edit }, 'Editar datos'),
-        h('button', { class: 'btn btn--danger', type: 'button', onclick: remove }, 'Eliminar')));
+        h('button', { class: 'btn btn--danger', type: 'button', onclick: remove }, 'Eliminar')),
+    ].filter(Boolean));
   }
 
   async function link() {

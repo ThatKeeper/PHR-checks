@@ -58,7 +58,7 @@ async function editDialog(row, reload) {
 
 export const documentsPage = crudPage({
   endpoint: '/documents', title: 'Archivo documental', itemName: 'Documento', masculine: true, addLabel: 'Subir documento',
-  subtitle: 'Facturas, contratos y otros archivos del cliente activo. Se guardan en el servidor, separados por cliente.',
+  subtitle: 'Facturas, contratos y otros archivos del cliente activo, separados por cliente. Con Google Drive conectado (Configuración), se guardan en tu Drive.',
   searchPlaceholder: 'Buscar por nombre de archivo', filtersFromData: true, dateFilters: true,
   emptyTitle: 'Todavía no hay documentos', emptyText: 'Sube facturas, contratos y otros archivos del cliente, o escanéalos con la cámara.',
   filters: [
@@ -68,7 +68,8 @@ export const documentsPage = crudPage({
     { name: 'unlinked', label: 'Vinculación', options: [{ value: 'true', label: 'Sin vincular a una transacción' }] },
   ],
   columns: [
-    { label: 'Nombre', cell: (r) => r.original_filename },
+    { label: 'Nombre', cell: (r) => h('span', { class: 'doc-name' }, r.original_filename,
+      r.drive_url ? h('span', { class: 'doc-name__drive', title: 'Guardado en Google Drive' }, icon('cloud', { size: 14 }), h('span', { class: 'sr-only' }, ' (en Google Drive)')) : null) },
     { label: 'Categoría', cell: (r) => h('span', {}, r.category_name ?? '—', h('span', { class: `badge badge--inline ${r.classification_status === 'classified' ? 'badge--success' : ''}` }, STATUS[r.classification_status])) },
     { label: 'Tipo', cell: (r) => `${KIND[r.kind]} .${r.extension}` },
     { label: 'Fecha del documento', cell: (r) => formatDate(r.document_date) },
@@ -80,6 +81,7 @@ export const documentsPage = crudPage({
   extraActions: (row, { reload }) => [
     { label: 'Ver', onClick: () => openDocumentPreview(row.id, { onChanged: reload }) },
     { label: 'Descargar', onClick: () => { const a = h('a', { href: downloadHref(row.id), download: '' }); document.body.append(a); a.click(); a.remove(); } },
+    ...(row.drive_url ? [{ label: 'Abrir en Drive', onClick: () => window.open(row.drive_url, '_blank', 'noopener') }] : []),
   ],
   deleteText: (r) => `Se eliminará «${r.original_filename}» y su archivo de forma definitiva. Las transacciones vinculadas se conservan. Esta acción no se puede deshacer.`,
   toolbarExtra: () => h('a', { class: 'btn btn--secondary', href: '#/documentos/escaner' }, icon('camera', { size: 18 }), 'Escanear'),

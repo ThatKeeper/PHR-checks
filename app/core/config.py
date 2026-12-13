@@ -67,6 +67,17 @@ class Settings(BaseSettings):
     # Dirección pública para los enlaces de los correos (p. ej. https://phr-contable.vercel.app). Vacía = la de la petición.
     app_public_url: str = ""
 
+    # ---------------------------------------------------------------- Google Drive (documentos y copias de seguridad)
+    # Credenciales OAuth de un proyecto de Google Cloud (ver docs/google-drive.md). La cuenta y la carpeta de destino se
+    # eligen después desde Configuración → Google Drive; el token de acceso se guarda CIFRADO en la base de datos.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # Copias en Drive: frase que las cifra (AES-256). Vacía = sin cifrar (Drive ya es privado, pero se recomienda).
+    backup_passphrase: str = ""
+    backup_keep: int = 14            # copias que se conservan en Drive (las más antiguas se borran)
+    # Vercel Cron envía «Authorization: Bearer CRON_SECRET» a la copia diaria (vercel.json)
+    cron_secret: str = ""
+
     # ---------------------------------------------------------------- correo saliente (SMTP)
     # Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_USER=tu@gmail.com, SMTP_PASSWORD=<contraseña de aplicación>
     smtp_host: str = ""
@@ -75,6 +86,10 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""          # vacío = SMTP_USER
     smtp_starttls: bool = True   # puerto 587; con el 465 se usa SSL directo
+
+    @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
     @property
     def mail_configured(self) -> bool:

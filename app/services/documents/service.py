@@ -71,6 +71,17 @@ def kind_label(doc: Document) -> str:
     return kind_of(doc.extension)
 
 
+def drive_links(db: Session, keys: list[str]) -> dict[str, str]:
+    """Enlace «Abrir en Google Drive» de los documentos que están allí (la carpeta es de la cuenta conectada)."""
+    from app.models.drive_file import DriveFile
+    from app.services.gdrive.connection import file_url
+
+    if not keys:
+        return {}
+    rows = db.execute(select(DriveFile.storage_key, DriveFile.file_id).where(DriveFile.storage_key.in_(keys))).all()
+    return {k: file_url(f) for k, f in rows}
+
+
 def document_view(db: Session, doc: Document, *, with_links: bool = True) -> dict:
     category = db.get(DocumentCategory, doc.category_id) if doc.category_id else None
     view = {
@@ -80,6 +91,7 @@ def document_view(db: Session, doc: Document, *, with_links: bool = True) -> dic
         "category_id": doc.category_id, "category_name": category.name if category else None,
         "classification_status": doc.classification_status, "classification_source": doc.classification_source,
     }  # storage_key NO se expone nunca
+    view["drive_url"] = drive_links(db, [doc.storage_key]).get(doc.storage_key)
     if with_links:
         rows = db.execute(
             select(Transaction).join(DocumentTransaction, (DocumentTransaction.transaction_id == Transaction.id)
@@ -168,7 +180,7 @@ def create_document(
     duplicate = db.scalar(DocumentRepository(db, client_id).query().where(Document.sha256 == digest).limit(1))
     doc_id = uuid.uuid4()
     key = storage.make_key(client_id=client_id, doc_id=doc_id, extension=info.extension, category_slug=category.slug if category else None)
-    storage.save(key, data)
+    storage.save(key, data, filename=filename, mime=info.mime)
     try:
         doc = Document(
             id=doc_id, client_id=client_id, category_id=category.id if category else None, original_filename=filename,

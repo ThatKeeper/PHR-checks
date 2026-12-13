@@ -40,7 +40,7 @@ class DocumentStorage(_KeyMaker):
             raise StorageError("Ruta de almacenamiento no válida.")
         return path
 
-    def save(self, storage_key: str, data: bytes) -> None:
+    def save(self, storage_key: str, data: bytes, **_meta) -> None:
         path = self.path_for(storage_key)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".part")
@@ -82,7 +82,7 @@ class DatabaseStorage(_KeyMaker):
             raise StorageError("Clave de almacenamiento no válida.")
         return storage_key
 
-    def save(self, storage_key: str, data: bytes) -> None:
+    def save(self, storage_key: str, data: bytes, **_meta) -> None:
         from app.core.database import SessionLocal
         from app.models.document_file import DocumentFile
 
@@ -132,10 +132,19 @@ class DatabaseStorage(_KeyMaker):
 
 
 @lru_cache
-def get_storage() -> DocumentStorage | DatabaseStorage:
+def get_base_storage() -> DocumentStorage | DatabaseStorage:
+    """El almacenamiento propio del servidor: disco (servidor local) o PostgreSQL (Vercel)."""
     from app.core.config import get_settings
 
     settings = get_settings()
     if settings.effective_storage_backend == "database":
         return DatabaseStorage()
     return DocumentStorage(settings.storage_root)
+
+
+@lru_cache
+def get_storage():
+    """Almacenamiento de documentos: el propio del servidor y, si está conectado, Google Drive (ver gdrive/storage.py)."""
+    from app.services.gdrive.storage import HybridStorage
+
+    return HybridStorage(get_base_storage())

@@ -15,10 +15,13 @@ HTTP = {"get", "post", "put", "patch", "delete"}
 
 # Rutas sin sesión (cada una justificada). Cualquier ruta nueva sin auth hace fallar la prueba.
 # register: solicitud de acceso (queda pendiente; no da acceso). registration_lookup/decide: autorizadas por el token
-# de un solo uso del enlace enviado al aprobador.
-PUBLIC = {("health", "health"), ("auth", "login"), ("auth", "register"), ("auth", "registration_lookup"), ("auth", "registration_decide")}
+# de un solo uso del enlace enviado al aprobador. drive/backup_cron: copia diaria de Vercel Cron, autorizada por
+# «Authorization: Bearer CRON_SECRET» (sin CRON_SECRET no hace nada) y sin datos en la respuesta salvo el resultado.
+PUBLIC = {("health", "health"), ("auth", "login"), ("auth", "register"), ("auth", "registration_lookup"), ("auth", "registration_decide"),
+          ("drive", "backup_cron")}
 # Rutas con sesión pero SIN cliente activo: son de la cuenta, no de un cliente contable.
-ACCOUNT_LEVEL_MODULES = {"auth", "settings", "health", "users"}
+# drive: conexión con Google Drive y copias de seguridad (de toda la oficina; solo el propietario la cambia).
+ACCOUNT_LEVEL_MODULES = {"auth", "settings", "health", "users", "drive"}
 # Módulos que gestionan clientes (el cliente es el propio recurso, se valida por pertenencia al administrador).
 CLIENT_MANAGEMENT = {"clients"}
 # Excepciones puntuales dentro de módulos de negocio.

@@ -87,6 +87,30 @@ def read_backup_status(status_dir: str, stale_hours: int, now: datetime | None =
     }
 
 
+def _drive_backup_status(db: Session, stale_hours: int) -> dict | None:
+    """Con Google Drive conectado, el estado es el de las copias en Drive (Configuración → Google Drive)."""
+    from app.services.gdrive import connection
+
+    try:
+        state = connection.get_state(db)
+    except Exception:
+        db.rollback()
+        return None
+    if not connection.is_connected(state):
+        return None
+    last = state.get("last_backup")
+    if not last:
+        return {"state": "never", "message": "Google Drive está conectado pero todavía no hay copias. Crea la primera en Configuración → Google Drive."}
+    finished = datetime.fromisoformat(last["at"])
+    age = max(0.0, (datetime.now(timezone.utc) - finished).total_seconds() / 3600)
+    if not last.get("ok"):
+        return {"state": "failed", "finished_at": finished.isoformat(), "age_hours": round(age, 1),
+                "message": f"La última copia en Google Drive falló: {last.get('error', 'motivo desconocido')}"}
+    return {"state": "stale" if age > stale_hours else "ok", "finished_at": finished.isoformat(), "age_hours": round(age, 1),
+            "size_bytes": last.get("size_bytes"), "encrypted": last.get("encrypted"),
+            "message": f"Copia en Google Drive ({state.get('email')}): {last.get('name')}."}
+
+
 def system_status(db: Session) -> dict:
     s = get_settings()
     database_ok = True
@@ -99,6 +123,6 @@ def system_status(db: Session) -> dict:
         "app_version": __version__, "environment": s.app_env, "checked_at": datetime.now(timezone.utc).isoformat(),
         "database": {"ok": database_ok, "migrations": _migrations(db) if database_ok else None},
         "storage": _storage(),
-        "backup": read_backup_status(s.status_dir, s.backup_stale_hours),
+        "backup": _drive_backup_status(db, s.backup_stale_hours) or read_backup_status(s.status_dir, s.backup_stale_hours),
         "https": {"secure_cookies": s.session_cookie_secure},
     }

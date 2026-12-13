@@ -35,7 +35,7 @@ export function crudPage(cfg) {
       cfg.archivable ? h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { ui.archived = e.target.checked; ui.offset = 0; load(); } }), 'Ver archivados') : null,
       h('div', { class: 'toolbar__spacer' }), cfg.toolbarExtra?.(), addBtn);
 
-    view.append(pageHeader(cfg.title, cfg.subtitle), cfg.usesPeriod ? periodControl() : null, extra, header, toolbar, totalsBox, list);
+    view.append(...[pageHeader(cfg.title, cfg.subtitle), cfg.usesPeriod ? periodControl() : null, extra, header, toolbar, totalsBox, list].filter(Boolean));
 
     function renderFilters(data) {
       toolbarFilters.replaceChildren(...(cfg.filters ?? []).map((f) => {
