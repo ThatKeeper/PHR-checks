@@ -9,7 +9,9 @@ import pytest
 from tests.conftest import login
 from tests.integration.test_api_modules import SALE, mk_client
 
-PUBLIC = {("GET", "/api/v1/health"), ("POST", "/api/v1/auth/login")}
+# Registro con aprobación: crear una solicitud no da acceso; consultar/decidir exige el token de un solo uso del correo.
+PUBLIC = {("GET", "/api/v1/health"), ("POST", "/api/v1/auth/login"), ("POST", "/api/v1/auth/register"),
+          ("POST", "/api/v1/auth/registrations/lookup"), ("POST", "/api/v1/auth/registrations/decide")}
 
 
 def _api_routes():

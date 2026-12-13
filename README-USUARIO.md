@@ -53,6 +53,13 @@ Escribe tu **correo** y **contraseña** y pulsa **Iniciar sesión**.
 
 ---
 
+### Varias personas en la oficina (desde la versión 1.3)
+- Quien necesite entrar pulsa **Solicitar acceso** en la pantalla de inicio y llena su nombre, correo y contraseña.
+- Tú (el propietario) recibes un correo con un botón **Revisar la solicitud**: ahí la apruebas o la rechazas. También puedes
+  hacerlo en **Configuración → Usuarios y registro**, donde además eliges a qué correo llegan las solicitudes, cierras el
+  registro y desactivas a quien ya no deba entrar (se cierran sus sesiones al instante).
+- Las personas aprobadas ven y registran datos de **todos** los clientes, como tú. Solo tú administras usuarios.
+
 ## 2. Lo básico: cliente activo y período
 
 Esta aplicación está pensada para **llevar la contabilidad de varias empresas (clientes)**. Cada una guarda sus datos completamente separados.

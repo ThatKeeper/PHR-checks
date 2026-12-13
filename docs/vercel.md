@@ -46,6 +46,26 @@ real del visitante (cabecera `X-Real-IP` de Vercel) y no mantiene un pool de con
 | `BOOTSTRAP_ADMIN_EMAIL` | Tu correo de administrador |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Mínimo 12 caracteres. **Bórrala** después del primer inicio de sesión |
 
+### Registro de usuarios y correo (Gmail)
+Cualquier persona puede **solicitar acceso** desde la pantalla de inicio (enlace «Solicitar acceso»). La cuenta queda
+pendiente y **no puede entrar** hasta que se apruebe. El aviso llega por correo al propietario (o al correo que él
+configure en Configuración → Usuarios y registro), con un enlace para aprobar o rechazar. Lo mismo se puede hacer desde esa
+pantalla. Las personas aprobadas trabajan con los mismos clientes; solo el propietario administra usuarios.
+
+| Variable | Valor |
+|---|---|
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `587` |
+| `SMTP_USER` | Tu dirección de Gmail |
+| `SMTP_PASSWORD` | La **contraseña de aplicación** de Gmail (16 letras), no tu contraseña normal |
+| `APP_PUBLIC_URL` | Opcional: `https://TU-PROYECTO.vercel.app`. En Vercel se usa sola la dirección de producción |
+| `REGISTRATION_APPROVER_EMAIL` | Opcional: correo que recibe las solicitudes (también se cambia desde la app) |
+
+**Crear la contraseña de aplicación de Gmail:** en tu cuenta de Google → **Seguridad** → activa la **Verificación en dos
+pasos** (es obligatoria) → busca **Contraseñas de aplicaciones** → nombre «PHR Contable» → **Crear**. Copia las 16 letras
+(sin espacios) en `SMTP_PASSWORD`. Si algún día la borras en Google, los correos dejan de salir pero la app sigue funcionando
+y las solicitudes siguen apareciendo en Configuración.
+
 ## Pasar tus datos del servidor local a Vercel (opcional)
 La base de datos se puede copiar con `pg_dump` desde el servidor local y `pg_restore` hacia Neon. Los documentos que
 estén en la carpeta `storage` habría que cargarlos en la tabla `document_files`; pídelo si lo necesitas.

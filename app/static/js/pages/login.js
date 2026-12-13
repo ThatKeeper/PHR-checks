@@ -80,7 +80,7 @@ form.addEventListener('submit', async (event) => {
   } catch (err) {
     setLoading(false);
     if (err.status === 401) showError('Correo o contraseña incorrectos.');
-    else if (err.status === 429 || err.status === 0) showError(err.message);
+    else if (err.status === 429 || err.status === 0 || err.status === 403) showError(err.message); // 403: cuenta pendiente o rechazada
     else showError('No se pudo iniciar sesión. Inténtalo de nuevo en unos minutos.');
     password.setAttribute('aria-invalid', 'true');
     password.focus();

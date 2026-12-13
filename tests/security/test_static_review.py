@@ -14,9 +14,11 @@ ENDPOINTS = ROOT / "api" / "v1" / "endpoints"
 HTTP = {"get", "post", "put", "patch", "delete"}
 
 # Rutas sin sesión (cada una justificada). Cualquier ruta nueva sin auth hace fallar la prueba.
-PUBLIC = {("health", "health"), ("auth", "login")}
+# register: solicitud de acceso (queda pendiente; no da acceso). registration_lookup/decide: autorizadas por el token
+# de un solo uso del enlace enviado al aprobador.
+PUBLIC = {("health", "health"), ("auth", "login"), ("auth", "register"), ("auth", "registration_lookup"), ("auth", "registration_decide")}
 # Rutas con sesión pero SIN cliente activo: son de la cuenta, no de un cliente contable.
-ACCOUNT_LEVEL_MODULES = {"auth", "settings", "health"}
+ACCOUNT_LEVEL_MODULES = {"auth", "settings", "health", "users"}
 # Módulos que gestionan clientes (el cliente es el propio recurso, se valida por pertenencia al administrador).
 CLIENT_MANAGEMENT = {"clients"}
 # Excepciones puntuales dentro de módulos de negocio.

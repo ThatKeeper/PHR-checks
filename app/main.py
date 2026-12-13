@@ -128,7 +128,7 @@ def create_app() -> FastAPI:
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
     page_context = {
-        "app_name": "PHR Contable", "version": __version__,
+        "app_name": "PHR Contable", "version": __version__, "serverless": settings.serverless,
         # Límites reales del servidor: el navegador avisa ANTES de subir (en Vercel son menores que en el servidor local)
         "limits": {"upload": settings.max_upload_size, "request": settings.max_request_size, "scan_pages": settings.max_scan_pages},
     }
@@ -142,11 +142,27 @@ def create_app() -> FastAPI:
             return RedirectResponse("/login", status_code=303)
         return templates.TemplateResponse(request, "app.html", page_context)
 
+    def registration_open(db: Session) -> bool:
+        from app.services import registration
+        return registration.get_config(db)["enabled"]
+
     @app.get("/login", include_in_schema=False)
     def login_page(request: Request, db: Session = Depends(get_db)):
         if has_session(request, db):
             return RedirectResponse("/", status_code=303)
-        return templates.TemplateResponse(request, "login.html", page_context)
+        return templates.TemplateResponse(request, "login.html", {**page_context, "registration_enabled": registration_open(db)})
+
+    @app.get("/registro", include_in_schema=False)
+    def register_page(request: Request, db: Session = Depends(get_db)):
+        if has_session(request, db):
+            return RedirectResponse("/", status_code=303)
+        return templates.TemplateResponse(request, "registro.html", {**page_context, "registration_enabled": registration_open(db)})
+
+    @app.get("/aprobar", include_in_schema=False)
+    def approve_page(request: Request):
+        # Página estática: el token viaja en la URL del correo y se valida al pulsar (POST), nunca al abrirla
+        # (los antivirus de correo abren los enlaces por su cuenta y no deben poder aprobar nada).
+        return templates.TemplateResponse(request, "aprobar.html", page_context)
 
     return app
 

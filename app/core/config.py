@@ -57,6 +57,27 @@ class Settings(BaseSettings):
     bootstrap_admin_email: str = ""
     bootstrap_admin_password: str = ""
 
+    # ---------------------------------------------------------------- registro con aprobación
+    # Valores iniciales: el propietario puede cambiarlos después en Configuración (se guardan en la base de datos).
+    registration_enabled: bool = True
+    registration_approver_email: str = ""   # vacío = el correo del propietario
+    registration_token_days: int = 7        # validez del enlace de aprobación
+    # Dirección pública para los enlaces de los correos (p. ej. https://phr-contable.vercel.app). Vacía = la de la petición.
+    app_public_url: str = ""
+
+    # ---------------------------------------------------------------- correo saliente (SMTP)
+    # Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_USER=tu@gmail.com, SMTP_PASSWORD=<contraseña de aplicación>
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""          # vacío = SMTP_USER
+    smtp_starttls: bool = True   # puerto 587; con el 465 se usa SSL directo
+
+    @property
+    def mail_configured(self) -> bool:
+        return bool(self.smtp_host and (self.smtp_from or self.smtp_user))
+
     @field_validator("database_url", mode="before")
     @classmethod
     def _normalize_database_url(cls, value):

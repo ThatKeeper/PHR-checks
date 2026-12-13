@@ -1,4 +1,4 @@
-# PHR Contable — v1.2
+# PHR Contable — v1.3
 
 ## Inicio rápido (lo más simple)
 
@@ -12,6 +12,11 @@
 **[5] Actualizar** en el panel (`PHR-Contable.bat`), o `./phr.sh actualizar`. Reconstruye, aplica migraciones y limpia imágenes viejas.
 
 Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detalladas: [`INSTRUCCIONES.md`](INSTRUCCIONES.md) · Servidor local HTTP/HTTPS sin dominio: [`docs/servidor-local.md`](docs/servidor-local.md).
+
+### Novedades de la v1.3
+- **Registro con aprobación:** «Solicitar acceso» en la pantalla de inicio; el propietario aprueba o rechaza desde el
+  correo (Gmail u otro SMTP) o en Configuración → Usuarios y registro. Las cuentas aprobadas trabajan con los mismos clientes.
+- **Lista para Vercel:** documentos dentro de PostgreSQL, migraciones y administrador inicial automáticos. Ver [`docs/vercel.md`](docs/vercel.md).
 
 ### Novedades de la v1.2: rediseño "Libro mayor"
 - **Identidad nueva** inspirada en la papelería contable: papel verde de libro mayor, tinta azul y tinta roja para los negativos.

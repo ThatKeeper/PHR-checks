@@ -66,3 +66,18 @@
   }
   .login__card { background: var(--surface); padding: 28px 22px; border: 1px solid var(--rule); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); }
 }
+
+/* ---------- Registro y aprobación ---------- */
+.login__alt { font-size: var(--fs-sm); color: var(--text-secondary); }
+.login--single { grid-template-columns: minmax(0, 1fr); }
+.login--single .login__card { background: var(--surface); padding: 30px 26px; border: 1px solid var(--rule); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); }
+.login__brand-compact--always { display: flex; }
+.login__meta a { color: var(--primary-text); }
+.request { margin: 0; border: 1px solid var(--rule-soft); border-radius: var(--radius-md); background: var(--bg-elevated); }
+.request div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--rule-soft); }
+.request div:last-child { border-bottom: 0; }
+.request dt { color: var(--text-muted); font-size: var(--fs-sm); }
+.request dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.actions { display: flex; gap: 10px; }
+.actions .btn { flex: 1; }
+.done { display: flex; flex-direction: column; gap: 8px; animation: fade-in 200ms var(--ease); }

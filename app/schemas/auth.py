@@ -13,6 +13,27 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     last_login_at: datetime | None = None
+    full_name: str | None = None
+    role: str = "owner"
+
+
+class RegisterRequest(BaseModel):
+    full_name: str = Field(min_length=1, max_length=150)
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=256)   # la longitud mínima la valida el servicio (mensaje claro)
+
+
+class RegistrationToken(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class RegistrationDecision(RegistrationToken):
+    approve: bool
+
+
+class RegistrationSettingsIn(BaseModel):
+    enabled: bool
+    approver_email: str | None = Field(default=None, max_length=320)
 
 
 class SessionOut(BaseModel):

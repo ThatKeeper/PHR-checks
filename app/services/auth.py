@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import InvalidCredentials, TooManyAttempts, ValidationFailed
+from app.core.errors import Forbidden, InvalidCredentials, TooManyAttempts, ValidationFailed
 from app.core.security import (
     DUMMY_HASH,
     generate_session_token,
@@ -18,7 +18,7 @@ from app.core.security import (
     verify_password,
 )
 from app.core.sessions import device_label_from_ua
-from app.models.admin_user import AdminUser
+from app.models.admin_user import ROLE_OWNER, STATUS_ACTIVE, STATUS_PENDING, AdminUser
 from app.models.login_attempt import LoginAttempt
 from app.models.mixins import as_utc, utcnow
 from app.models.session import UserSession
@@ -71,6 +71,15 @@ def login(
 
     user = db.scalar(select(AdminUser).where(AdminUser.email == email_n))
     password_ok = verify_password(user.password_hash if user else DUMMY_HASH, password)
+
+    if user and password_ok and not user.is_active and user.status != STATUS_ACTIVE:
+        # Contraseña correcta pero la cuenta aún no se aprobó (o se rechazó): se explica, sin contar como intento fallido.
+        audit.record(db, action="login", entity_type="admin_user", entity_id=str(user.id), admin_user_id=user.id,
+                     after={"success": False, "reason": user.status}, ip_address=ip)
+        db.commit()
+        if user.status == STATUS_PENDING:
+            raise Forbidden("Tu cuenta está pendiente de aprobación. Te avisaremos por correo cuando esté lista.", code="account_pending")
+        raise Forbidden("Tu solicitud de acceso no fue aprobada. Habla con el responsable de la oficina.", code="account_rejected")
 
     if not (user and password_ok and user.is_active):
         db.add(LoginAttempt(email=email_n[:320], ip_address=ip, attempted_at=now))
@@ -242,7 +251,7 @@ def create_admin(db: Session, *, email: str, password: str) -> AdminUser:
     validate_password_strength(password)
     if db.scalar(select(func.count()).select_from(AdminUser)):
         raise ValueError("Ya existe un administrador. Usa --reset-password para cambiar su contraseña.")
-    user = AdminUser(email=email_n, password_hash=hash_password(password))
+    user = AdminUser(email=email_n, password_hash=hash_password(password), role=ROLE_OWNER, status=STATUS_ACTIVE)
     db.add(user)
     db.flush()
     audit.record(

@@ -1,0 +1,17 @@
+    <section class="ledger" aria-hidden="true">
+      <div class="ledger__head">
+        <span class="brand-mark">{% include "_logo.svg" %}</span>
+        <span class="ledger__brand">{{ app_name }}</span>
+      </div>
+      <p class="ledger__claim">Los libros de tus clientes, al día y en tu propia oficina.</p>
+      <ol class="ledger__rows">
+        <li><span>Ventas, compras y gastos</span><span>por cliente</span></li>
+        <li><span>ITBIS e ISR estimado</span><span>cada período</span></li>
+        <li><span>Formatos 606 y 607</span><span>para la DGII</span></li>
+        <li><span>Comprobantes escaneados</span><span>desde el celular</span></li>
+        {% if serverless %}<li><span>Personas de tu oficina</span><span>con tu aprobación</span></li>
+        {% else %}<li><span>Copias de seguridad cifradas</span><span>cada noche</span></li>{% endif %}
+      </ol>
+      <p class="ledger__foot">{% if serverless %}Conexión cifrada. Solo entran las personas que apruebas.{% else %}Servidor local. Tus datos no salen de tu red.{% endif %}</p>
+    </section>
+

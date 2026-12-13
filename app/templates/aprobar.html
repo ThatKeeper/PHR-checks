@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#EEF2EC">
+  <meta name="referrer" content="no-referrer">
+  <title>Revisar solicitud · {{ app_name }}</title>
+  {% include "_head.html" %}
+  <link rel="stylesheet" href="/static/css/login.css?v={{ version }}">
+</head>
+<body class="login-body">
+  <main class="login login--single">
+    <section class="login__panel" aria-labelledby="apr-title">
+      <div class="login__card">
+        <div class="login__brand-compact login__brand-compact--always">
+          <span class="brand-mark">{% include "_logo.svg" %}</span>
+          <span class="ledger__brand">{{ app_name }}</span>
+        </div>
+        <div class="login__head">
+          <h1 id="apr-title" class="login__title">Solicitud de acceso</h1>
+          <p class="login__lead" id="apr-lead">Cargando la solicitud…</p>
+        </div>
+        <dl class="request" id="apr-request" hidden>
+          <div><dt>Nombre</dt><dd id="apr-name"></dd></div>
+          <div><dt>Correo</dt><dd id="apr-email"></dd></div>
+          <div><dt>Pedida el</dt><dd id="apr-date"></dd></div>
+        </dl>
+        <p class="field__help" id="apr-note" hidden>Al aprobarla, esta persona verá y podrá registrar datos de todos los clientes de la oficina.</p>
+        <div id="apr-error" class="alert alert--danger" role="alert" hidden></div>
+        <div class="actions" id="apr-actions" hidden>
+          <button class="btn btn--secondary btn--lg" id="apr-reject" type="button"><span>Rechazar</span></button>
+          <button class="btn btn--primary btn--lg" id="apr-approve" type="button"><span>Aprobar acceso</span></button>
+        </div>
+        <div class="login__meta"><a href="/login">Ir a PHR Contable</a><span>Versión {{ version }}</span></div>
+      </div>
+    </section>
+  </main>
+  <noscript><p class="login__noscript">Esta página necesita JavaScript para funcionar.</p></noscript>
+  <script type="module" src="/static/js/pages/approve.js?v={{ version }}"></script>
+</body>
+</html>

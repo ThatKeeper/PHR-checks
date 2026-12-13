@@ -10,15 +10,17 @@ from app.core.security import csrf_token_for
 from app.core.sessions import clear_session_cookie, set_session_cookie
 from app.models.mixins import as_utc
 from app.schemas.auth import (
-    ChangePasswordRequest, ChangePasswordResponse, LoginRequest, LoginResponse, MeResponse, SessionOut, UserOut,
+    ChangePasswordRequest, ChangePasswordResponse, LoginRequest, LoginResponse, MeResponse, RegisterRequest,
+    RegistrationDecision, RegistrationToken, SessionOut, UserOut,
 )
 from app.services import auth as auth_service
+from app.services import registration
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _user_out(user) -> UserOut:
-    return UserOut(id=user.id, email=user.email, last_login_at=as_utc(user.last_login_at))
+    return UserOut(id=user.id, email=user.email, last_login_at=as_utc(user.last_login_at), full_name=user.full_name, role=user.role)
 
 
 def _session_out(session, current_id: uuid.UUID) -> SessionOut:
@@ -104,3 +106,30 @@ def revoke_session(
     if scope == "self":
         clear_session_cookie(response)
     return response
+
+
+# ------------------------------------------------------------------ registro con aprobación (rutas públicas)
+REGISTER_OK = "Solicitud enviada. Cuando se apruebe, recibirás un correo y podrás entrar con tu correo y contraseña."
+
+
+@router.post("/register", status_code=202)
+def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    """Pública: crea una solicitud pendiente. Misma respuesta exista o no el correo (no revela cuentas)."""
+    registration.register(db, full_name=payload.full_name, email=payload.email, password=payload.password,
+                          ip=get_client_ip(request), request_base=str(request.base_url))
+    return {"message": REGISTER_OK}
+
+
+@router.post("/registrations/lookup")
+def registration_lookup(payload: RegistrationToken, db: Session = Depends(get_db)):
+    """Pública, autorizada por el token del enlace del correo: datos de la solicitud para revisarla."""
+    user = registration.lookup(db, payload.token)
+    return {"full_name": user.full_name, "email": user.email, "requested_at": as_utc(user.created_at)}
+
+
+@router.post("/registrations/decide")
+def registration_decide(payload: RegistrationDecision, request: Request, db: Session = Depends(get_db)):
+    """Pública, autorizada por el token (un solo uso): aprueba o rechaza desde el enlace del correo."""
+    user = registration.decide_by_token(db, token=payload.token, approve=payload.approve, ip=get_client_ip(request),
+                                        request_base=str(request.base_url))
+    return {"status": user.status, "email": user.email, "full_name": user.full_name}

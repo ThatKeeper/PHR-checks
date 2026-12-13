@@ -1,0 +1,247 @@
+"""Registro de usuarios con aprobación del propietario.
+
+Flujo: la persona pide acceso (/registro) → queda «pendiente» y NO puede entrar → se envía un correo al aprobador
+(el propietario o el correo que él configure) con un enlace de un solo uso → al aprobar, la cuenta se activa y la
+persona recibe un aviso. Las solicitudes también se pueden aprobar o rechazar desde Configuración.
+
+Seguridad:
+- La respuesta al registrarse es siempre la misma (no revela si un correo ya existe).
+- El enlace lleva un token aleatorio; en la base solo se guarda su hash. Caduca y se invalida al decidir.
+- El enlace se construye con la dirección pública configurada, nunca con la cabecera Host de quien se registra.
+- Límite de solicitudes por IP y hora.
+"""
+import html
+import os
+import secrets
+import uuid
+from datetime import timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.errors import Forbidden, NotFound, TooManyAttempts, ValidationFailed
+from app.core.security import hash_password, hash_token, validate_email, validate_password_strength
+from app.models.admin_user import ROLE_MEMBER, ROLE_OWNER, STATUS_ACTIVE, STATUS_PENDING, STATUS_REJECTED, AdminUser
+from app.models.app_setting import AppSetting
+from app.models.audit_log import AuditLog
+from app.models.mixins import as_utc, utcnow
+from app.models.session import UserSession
+from app.services import audit, mailer
+
+SETTING_KEY = "registration"
+MAX_REQUESTS_PER_IP_HOUR = 5
+
+
+# ---------------------------------------------------------------- configuración (la cambia el propietario)
+def _owner(db: Session) -> AdminUser | None:
+    return db.scalar(select(AdminUser).where(AdminUser.role == ROLE_OWNER, AdminUser.status == STATUS_ACTIVE).order_by(AdminUser.created_at))
+
+
+def get_config(db: Session) -> dict:
+    s = get_settings()
+    row = db.scalar(select(AppSetting).where(AppSetting.key == SETTING_KEY))
+    stored = row.value if row else {}
+    custom = (stored.get("approver_email") or s.registration_approver_email or "").strip() or None
+    owner = _owner(db)
+    return {
+        "enabled": bool(stored.get("enabled", s.registration_enabled)),
+        "approver_email": custom,
+        "effective_approver_email": custom or (owner.email if owner else None),
+        "mail_configured": s.mail_configured,
+    }
+
+
+def update_config(db: Session, *, actor: AdminUser, enabled: bool, approver_email: str | None, ip: str | None) -> dict:
+    email = (approver_email or "").strip()
+    if email:
+        try:
+            email = validate_email(email)
+        except ValueError as exc:
+            raise ValidationFailed("approver_email", str(exc)) from exc
+    before = get_config(db)
+    row = db.scalar(select(AppSetting).where(AppSetting.key == SETTING_KEY))
+    value = {"enabled": bool(enabled), "approver_email": email or None}
+    if row:
+        row.value = value
+    else:
+        db.add(AppSetting(key=SETTING_KEY, value=value))
+    audit.record(db, action="update", entity_type="registration_settings", admin_user_id=actor.id,
+                 before={"enabled": before["enabled"], "approver_email": before["approver_email"]}, after=value, ip_address=ip)
+    db.commit()
+    return get_config(db)
+
+
+# ---------------------------------------------------------------- enlaces
+def public_base_url(request_base: str | None = None) -> str:
+    """Dirección para los enlaces de los correos. Orden: APP_PUBLIC_URL → dominio de producción de Vercel →
+    la de la petición solo si está entre los orígenes permitidos → el primer origen permitido."""
+    s = get_settings()
+    if s.app_public_url:
+        return s.app_public_url.rstrip("/")
+    vercel_prod = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")
+    if vercel_prod:
+        return f"https://{vercel_prod.strip('/')}"
+    allowed = s.allowed_origins_list
+    if request_base and request_base.rstrip("/") in allowed:
+        return request_base.rstrip("/")
+    return allowed[0] if allowed else "http://localhost:8080"
+
+
+def _new_token(user: AdminUser) -> str:
+    token = secrets.token_urlsafe(32)
+    user.approval_token_hash = hash_token(token)
+    user.approval_expires_at = utcnow() + timedelta(days=get_settings().registration_token_days)
+    return token
+
+
+def _user_by_token(db: Session, token: str) -> AdminUser:
+    if not token or len(token) > 200:
+        raise NotFound("El enlace no es válido.")
+    user = db.scalar(select(AdminUser).where(AdminUser.approval_token_hash == hash_token(token)))
+    if user is None or user.status != STATUS_PENDING:
+        raise NotFound("El enlace no es válido o la solicitud ya fue atendida.")
+    if user.approval_expires_at and as_utc(user.approval_expires_at) < utcnow():
+        raise NotFound("El enlace caducó. Aprueba o rechaza la solicitud desde Configuración → Usuarios.")
+    return user
+
+
+# ---------------------------------------------------------------- correos
+def _wrap_html(body: str) -> str:
+    return ('<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.5;color:#18221D;max-width:520px">'
+            f'<p style="font-family:Georgia,serif;font-size:20px;margin:0 0 16px">PHR Contable</p>{body}'
+            '<p style="color:#5E6C64;font-size:12px;margin-top:24px">Este correo lo envía tu servidor de PHR Contable.</p></div>')
+
+
+def _button(href: str, label: str) -> str:
+    return (f'<p><a href="{html.escape(href)}" style="display:inline-block;background:#1F3D8C;color:#fff;padding:10px 18px;'
+            f'border-radius:6px;text-decoration:none;font-weight:600">{html.escape(label)}</a></p>')
+
+
+def _notify_approver(db: Session, user: AdminUser, token: str, base: str) -> bool:
+    to = get_config(db)["effective_approver_email"]
+    if not to:
+        return False
+    link = f"{base}/aprobar?t={token}"
+    who = f"{user.full_name} <{user.email}>" if user.full_name else user.email
+    text = (f"{who} pidió acceso a PHR Contable.\n\nSi la conoces y debe trabajar con los clientes de la oficina, ábrela aquí "
+            f"para aprobarla o rechazarla:\n{link}\n\nEl enlace caduca en {get_settings().registration_token_days} días. "
+            "También puedes decidir desde Configuración → Usuarios.\nSi no reconoces esta solicitud, recházala.")
+    body = (f"<p><strong>{html.escape(user.full_name or user.email)}</strong> ({html.escape(user.email)}) pidió acceso a PHR Contable.</p>"
+            "<p>Si la conoces y debe trabajar con los clientes de la oficina, revisa la solicitud:</p>"
+            f"{_button(link, 'Revisar la solicitud')}"
+            f"<p style='color:#46544C;font-size:13px'>El enlace caduca en {get_settings().registration_token_days} días. "
+            "También puedes decidir desde Configuración → Usuarios. Si no reconoces esta solicitud, recházala.</p>")
+    return mailer.send(to, f"Solicitud de acceso: {user.full_name or user.email}", text, _wrap_html(body))
+
+
+def _notify_applicant(user: AdminUser, approved: bool, base: str) -> bool:
+    if approved:
+        text = f"Tu cuenta de PHR Contable fue aprobada. Ya puedes entrar:\n{base}/login"
+        body = "<p>Tu cuenta de PHR Contable fue aprobada. Ya puedes entrar con tu correo y tu contraseña.</p>" + _button(f"{base}/login", "Entrar")
+        return mailer.send(user.email, "Tu cuenta de PHR Contable fue aprobada", text, _wrap_html(body))
+    text = "Tu solicitud de acceso a PHR Contable no fue aprobada. Si crees que es un error, habla con el responsable de la oficina."
+    return mailer.send(user.email, "Tu solicitud de acceso a PHR Contable", text, _wrap_html(f"<p>{html.escape(text)}</p>"))
+
+
+# ---------------------------------------------------------------- registro
+def register(db: Session, *, full_name: str, email: str, password: str, ip: str | None, request_base: str | None) -> None:
+    """Crea la solicitud. Devuelve siempre igual (aunque el correo exista) para no revelar qué cuentas hay."""
+    if not get_config(db)["enabled"]:
+        raise Forbidden("El registro de cuentas nuevas está desactivado. Pide acceso al responsable de la oficina.")
+    name = " ".join((full_name or "").split())
+    if not 2 <= len(name) <= 150:
+        raise ValidationFailed("full_name", "Escribe tu nombre (entre 2 y 150 caracteres).")
+    try:
+        email_n = validate_email(email)
+    except ValueError as exc:
+        raise ValidationFailed("email", str(exc)) from exc
+    try:
+        validate_password_strength(password)
+    except ValueError as exc:
+        raise ValidationFailed("password", str(exc)) from exc
+
+    if ip:
+        recent = db.scalar(select(func.count()).select_from(AuditLog).where(
+            AuditLog.entity_type == "registration", AuditLog.ip_address == ip, AuditLog.created_at >= utcnow() - timedelta(hours=1)))
+        if recent >= MAX_REQUESTS_PER_IP_HOUR:
+            raise TooManyAttempts(3600)
+
+    existing = db.scalar(select(AdminUser).where(AdminUser.email == email_n))
+    if existing is not None:
+        audit.record(db, action="create", entity_type="registration", after={"duplicate": True}, ip_address=ip)
+        db.commit()
+        return
+
+    user = AdminUser(email=email_n, full_name=name, password_hash=hash_password(password),
+                     role=ROLE_MEMBER, status=STATUS_PENDING, is_active=False)
+    token = _new_token(user)
+    db.add(user)
+    db.flush()
+    audit.record(db, action="create", entity_type="registration", entity_id=str(user.id), admin_user_id=None,
+                 after={"email": email_n, "full_name": name}, ip_address=ip)
+    db.commit()
+    _notify_approver(db, user, token, public_base_url(request_base))
+
+
+def lookup(db: Session, token: str) -> AdminUser:
+    return _user_by_token(db, token)
+
+
+def _apply_decision(db: Session, user: AdminUser, *, approve: bool, actor_id: uuid.UUID | None, ip: str | None, via: str) -> None:
+    user.status = STATUS_ACTIVE if approve else STATUS_REJECTED
+    user.is_active = approve
+    user.approval_token_hash = None
+    user.approval_expires_at = None
+    user.decided_at = utcnow()
+    user.decided_by_id = actor_id
+    audit.record(db, action="update", entity_type="registration", entity_id=str(user.id), admin_user_id=actor_id,
+                 after={"decision": "approved" if approve else "rejected", "via": via, "email": user.email}, ip_address=ip)
+    db.commit()
+
+
+def decide_by_token(db: Session, *, token: str, approve: bool, ip: str | None, request_base: str | None) -> AdminUser:
+    user = _user_by_token(db, token)
+    _apply_decision(db, user, approve=approve, actor_id=None, ip=ip, via="email")
+    _notify_applicant(user, approve, public_base_url(request_base))
+    return user
+
+
+# ---------------------------------------------------------------- administración (solo propietario)
+def require_owner(user: AdminUser) -> None:
+    if not user.is_owner:
+        raise Forbidden("Solo el propietario de la cuenta puede administrar usuarios.")
+
+
+def list_users(db: Session) -> list[AdminUser]:
+    order = {STATUS_PENDING: 0, STATUS_ACTIVE: 1, STATUS_REJECTED: 2}
+    users = list(db.scalars(select(AdminUser).order_by(AdminUser.created_at)))
+    return sorted(users, key=lambda u: (order.get(u.status, 3), u.created_at))
+
+
+def decide(db: Session, *, actor: AdminUser, user_id: uuid.UUID, approve: bool, ip: str | None, request_base: str | None) -> AdminUser:
+    require_owner(actor)
+    user = db.get(AdminUser, user_id)
+    if user is None or user.status != STATUS_PENDING:
+        raise NotFound("La solicitud no existe o ya fue atendida.")
+    _apply_decision(db, user, approve=approve, actor_id=actor.id, ip=ip, via="app")
+    _notify_applicant(user, approve, public_base_url(request_base))
+    return user
+
+
+def set_active(db: Session, *, actor: AdminUser, user_id: uuid.UUID, active: bool, ip: str | None) -> AdminUser:
+    require_owner(actor)
+    user = db.get(AdminUser, user_id)
+    if user is None or user.status == STATUS_PENDING:
+        raise NotFound("El usuario no existe.")
+    if user.id == actor.id or user.is_owner:
+        raise Forbidden("No puedes desactivar la cuenta del propietario.")
+    user.is_active = active
+    user.status = STATUS_ACTIVE if active else user.status
+    if not active:   # se cierran sus sesiones abiertas en el acto
+        for s in db.scalars(select(UserSession).where(UserSession.admin_user_id == user.id, UserSession.revoked_at.is_(None))):
+            s.revoked_at = utcnow()
+    audit.record(db, action="update", entity_type="admin_user", entity_id=str(user.id), admin_user_id=actor.id,
+                 after={"is_active": active, "email": user.email}, ip_address=ip)
+    db.commit()
+    return user

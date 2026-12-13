@@ -284,3 +284,10 @@ dialog.dialog--wide { width: min(780px, calc(100vw - 24px)); }
   .totals__item:nth-child(2n) { border-right: 0; }
   .totals dd { font-size: 16px; }
 }
+
+/* Configuración → Usuarios y registro */
+.reg-settings { display: grid; gap: 14px; max-width: 640px; }
+.reg-settings__row { display: flex; gap: 8px; }
+.reg-settings__row .input { flex: 1; }
+.mail-off { display: inline-flex; gap: 6px; align-items: flex-start; color: var(--warning); }
+.mail-off svg { margin-top: 2px; }

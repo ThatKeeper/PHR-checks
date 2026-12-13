@@ -12,22 +12,7 @@
 </head>
 <body class="login-body">
   <main class="login">
-    <section class="ledger" aria-hidden="true">
-      <div class="ledger__head">
-        <span class="brand-mark">{% include "_logo.svg" %}</span>
-        <span class="ledger__brand">{{ app_name }}</span>
-      </div>
-      <p class="ledger__claim">Los libros de tus clientes, al día y en tu propia oficina.</p>
-      <ol class="ledger__rows">
-        <li><span>Ventas, compras y gastos</span><span>por cliente</span></li>
-        <li><span>ITBIS e ISR estimado</span><span>cada período</span></li>
-        <li><span>Formatos 606 y 607</span><span>para la DGII</span></li>
-        <li><span>Comprobantes escaneados</span><span>desde el celular</span></li>
-        <li><span>Copias de seguridad cifradas</span><span>cada noche</span></li>
-      </ol>
-      <p class="ledger__foot">Servidor local. Tus datos no salen de tu red.</p>
-    </section>
-
+    {% include "_ledger.html" %}
     <section class="login__panel" aria-labelledby="login-title">
       <div class="login__card">
         <div class="login__brand-compact">
@@ -36,7 +21,7 @@
         </div>
         <div class="login__head">
           <h1 id="login-title" class="login__title"><span id="login-greeting">Bienvenido</span></h1>
-          <p class="login__lead">Entra con tu cuenta de administrador.</p>
+          <p class="login__lead">Entra con tu correo y tu contraseña.</p>
         </div>
 
         <form id="login-form" class="form" novalidate>
@@ -61,6 +46,10 @@
 
           <button class="btn btn--primary btn--block btn--lg" id="login-submit" type="submit"><span>Entrar</span></button>
         </form>
+
+        {% if registration_enabled %}
+        <p class="login__alt">¿Trabajas en la oficina y no tienes cuenta? <a href="/registro">Solicitar acceso</a></p>
+        {% endif %}
 
         <div class="login__meta">
           <span class="login__secure" id="login-secure" hidden></span>
