@@ -227,3 +227,7 @@
   .note, .notes, .statement__formula, .page-header p { color: #333 !important; }
   .badge { border: 1px solid #999; background: #fff; color: #000; }
 }
+
+/* ---------- Cuenta de solo lectura: sin controles que cambien datos (el servidor también los rechaza) ---------- */
+.is-readonly [data-write] { display: none !important; }
+.readonly-flag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; color: var(--warning); background: var(--warning-soft); white-space: nowrap; }

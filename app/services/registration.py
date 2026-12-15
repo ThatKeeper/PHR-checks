@@ -22,7 +22,12 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import Forbidden, NotFound, TooManyAttempts, ValidationFailed
 from app.core.security import hash_password, hash_token, validate_email, validate_password_strength
-from app.models.admin_user import ROLE_MEMBER, ROLE_OWNER, STATUS_ACTIVE, STATUS_PENDING, STATUS_REJECTED, AdminUser
+from app.models.admin_user import (
+    ASSIGNABLE_ROLES, ROLE_ADMIN, ROLE_MEMBER, ROLE_OWNER, ROLE_READONLY, STATUS_ACTIVE, STATUS_PENDING, STATUS_REJECTED,
+    AdminUser,
+)
+
+ROLE_LABELS = {ROLE_OWNER: "propietario", ROLE_ADMIN: "administrador", ROLE_MEMBER: "usuario", ROLE_READONLY: "solo lectura"}
 from app.models.app_setting import AppSetting
 from app.models.audit_log import AuditLog
 from app.models.mixins import as_utc, utcnow
@@ -53,6 +58,7 @@ def get_config(db: Session) -> dict:
 
 
 def update_config(db: Session, *, actor: AdminUser, enabled: bool, approver_email: str | None, ip: str | None) -> dict:
+    require_admin(actor)
     email = (approver_email or "").strip()
     if email:
         try:
@@ -213,20 +219,61 @@ def require_owner(user: AdminUser) -> None:
         raise Forbidden("Solo el propietario de la cuenta puede administrar usuarios.")
 
 
+def require_admin(user: AdminUser) -> None:
+    if not user.is_admin:
+        raise Forbidden("Solo el propietario y los administradores pueden gestionar usuarios.")
+
+
 def require_approver(user: AdminUser) -> None:
-    """Aprobar o rechazar solicitudes: el propietario y los miembros a los que él dio ese permiso."""
+    """Aprobar o rechazar solicitudes: propietario, administradores y los usuarios a los que se dio ese permiso."""
     if not user.may_approve:
         raise Forbidden("No tienes permiso para aprobar solicitudes de acceso. Pídeselo al propietario.")
 
 
+def _manageable(actor: AdminUser, user: AdminUser | None, *, action: str) -> AdminUser:
+    """Reglas comunes: nadie se gestiona a sí mismo ni al propietario; a un administrador solo lo gestiona el propietario."""
+    if user is None:
+        raise NotFound("El usuario no existe.")
+    if user.id == actor.id:
+        raise Forbidden(f"No puedes {action} tu propia cuenta.")
+    if user.is_owner:
+        raise Forbidden(f"No se puede {action} la cuenta del propietario.")
+    if user.role == ROLE_ADMIN and not actor.is_owner:
+        raise Forbidden(f"Solo el propietario puede {action} a un administrador.")
+    return user
+
+
+def set_role(db: Session, *, actor: AdminUser, user_id: uuid.UUID, role: str, ip: str | None) -> AdminUser:
+    """Cambia el rol (administrador, usuario o solo lectura). Nombrar o quitar administradores es solo del propietario.
+    El cambio vale desde la siguiente petición de esa persona (el rol se lee de la base en cada una)."""
+    require_admin(actor)
+    if role not in ASSIGNABLE_ROLES:
+        raise ValidationFailed("role", "Rol no válido.")
+    user = _manageable(actor, db.get(AdminUser, user_id), action="cambiar el rol de")
+    if user.status != STATUS_ACTIVE:
+        raise ValidationFailed("role", "Primero aprueba la solicitud.")
+    if role == ROLE_ADMIN and not actor.is_owner:
+        raise Forbidden("Solo el propietario puede nombrar administradores.")
+    before = {"role": user.role, "can_approve": bool(user.can_approve)}
+    user.role = role
+    if role != ROLE_MEMBER:
+        user.can_approve = False   # el administrador ya aprueba; solo lectura nunca
+    audit.record(db, action="update", entity_type="admin_user", entity_id=str(user.id), admin_user_id=actor.id,
+                 before=before, after={"role": role, "email": user.email}, ip_address=ip)
+    db.commit()
+    return user
+
+
 def set_approver(db: Session, *, actor: AdminUser, user_id: uuid.UUID, can_approve: bool, ip: str | None) -> AdminUser:
-    """Solo el propietario decide quién más puede aprobar miembros nuevos."""
-    require_owner(actor)
+    """Propietario y administradores deciden qué USUARIOS pueden además aprobar solicitudes de acceso."""
+    require_admin(actor)
     user = db.get(AdminUser, user_id)
     if user is None or user.status != STATUS_ACTIVE:
         raise NotFound("El usuario no existe o no está activo.")
-    if user.is_owner:
-        raise Forbidden("El propietario siempre puede aprobar.")
+    if user.is_admin:
+        raise Forbidden("El propietario y los administradores siempre pueden aprobar.")
+    if user.is_readonly:
+        raise Forbidden("Una cuenta de solo lectura no puede aprobar solicitudes.")
     before = bool(user.can_approve)
     user.can_approve = bool(can_approve)
     audit.record(db, action="update", entity_type="admin_user", entity_id=str(user.id), admin_user_id=actor.id,
@@ -254,31 +301,37 @@ def make_sole_owner(db: Session, *, email: str) -> list[str]:
 
 
 def list_users(db: Session, viewer: AdminUser | None = None) -> list[AdminUser]:
-    """El propietario ve a todos; quien solo aprueba ve las solicitudes pendientes."""
+    """Propietario y administradores ven a todos; quien solo aprueba ve las solicitudes pendientes."""
     order = {STATUS_PENDING: 0, STATUS_ACTIVE: 1, STATUS_REJECTED: 2}
     users = list(db.scalars(select(AdminUser).order_by(AdminUser.created_at)))
-    if viewer is not None and not viewer.is_owner:
+    if viewer is not None and not viewer.is_admin:
         users = [u for u in users if u.status == STATUS_PENDING]
     return sorted(users, key=lambda u: (order.get(u.status, 3), u.created_at))
 
 
-def decide(db: Session, *, actor: AdminUser, user_id: uuid.UUID, approve: bool, ip: str | None, request_base: str | None) -> AdminUser:
+def decide(db: Session, *, actor: AdminUser, user_id: uuid.UUID, approve: bool, ip: str | None, request_base: str | None,
+           role: str = ROLE_MEMBER) -> AdminUser:
+    """Al aprobar se elige el rol (usuario por defecto). Aprobar como administrador es solo del propietario."""
     require_approver(actor)
     user = db.get(AdminUser, user_id)
     if user is None or user.status != STATUS_PENDING:
         raise NotFound("La solicitud no existe o ya fue atendida.")
+    if approve:
+        if role not in ASSIGNABLE_ROLES:
+            raise ValidationFailed("role", "Rol no válido.")
+        if role == ROLE_ADMIN and not actor.is_owner:
+            raise Forbidden("Solo el propietario puede nombrar administradores.")
+        user.role = role
     _apply_decision(db, user, approve=approve, actor_id=actor.id, ip=ip, via="app")
     _notify_applicant(user, approve, public_base_url(request_base))
     return user
 
 
 def set_active(db: Session, *, actor: AdminUser, user_id: uuid.UUID, active: bool, ip: str | None) -> AdminUser:
-    require_owner(actor)
-    user = db.get(AdminUser, user_id)
-    if user is None or user.status == STATUS_PENDING:
+    require_admin(actor)
+    user = _manageable(actor, db.get(AdminUser, user_id), action="desactivar" if not active else "activar")
+    if user.status == STATUS_PENDING:
         raise NotFound("El usuario no existe.")
-    if user.id == actor.id or user.is_owner:
-        raise Forbidden("No puedes desactivar la cuenta del propietario.")
     user.is_active = active
     user.status = STATUS_ACTIVE if active else user.status
     if not active:   # se cierran sus sesiones abiertas en el acto

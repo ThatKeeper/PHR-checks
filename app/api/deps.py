@@ -1,4 +1,5 @@
 """Dependencias de la API: origen, sesión actual y CSRF."""
+import re
 from dataclasses import dataclass
 
 import uuid
@@ -70,12 +71,25 @@ def get_current_auth(request: Request, db: Session = Depends(get_db)) -> AuthCon
     return AuthContext(session=resolved[0], user=resolved[1])
 
 
+# Lo único que una cuenta de SOLO LECTURA puede hacer con POST/PUT/PATCH/DELETE: su propia sesión y contraseña, y
+# las operaciones del escáner que no guardan nada (leer texto, extraer datos, generar un archivo para descargar).
+READONLY_ALLOWED_WRITES = (
+    re.compile(r"^/api/v1/auth/(logout|logout-all|change-password)$"),
+    re.compile(r"^/api/v1/auth/sessions/[0-9a-fA-F-]{36}$"),
+    re.compile(r"^/api/v1/scanner/(extract|export|pdf-text)$"),
+)
+
+
 def require_auth(request: Request, auth: AuthContext = Depends(get_current_auth)) -> AuthContext:
-    """Exige sesión válida y, en métodos que modifican datos, el token CSRF en X-CSRF-Token."""
+    """Exige sesión válida y, en métodos que modifican datos, el token CSRF en X-CSRF-Token.
+    Una cuenta de solo lectura no puede modificar nada (se comprueba aquí, en el servidor, para TODA la API)."""
     if request.method not in SAFE_METHODS and not verify_csrf(
         auth.session.id, request.headers.get("x-csrf-token")
     ):
         raise Forbidden("Token CSRF ausente o inválido.")
+    if (request.method not in SAFE_METHODS and auth.user.is_readonly
+            and not any(p.match(request.url.path) for p in READONLY_ALLOWED_WRITES)):
+        raise Forbidden("Tu cuenta es de solo lectura: puedes ver y descargar, pero no crear, cambiar ni borrar datos.")
     return auth
 
 

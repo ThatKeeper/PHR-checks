@@ -118,7 +118,7 @@ export function renderSettings(view, { signal }) {
       taxBox.replaceChildren(
         h('div', { class: 'card__header' },
           h('div', {}, h('h2', { id: 'tax-title' }, 'Parámetros fiscales'), h('p', {}, 'Valores usados por ventas, compras, gastos e impuestos.')),
-          h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => editTax(t) }, 'Editar')),
+          h('button', { class: 'btn btn--secondary btn--sm', type: 'button', 'data-write': '', onclick: () => editTax(t) }, 'Editar')),
         h('dl', { class: 'totals card__body' },
           h('div', { class: 'totals__item' }, h('dt', {}, 'Tasa de ITBIS predeterminada'), h('dd', {}, `${Number(t.itbis_default_rate)} %`)),
           h('div', { class: 'totals__item' }, h('dt', {}, 'Tasa de ISR estimado'), h('dd', {}, t.isr_rate === null ? 'No configurada' : `${Number(t.isr_rate)} %`))));

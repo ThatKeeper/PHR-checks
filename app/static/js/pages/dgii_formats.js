@@ -137,7 +137,7 @@ export const dgiiFormatsPage = withClient((view, { signal }) => {
     pageHeader('Formatos 606 · 607 · 608', 'Valida, descarga el TXT para la Oficina Virtual o el Excel de control, e importa tus controles en Excel.'),
     periodControl(),
     h('div', { class: 'toolbar' }, h('div', { class: 'toolbar__spacer' }),
-      h('button', { class: 'btn btn--secondary', type: 'button', onclick: () => importExcel(load) }, icon('upload', { size: 18 }), 'Importar Excel')),
+      h('button', { class: 'btn btn--secondary', type: 'button', 'data-write': '', onclick: () => importExcel(load) }, icon('upload', { size: 18 }), 'Importar Excel')),
     body,
     h('ul', { class: 'notes' },
       h('li', {}, 'El TXT es mensual: elige un solo mes en el período. Para otros rangos puedes descargar el Excel de control.'),

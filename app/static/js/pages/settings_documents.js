@@ -65,7 +65,7 @@ export function documentSettingsCards(signal) {
       ruleBox.replaceChildren(
         h('div', { class: 'card__header' }, h('div', {}, h('h2', { id: 'rule-title' }, 'Reglas de clasificación'),
           h('p', {}, 'Sugieren una categoría según el nombre o el tipo del archivo. Nunca clasifican solas: tú confirmas.')),
-          h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => editRules(rules) }, 'Editar reglas')),
+          h('button', { class: 'btn btn--secondary btn--sm', type: 'button', 'data-write': '', onclick: () => editRules(rules) }, 'Editar reglas')),
         h('ul', { class: 'plain-list card__body' }, rules.map((r) => h('li', {}, h('strong', {}, r.category),
           h('span', { class: 'plain-list__meta' }, [r.keywords.length ? `Palabras: ${r.keywords.join(', ')}` : null, r.extensions.length ? `Extensiones: ${r.extensions.join(', ')}` : null].filter(Boolean).join(' · '))))));
     } catch (err) { if (err.name !== 'AbortError') failure(ruleBox, err); }

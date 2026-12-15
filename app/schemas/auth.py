@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class LoginRequest(BaseModel):
@@ -68,3 +69,13 @@ class ChangePasswordResponse(BaseModel):
 
 class ApproverIn(BaseModel):
     can_approve: bool
+
+
+class RoleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["admin", "member", "readonly"]
+
+
+class ApproveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["admin", "member", "readonly"] = "member"

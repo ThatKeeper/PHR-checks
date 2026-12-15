@@ -106,7 +106,11 @@ export function createHeader({ email, onMenu, onLogout, onSearch, onHelp }) {
   });
 
   const searchBtn = h('button', { class: 'btn btn--ghost btn--icon header__search', type: 'button', 'aria-label': 'Buscar secciones y acciones', onclick: onSearch }, icon('search'));
-  const element = h('header', { class: 'header' }, menuBtn, heading, h('div', { class: 'header__spacer' }), client, searchBtn, status, dropdown);
+  // Aviso permanente para cuentas de solo lectura (para que nadie se pregunte por qué no ve «Agregar»)
+  const readonlyFlag = state.user?.role === 'readonly'
+    ? h('span', { class: 'readonly-flag', title: 'Puedes ver y descargar todo, pero no crear, cambiar ni borrar datos.' }, icon('eye', { size: 14 }), 'Solo lectura')
+    : null;
+  const element = h('header', { class: 'header' }, menuBtn, heading, h('div', { class: 'header__spacer' }), readonlyFlag, client, searchBtn, status, dropdown);
 
   // Conexión: consulta /health cada 30 s (cada 5 s mientras está caída, para avisar en cuanto vuelva).
   // Sin conexión se muestra una franja con texto: un punto rojo solo no basta para saber que no se guardará nada.

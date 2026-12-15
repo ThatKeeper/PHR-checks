@@ -79,9 +79,9 @@ export const documentsPage = crudPage({
   fields: [],
   editor: (row, { reload }) => (row ? editDialog(row, reload) : uploadDialog(reload)),
   extraActions: (row, { reload }) => [
-    { label: 'Ver', onClick: () => openDocumentPreview(row.id, { onChanged: reload }) },
-    { label: 'Descargar', onClick: () => { const a = h('a', { href: downloadHref(row.id), download: '' }); document.body.append(a); a.click(); a.remove(); } },
-    ...(row.drive_url ? [{ label: 'Abrir en Drive', onClick: () => window.open(row.drive_url, '_blank', 'noopener') }] : []),
+    { label: 'Ver', readOnly: true, onClick: () => openDocumentPreview(row.id, { onChanged: reload }) },
+    { label: 'Descargar', readOnly: true, onClick: () => { const a = h('a', { href: downloadHref(row.id), download: '' }); document.body.append(a); a.click(); a.remove(); } },
+    ...(row.drive_url ? [{ label: 'Abrir en Drive', readOnly: true, onClick: () => window.open(row.drive_url, '_blank', 'noopener') }] : []),
   ],
   deleteText: (r) => `Se eliminará «${r.original_filename}» y su archivo de forma definitiva. Las transacciones vinculadas se conservan. Esta acción no se puede deshacer.`,
   toolbarExtra: () => h('a', { class: 'btn btn--secondary', href: '#/documentos/escaner' }, icon('camera', { size: 18 }), 'Escanear'),

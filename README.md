@@ -22,6 +22,8 @@ Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detallad
   que completa el nombre al escribir el RNC (y acepta el listado de RNC de la DGII).
 - **Opcional, tus datos en tu PC:** Vercel puede pasar a ser solo una **pasarela** que reenvía por un túnel cifrado a
   la computadora de la oficina. Por ahora la app sigue completa en Vercel. Ver [`docs/pasarela-vercel.md`](docs/pasarela-vercel.md).
+- **Roles:** propietario, administrador, usuario y solo lectura, en Configuración → Usuarios y roles (con búsqueda y
+  filtros). Solo lectura ve y descarga todo pero el servidor le rechaza cualquier cambio.
 - **Aprobaciones delegables:** el propietario elige qué miembros pueden aprobar solicitudes de acceso; cuenta
   principal phrconsultas@gmail.com (panel → [O]).
 - Copia diaria en Google Drive hecha por la propia PC; las copias de la v1.5 se pueden restaurar en la v1.6.

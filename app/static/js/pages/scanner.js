@@ -28,7 +28,7 @@ export const scannerPage = withClient((view, { signal }) => {
   const cameraBox = h('section', { class: 'card camera', hidden: true, 'aria-label': 'Cámara' });
   const pagesBox = h('section', { class: 'card', 'aria-labelledby': 'pg-title' });
   const ocrBox = h('section', { class: 'card', 'aria-labelledby': 'ocr-title' });
-  const formBox = h('section', { class: 'card', 'aria-labelledby': 'fm-title' });
+  const formBox = h('section', { class: 'card', 'aria-labelledby': 'fm-title', 'data-write': '' });
   const driveNotice = h('div', { hidden: true });
   const resultBox = h('section', { class: 'card', hidden: true, 'aria-label': 'Resultado' });
   const stack = h('div', { class: 'stack' }, driveNotice, sourceBox, cameraBox, pagesBox, ocrBox, formBox, resultBox);
@@ -234,7 +234,7 @@ export const scannerPage = withClient((view, { signal }) => {
     h('div', { class: 'field field--wide ocr__actions' },
       h('div', { class: 'ocr__group' }, h('span', { class: 'field__label' }, 'Descargar los datos'),
         h('div', { class: 'toolbar' }, formatSel, h('button', { class: 'btn btn--secondary', type: 'button', onclick: downloadData }, icon('download', { size: 18 }), 'Descargar'))),
-      h('div', { class: 'ocr__group' }, h('span', { class: 'field__label' }, 'Registrar en la contabilidad'),
+      h('div', { class: 'ocr__group', 'data-write': '' }, h('span', { class: 'field__label' }, 'Registrar en la contabilidad'),
         h('div', { class: 'toolbar' }, txType, registerBtn))));
 
   ocrBox.replaceChildren(

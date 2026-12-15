@@ -89,4 +89,7 @@ export function setPeriod(key, from = null, to = null) {
   emit('period-change', state.period);
 }
 
+/** ¿La cuenta puede crear, cambiar o borrar datos? (solo lectura no). */
+export const canWrite = () => state.user?.role !== 'readonly';
+
 export const periodParams = () => ({ date_from: state.period.from, date_to: state.period.to });

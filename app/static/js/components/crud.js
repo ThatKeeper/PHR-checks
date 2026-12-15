@@ -10,6 +10,7 @@ import { openForm } from './form.js';
 import { confirmDialog } from './dialog.js';
 import { toast } from './toast.js';
 import { withClient } from './guard.js';
+import { canWrite } from '../core/state.js';
 
 const PAGE_SIZE = 25;
 
@@ -33,7 +34,7 @@ export function crudPage(cfg) {
       searchBox({ placeholder: cfg.searchPlaceholder ?? 'Buscar…', onSearch: (q) => { ui.q = q; ui.offset = 0; load(); } }),
       toolbarFilters,
       cfg.archivable ? h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { ui.archived = e.target.checked; ui.offset = 0; load(); } }), 'Ver archivados') : null,
-      h('div', { class: 'toolbar__spacer' }), cfg.toolbarExtra?.(), addBtn);
+      h('div', { class: 'toolbar__spacer' }), canWrite() ? cfg.toolbarExtra?.() : null, canWrite() ? addBtn : null);
 
     view.append(...[pageHeader(cfg.title, cfg.subtitle), cfg.usesPeriod ? periodControl() : null, extra, header, toolbar, totalsBox, list].filter(Boolean));
 
@@ -73,7 +74,7 @@ export function crudPage(cfg) {
             icon: 'info',
             title: searching ? 'Sin resultados' : (ui.archived ? 'No hay registros archivados' : cfg.emptyTitle),
             text: searching ? 'Prueba con otra búsqueda o cambia los filtros.' : (ui.archived ? '' : cfg.emptyText),
-            action: !searching && !ui.archived ? h('button', { class: 'btn btn--primary', type: 'button', onclick: () => openEditor(null) }, cfg.addLabel) : null,
+            action: !searching && !ui.archived && canWrite() ? h('button', { class: 'btn btn--primary', type: 'button', onclick: () => openEditor(null) }, cfg.addLabel) : null,
           }));
           return;
         }
@@ -92,6 +93,7 @@ export function crudPage(cfg) {
     // ---------------- acciones
     function rowActions(row) {
       const actions = [];
+      if (!canWrite()) return (cfg.extraActions?.(row, { reload: load }) ?? []).filter((a) => a.readOnly);
       for (const a of cfg.extraActions?.(row, { reload: load }) ?? []) actions.push(a);
       if (ui.archived) {
         actions.push({ label: 'Restaurar', onClick: () => restore(row) });

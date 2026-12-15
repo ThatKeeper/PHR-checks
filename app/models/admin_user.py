@@ -8,8 +8,12 @@ from app.core.database import Base
 from app.models.mixins import utcnow
 
 
-ROLE_OWNER = "owner"      # quien instaló la app: aprueba cuentas y administra usuarios
-ROLE_MEMBER = "member"    # persona de la oficina aprobada por el propietario: trabaja con los mismos clientes
+ROLE_OWNER = "owner"        # cuenta principal: todo, incluido nombrar administradores y Google Drive
+ROLE_ADMIN = "admin"        # administrador: todo con los datos y gestiona usuarios (salvo propietario y administradores)
+ROLE_MEMBER = "member"      # usuario: trabaja con los datos de todos los clientes (registrar, editar, escanear, exportar)
+ROLE_READONLY = "readonly"  # solo lectura: ve y descarga todo, pero no crea, cambia ni borra nada
+ROLES = (ROLE_OWNER, ROLE_ADMIN, ROLE_MEMBER, ROLE_READONLY)
+ASSIGNABLE_ROLES = (ROLE_ADMIN, ROLE_MEMBER, ROLE_READONLY)   # el de propietario se transfiere aparte
 STATUS_ACTIVE = "active"
 STATUS_PENDING = "pending"    # se registró y espera aprobación: no puede iniciar sesión
 STATUS_REJECTED = "rejected"
@@ -48,6 +52,17 @@ class AdminUser(Base):
         return self.role == ROLE_OWNER
 
     @property
+    def is_admin(self) -> bool:
+        """Propietario o administrador: gestionan usuarios."""
+        return self.role in (ROLE_OWNER, ROLE_ADMIN)
+
+    @property
+    def is_readonly(self) -> bool:
+        return self.role == ROLE_READONLY
+
+    @property
     def may_approve(self) -> bool:
-        """El propietario siempre puede aprobar; un miembro, solo si el propietario se lo permitió."""
-        return self.is_owner or bool(self.can_approve)
+        """Propietario y administradores siempre; un usuario, solo si se lo permitieron; solo lectura, nunca."""
+        if self.is_readonly:
+            return False
+        return self.is_admin or bool(self.can_approve)

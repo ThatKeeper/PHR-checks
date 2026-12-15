@@ -44,7 +44,7 @@ export const quotationsPage = crudPage({
   ],
   fields: FIELDS,
   extraActions: (row) => [{
-    label: 'Exportar PDF',
+    label: 'Exportar PDF', readOnly: true,
     onClick: async () => {
       try {
         await downloadFile(scoped(`/quotations/${row.id}/pdf`), `Cotizacion_${row.quotation_number}.pdf`);

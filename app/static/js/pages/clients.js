@@ -39,7 +39,7 @@ export const clientsPage = crudPage({
   ],
   fromRow: (r) => ({ legal_name: r.legal_name, rnc: r.rnc, tax_regime: r.tax_regime, phone: r.phone, email: r.email, address: r.address }),
   archiveText: (r) => `«${r.legal_name}» dejará de aparecer entre los clientes activos. Sus datos y documentos NO se borran y podrás restaurarlo.`,
-  extraActions: (row) => (row.archived_at ? [] : [{ label: 'Abrir', onClick: () => { setClient(row.id); toast.success(`Cliente activo: ${row.legal_name}.`); } }]),
+  extraActions: (row) => (row.archived_at ? [] : [{ label: 'Abrir', readOnly: true, onClick: () => { setClient(row.id); toast.success(`Cliente activo: ${row.legal_name}.`); } }]),
   afterSave: (res, { editing }) => {
     if (editing) return false;
     toast.success(`Cliente guardado: ${res.legal_name}.`, { action: { label: 'Abrir cliente', onClick: () => setClient(res.id) } });

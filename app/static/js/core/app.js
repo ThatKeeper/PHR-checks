@@ -80,6 +80,8 @@ async function logout() {
 function buildApp(me) {
   state.user = me.user;
   state.sessionId = me.session.id;
+  // Solo lectura: se ocultan los controles que modifican datos (el servidor además los rechaza siempre).
+  document.body.classList.toggle('is-readonly', me.user.role === 'readonly');
 
   const shell = h('div', { class: 'shell' });
   const scrim = h('div', { class: 'scrim', 'aria-hidden': 'true' });

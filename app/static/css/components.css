@@ -368,3 +368,30 @@ dialog.dialog--wide { width: min(780px, calc(100vw - 24px)); }
 .stack--tight { gap: 8px; }
 .badge--info { color: var(--primary-text); background: var(--primary-soft); }
 .check--compact { font-size: var(--fs-sm); gap: 6px; white-space: nowrap; }
+
+/* ---------- Configuración → Usuarios y roles ---------- */
+.users-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-top: 0; }
+.users-toolbar .input[type="search"] { max-width: 280px; }
+.users-count { margin: 0 0 0 auto; }
+.chip-btn {
+  border: 1px solid var(--rule); background: var(--surface); color: var(--text-secondary); border-radius: 999px;
+  padding: 5px 12px; font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.chip-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+.chip-btn.is-active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-text); font-weight: 600; }
+.chip-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.users-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.users-row.is-inactive .device__name, .users-row.is-inactive .device__meta { opacity: 0.6; }
+.users-danger { color: var(--danger); }
+.select--sm { min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: var(--fs-sm); }
+.role-pill { display: inline-flex; padding: 3px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; background: var(--surface-raised); color: var(--text-secondary); border: 1px solid var(--rule-soft); }
+.role-pill--owner, .role-pill--admin { background: var(--primary-soft); color: var(--primary-text); border-color: transparent; }
+.role-pill--readonly { background: var(--warning-soft); color: var(--warning); border-color: transparent; }
+.roles-legend__list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0 4px; font-size: var(--fs-sm); }
+.roles-legend__list dt { font-weight: 600; }
+.roles-legend__list dd { margin: 0; color: var(--text-secondary); }
+@media (max-width: 599px) {
+  .users-count { margin-left: 0; width: 100%; }
+  .users-actions { justify-content: flex-start; }
+  .roles-legend__list { grid-template-columns: 1fr; }
+}
