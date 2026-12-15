@@ -38,6 +38,12 @@ verificación.
 ---
 
 ## 1. Antes de tocar nada: una copia de lo que hay en Vercel
+> **Si `phr-gamma.vercel.app` muestra «Esta versión no guarda datos en Vercel»:** es normal. Al publicar la v1.6 en
+> `main`, Vercel la desplegó y la app completa ya no arranca con la base en la nube. Tus datos siguen intactos en
+> Neon. Para hacer esta última copia, en Vercel → **Deployments** abre el despliegue anterior (commit `191b47e`,
+> «v1.5») → menú **⋯ → Instant Rollback**. Haz la copia y luego continúa con el paso 5, que reemplaza ese despliegue
+> por la pasarela.
+
 1. Entra a la versión actual (`https://phr-gamma.vercel.app`) con tu cuenta.
 2. **Configuración → Google Drive → Hacer copia ahora.** Espera el aviso «Copia guardada en Drive».
 3. Por si acaso, **Descargar** esa copia a tu PC (botón junto a la copia). Guárdala en un lugar seguro.
