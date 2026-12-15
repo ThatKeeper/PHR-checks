@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#F3F5F8">
+  {% if site_verification %}<meta name="google-site-verification" content="{{ site_verification }}">{% endif %}
   <title>Iniciar sesión · {{ app_name }}</title>
   {% include "_head.html" %}
   <link rel="stylesheet" href="/static/css/login.css?v={{ version }}">
@@ -55,6 +56,7 @@
         <div class="login__meta">
           <span class="login__secure" id="login-secure" hidden></span>
           <span class="login__version">Versión {{ version }}</span>
+          <span class="login__legal"><a href="/privacidad">Privacidad</a><a href="/terminos">Condiciones</a></span>
           <button class="login__swap" id="login-swap" type="button" aria-pressed="false" title="Cambia de lado la foto y el formulario">Intercambiar lados</button>
         </div>
       </div>

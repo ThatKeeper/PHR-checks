@@ -1,0 +1,18 @@
+{% extends "_legal.html" %}
+{% block title %}Condiciones del servicio{% endblock %}
+{% block content %}
+<h1>Condiciones del servicio</h1>
+<p class="legal__lead">Última actualización: 15 de diciembre de 2026.</p>
+<ol>
+  <li><strong>Uso privado.</strong> PHR Consultas es una herramienta interna de la oficina PHR Consultas. Solo pueden usarla
+    las personas cuya cuenta haya sido aprobada por la oficina.</li>
+  <li><strong>Cuentas.</strong> Cada persona es responsable de mantener su contraseña en secreto y de los datos que registra.
+    La oficina puede desactivar cualquier cuenta en cualquier momento.</li>
+  <li><strong>Cifras y formatos fiscales.</strong> Los cálculos de impuestos y los archivos de la DGII se generan a partir de los
+    datos registrados y deben ser revisados por un profesional antes de presentarse. No sustituyen la asesoría fiscal.</li>
+  <li><strong>Disponibilidad.</strong> El servicio se ofrece tal cual; se procura su funcionamiento continuo y se hacen copias
+    de seguridad, pero puede haber interrupciones.</li>
+  <li><strong>Privacidad.</strong> El tratamiento de datos se rige por la <a href="/privacidad">política de privacidad</a>.</li>
+  <li><strong>Contacto.</strong> <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</li>
+</ol>
+{% endblock %}

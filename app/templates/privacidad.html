@@ -1,0 +1,49 @@
+{% extends "_legal.html" %}
+{% block title %}Política de privacidad{% endblock %}
+{% block content %}
+<h1>Política de privacidad</h1>
+<p class="legal__lead">Última actualización: 15 de diciembre de 2026. Responsable: PHR Consultas, contacto
+<a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+
+<h2>1. Qué datos tratamos</h2>
+<ul>
+  <li><strong>Cuentas del personal</strong>: nombre, correo, contraseña (guardada solo como hash Argon2id) y datos técnicos
+    de las sesiones (dispositivo e IP) para la seguridad.</li>
+  <li><strong>Datos contables de los clientes de la oficina</strong>: empresas, RNC, comprobantes fiscales, montos e
+    impuestos, y los documentos que la oficina sube o escanea.</li>
+  <li><strong>Registro de auditoría</strong>: quién creó, cambió o borró cada dato y cuándo.</li>
+</ul>
+
+<h2>2. Para qué</h2>
+<p>Únicamente para prestar el servicio de contabilidad de la oficina: llevar los registros, calcular impuestos, preparar
+los formatos de la DGII y conservar los documentos. No vendemos, alquilamos ni compartimos datos con terceros con fines
+comerciales ni publicitarios, ni los usamos para entrenar modelos.</p>
+
+<h2>3. Datos de Google (Google Drive)</h2>
+<ul>
+  <li>Permiso solicitado: <code>https://www.googleapis.com/auth/drive.file</code>. Con él la aplicación solo accede a los
+    archivos y carpetas que ella misma crea en el Drive de la oficina (carpeta «PHR Consultas»). No ve el resto del Drive.</li>
+  <li>Uso: guardar los documentos de los clientes y las copias de seguridad de la base de datos, y volver a leerlos cuando
+    el personal los abre desde la aplicación.</li>
+  <li>El token de acceso se guarda cifrado. Los datos de Google no se transfieren a terceros, salvo lo necesario para
+    prestar el servicio (alojamiento), y no se usan para publicidad.</li>
+  <li>El uso de la información recibida de las API de Google cumple la
+    <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Política de datos de usuario de los
+    servicios de API de Google</a>, incluidos los requisitos de uso limitado.</li>
+  <li>Se puede revocar el acceso en cualquier momento desde la aplicación (Configuración → Google Drive → Desconectar)
+    o desde <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</li>
+</ul>
+
+<h2>4. Dónde se guardan y cómo se protegen</h2>
+<p>La aplicación se aloja en Vercel y la base de datos en Neon (PostgreSQL), con conexiones cifradas (HTTPS y TLS).
+Los archivos van al Google Drive de la oficina. Aplicamos control de acceso por usuario, bloqueo por intentos fallidos,
+registro de auditoría inalterable y copias de seguridad cifradas.</p>
+
+<h2>5. Cuánto tiempo</h2>
+<p>Mientras la oficina preste el servicio al cliente y durante los plazos que exige la normativa fiscal dominicana.
+Después se eliminan o se devuelven al cliente.</p>
+
+<h2>6. Derechos</h2>
+<p>Puedes pedir acceso, corrección o eliminación de tus datos escribiendo a
+<a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+{% endblock %}

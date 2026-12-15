@@ -1,0 +1,21 @@
+{% extends "_legal.html" %}
+{% block title %}Acerca de{% endblock %}
+{% block content %}
+<h1>PHR Consultas</h1>
+<p class="legal__lead">Aplicación privada de la oficina de contabilidad PHR Consultas (PHR Contadores), en República Dominicana,
+para llevar la contabilidad de sus clientes.</p>
+<h2>Qué hace</h2>
+<ul>
+  <li>Registro de ventas, compras, gastos, inventario, activos, pasivos y patrimonio de cada cliente.</li>
+  <li>ITBIS, ISR estimado y los formatos de envío de datos 606, 607 y 608 de la DGII.</li>
+  <li>Escáner de comprobantes con lectura automática del texto (se hace en el propio navegador).</li>
+  <li>Archivo documental y copias de seguridad en el Google Drive de la oficina.</li>
+</ul>
+<h2>Quién la usa</h2>
+<p>Solo el personal de la oficina. No hay registro abierto al público: cada cuenta la aprueba la oficina.</p>
+<h2>Uso de Google Drive</h2>
+<p>La aplicación pide únicamente el permiso <strong>drive.file</strong>: puede ver y modificar solo los archivos y carpetas
+que ella misma crea (la carpeta «PHR Consultas»). No puede leer ni modificar ningún otro archivo de tu Google Drive.
+Detalles en la <a href="/privacidad">política de privacidad</a>.</p>
+<p><a class="btn btn--primary" href="/login">Entrar a la aplicación</a></p>
+{% endblock %}

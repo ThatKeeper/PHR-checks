@@ -1,5 +1,6 @@
 """Configuración por variables de entorno (sin secretos en el código)."""
 import os
+import re
 from functools import lru_cache
 
 from pydantic import Field, field_validator, model_validator
@@ -122,6 +123,15 @@ class Settings(BaseSettings):
     # Copia diaria en Google Drive hecha por esta PC (hora local, 0-23). -1 la desactiva.
     drive_backup_hour: int = 2
 
+    # ---------------------------------------------------------------- páginas públicas y verificación de Google (v1.6)
+    # Correo de contacto que muestran /acerca, /privacidad y /terminos (las pide Google para publicar la app OAuth).
+    contact_email: str = "phrconsultas@gmail.com"
+    # Verificación del dominio en Google Search Console, sin tocar código (pon UNA de las dos en Vercel):
+    #   GOOGLE_SITE_VERIFICATION      = el «content» de la etiqueta HTML que da Search Console
+    #   GOOGLE_SITE_VERIFICATION_FILE = el nombre del archivo HTML que da Search Console (googleXXXXXXXX.html)
+    google_site_verification: str = ""
+    google_site_verification_file: str = ""
+
     # ---------------------------------------------------------------- correo saliente (SMTP)
     # Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_USER=tu@gmail.com, SMTP_PASSWORD=<contraseña de aplicación>
     smtp_host: str = ""
@@ -213,6 +223,10 @@ class Settings(BaseSettings):
             raise ValueError("En producción ALLOWED_ORIGINS solo puede contener orígenes https://.")
         if self.storage_backend not in ("auto", "file", "database"):
             raise ValueError('STORAGE_BACKEND debe ser "auto", "file" o "database".')
+        if self.google_site_verification and not re.fullmatch(r"[A-Za-z0-9_-]{10,100}", self.google_site_verification):
+            raise ValueError("GOOGLE_SITE_VERIFICATION debe ser solo el valor «content» de la etiqueta de Google.")
+        if self.google_site_verification_file and not re.fullmatch(r"google[0-9a-f]{8,40}\.html", self.google_site_verification_file):
+            raise ValueError("GOOGLE_SITE_VERIFICATION_FILE debe ser el nombre del archivo de Google (googleXXXX.html).")
         if self.gateway_secret and len(self.gateway_secret) < MIN_SECRET_LENGTH:
             raise ValueError("GATEWAY_SECRET debe tener al menos 32 caracteres (la misma clave que PHR_GATEWAY_SECRET en Vercel).")
         if self.gateway_only_hosts_list and not self.gateway_secret:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -207,13 +207,36 @@ def create_app() -> FastAPI:
     def login_page(request: Request, db: Session = Depends(get_db)):
         if has_session(request, db):
             return RedirectResponse("/", status_code=303)
-        return templates.TemplateResponse(request, "login.html", {**page_context, "registration_enabled": registration_open(db)})
+        return templates.TemplateResponse(request, "login.html", {**page_context, "registration_enabled": registration_open(db),
+                                                                  "site_verification": settings.google_site_verification})
 
     @app.get("/registro", include_in_schema=False)
     def register_page(request: Request, db: Session = Depends(get_db)):
         if has_session(request, db):
             return RedirectResponse("/", status_code=303)
         return templates.TemplateResponse(request, "registro.html", {**page_context, "registration_enabled": registration_open(db)})
+
+    # ---------------------------------------------------------------- páginas públicas (Google las pide para publicar la app)
+    legal_context = {**page_context, "contact_email": settings.contact_email, "site_verification": settings.google_site_verification}
+
+    @app.get("/acerca", include_in_schema=False)
+    def about_page(request: Request):
+        return templates.TemplateResponse(request, "acerca.html", legal_context)
+
+    @app.get("/privacidad", include_in_schema=False)
+    def privacy_page(request: Request):
+        return templates.TemplateResponse(request, "privacidad.html", legal_context)
+
+    @app.get("/terminos", include_in_schema=False)
+    def terms_page(request: Request):
+        return templates.TemplateResponse(request, "terminos.html", legal_context)
+
+    if settings.google_site_verification_file:   # archivo de verificación de Google Search Console (nombre validado)
+        verification_name = settings.google_site_verification_file
+
+        @app.get(f"/{verification_name}", include_in_schema=False)
+        def google_site_verification_file():
+            return PlainTextResponse(f"google-site-verification: {verification_name}")
 
     @app.get("/aprobar", include_in_schema=False)
     def approve_page(request: Request):

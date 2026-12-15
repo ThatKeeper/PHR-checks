@@ -39,3 +39,40 @@ def test_app_shell_scripts_for_shortcuts_and_mobile_tabbar_are_served(client):
     shortcuts = client.get("/static/js/components/shortcuts.js").text
     assert "GO_KEYS" in shortcuts and "isTyping" in shortcuts               # los atajos nunca roban teclas al escribir
     assert "'/documentos/escaner'" in client.get("/static/js/components/tabbar.js").text
+
+
+def test_public_legal_pages_for_google_publishing(make_client, monkeypatch):
+    """Google pide página principal, política de privacidad y condiciones públicas (sin iniciar sesión)."""
+    from app.core.config import get_settings
+    from app.main import create_app
+    from fastapi.testclient import TestClient
+
+    c = make_client()
+    for path, text in (("/acerca", "drive.file"), ("/privacidad", "Uso limitado".lower()), ("/terminos", "Condiciones del servicio")):
+        r = c.get(path)
+        assert r.status_code == 200 and text.lower() in r.text.lower(), path
+        assert "phrconsultas@gmail.com" in r.text
+    assert 'href="/privacidad"' in c.get("/login").text
+    monkeypatch.setenv("GOOGLE_SITE_VERIFICATION", "abcDEF123_-xyz")
+    monkeypatch.setenv("GOOGLE_SITE_VERIFICATION_FILE", "google1234abcd5678ef90.html")
+    get_settings.cache_clear()
+    try:
+        app = TestClient(create_app())
+        assert 'name="google-site-verification" content="abcDEF123_-xyz"' in app.get("/acerca").text
+        r = app.get("/google1234abcd5678ef90.html")
+        assert r.status_code == 200 and r.text == "google-site-verification: google1234abcd5678ef90.html"
+        assert app.get("/google0000.html").status_code == 404
+    finally:
+        monkeypatch.delenv("GOOGLE_SITE_VERIFICATION"); monkeypatch.delenv("GOOGLE_SITE_VERIFICATION_FILE"); get_settings.cache_clear()
+
+
+def test_site_verification_values_are_validated():
+    import pytest
+
+    from app.core.config import Settings
+
+    base = dict(app_secret_key="k" * 40, database_url="sqlite://")
+    with pytest.raises(ValueError):
+        Settings(**base, google_site_verification='"><script>')
+    with pytest.raises(ValueError):
+        Settings(**base, google_site_verification_file="../etc/passwd")

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#F3F5F8">
+  {% if site_verification %}<meta name="google-site-verification" content="{{ site_verification }}">{% endif %}
+  <title>{% block title %}{% endblock %} · {{ app_name }}</title>
+  {% include "_head.html" %}
+  <link rel="stylesheet" href="/static/css/login.css?v={{ version }}">
+</head>
+<body class="login-body legal-body">
+  <main class="legal">
+    <header class="legal__head">
+      <a class="legal__brand" href="/acerca"><span class="brand-mark">{% include "_logo.svg" %}</span><span class="login__brand-name">{{ app_name }}</span></a>
+      <nav class="legal__nav" aria-label="Información">
+        <a href="/acerca">Acerca de</a><a href="/privacidad">Privacidad</a><a href="/terminos">Condiciones</a><a href="/login">Entrar</a>
+      </nav>
+    </header>
+    <article class="legal__body">
+      {% block content %}{% endblock %}
+    </article>
+    <footer class="legal__foot">{{ app_name }} · Contacto: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> · Versión {{ version }}</footer>
+  </main>
+</body>
+</html>
