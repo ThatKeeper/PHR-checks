@@ -30,7 +30,9 @@ NO_CLIENT_ROUTES = {("documents", "list_categories"), ("documents", "create_cate
                     # Catálogos DGII y directorio de contribuyentes (RNC → nombre): son de la oficina, sin client_id.
                     ("dgii", "catalogs"), ("dgii", "list_taxpayers"), ("dgii", "get_taxpayer"), ("dgii", "save_taxpayer"),
                     ("dgii", "delete_taxpayer"), ("dgii", "import_taxpayers"),
-                    ("dgii", "create_taxpayer")}
+                    ("dgii", "create_taxpayer"),
+                    # Estado del almacenamiento de archivos (si Drive está conectado): es de la oficina, no de un cliente.
+                    ("documents", "storage_status")}
 
 
 def _routes():

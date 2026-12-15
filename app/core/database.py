@@ -28,6 +28,14 @@ def _make_engine(url: str):
         # En Vercel cada instancia vive poco: sin pool propio (el de Neon/PgBouncer ya agrupa las conexiones).
         kwargs = {"poolclass": NullPool}
     engine = create_engine(url, **kwargs)
+    if url.startswith("postgresql"):
+        @event.listens_for(engine, "begin")
+        def _transaction_limits(conn):
+            # Límites por transacción (SET LOCAL funciona también tras PgBouncer/Neon en modo transacción): una consulta
+            # o un bloqueo colgados no retienen conexiones ni filas; una sesión abandonada a mitad no bloquea tablas.
+            conn.exec_driver_sql(
+                "SET LOCAL statement_timeout = '30s'; SET LOCAL lock_timeout = '10s'; "
+                "SET LOCAL idle_in_transaction_session_timeout = '60s'")
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")
         def _enable_foreign_keys(dbapi_connection, _record):  # SQLite no las aplica por defecto

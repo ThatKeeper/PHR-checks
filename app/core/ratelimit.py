@@ -22,11 +22,15 @@ WINDOW_SECONDS = 60.0
 _UUID = r"[0-9a-fA-F-]{36}"
 _EXPORT_PATHS = (
     re.compile(r"^/api/v1/financial-statements/pdf$"),
-    re.compile(r"^/api/v1/taxes/(606|607)/download$"),
+    re.compile(r"^/api/v1/taxes/(606|607|608)/download$"),
     re.compile(rf"^/api/v1/quotations/{_UUID}/pdf$"),
     re.compile(rf"^/api/v1/documents/{_UUID}/download$"),
 )
-_UPLOAD_PATHS = (re.compile(r"^/api/v1/documents/?$"), re.compile(r"^/api/v1/documents/scan/?$"))
+_UPLOAD_PATHS = (re.compile(r"^/api/v1/documents/?$"), re.compile(r"^/api/v1/documents/scan/?$"),
+                 re.compile(r"^/api/v1/dgii/import/?$"), re.compile(r"^/api/v1/taxpayers/import/?$"),
+                 re.compile(r"^/api/v1/scanner/pdf-text/?$"))
+# Generan archivos con POST (el cuerpo lleva los datos leídos por el OCR): comparten el cupo de las exportaciones.
+_POST_EXPORT_PATHS = (re.compile(r"^/api/v1/scanner/export/?$"), re.compile(r"^/api/v1/scanner/extract/?$"))
 
 
 @dataclass(frozen=True)
@@ -42,7 +46,7 @@ def classify(method: str, path: str, limits: Limits) -> tuple[str, int] | None:
         return None
     if method == "POST" and any(p.match(path) for p in _UPLOAD_PATHS):
         return "upload", limits.upload_per_min
-    if method == "GET" and any(p.match(path) for p in _EXPORT_PATHS):
+    if (method == "GET" and any(p.match(path) for p in _EXPORT_PATHS)) or (method == "POST" and any(p.match(path) for p in _POST_EXPORT_PATHS)):
         return "export", limits.export_per_min
     if path == "/api/v1/health":
         return None  # el healthcheck del contenedor no debe consumir cupo

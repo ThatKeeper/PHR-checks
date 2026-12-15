@@ -52,3 +52,10 @@ def request_base_url(request: HTTPConnection) -> str:
     """Dirección base que ve el visitante: la pública de Vercel si vino por la pasarela; si no, la de la petición."""
     host = public_host(request)
     return f"https://{host}" if host else str(request.base_url).rstrip("/")
+
+
+def is_https(request: HTTPConnection) -> bool:
+    """La petición llegó al navegador por HTTPS: directa, tras Vercel/Caddy (X-Forwarded-Proto) o por la pasarela."""
+    if request.url.scheme == "https" or via_gateway(request):
+        return True
+    return request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower() == "https"

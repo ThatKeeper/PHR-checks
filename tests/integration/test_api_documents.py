@@ -41,7 +41,8 @@ def disk(db, doc_id):
 
 # ------------------------------------------------------------------ subida y validación
 def test_upload_pdf_with_category_is_classified_and_stored_privately(api, cid, cats, db):
-    r = up(api, cid, "factura enero.pdf", category_id=cats["facturas"], notes=" nota ")
+    data = pdf_bytes()          # una sola vez: el PDF de prueba lleva la hora de creación
+    r = up(api, cid, "factura enero.pdf", data=data, category_id=cats["facturas"], notes=" nota ")
     assert r.status_code == 201
     item = r.json()["item"]
     assert item["kind"] == "pdf" and item["previewable"] is True and item["mime_type"] == "application/pdf"
@@ -50,7 +51,7 @@ def test_upload_pdf_with_category_is_classified_and_stored_privately(api, cid, c
     assert "storage_key" not in r.text  # la ruta física nunca se expone
     path, doc = disk(db, item["id"])
     assert path.is_file() and str(doc.client_id) in str(path) and path.name == f"{doc.id}.pdf"
-    assert path.read_bytes() == pdf_bytes()
+    assert path.read_bytes() == data
 
 
 def test_rules_only_suggest_never_classify(api, cid, cats):

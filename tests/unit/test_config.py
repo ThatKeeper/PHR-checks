@@ -51,3 +51,16 @@ def test_lan_mode_allows_http_in_production_but_nothing_else():
 
 def test_lan_mode_is_off_by_default():
     assert Settings(**BASE).lan_mode is False
+
+
+def test_remote_database_url_gets_tls_and_insecure_modes_are_rejected():
+    import pytest
+
+    from app.core.config import Settings, enforce_tls
+
+    s = Settings(app_secret_key="k" * 40, database_url="postgres://u:p@ep-cool.us-east-1.aws.neon.tech/neondb")
+    assert s.database_url == "postgresql+psycopg://u:p@ep-cool.us-east-1.aws.neon.tech/neondb?sslmode=require"
+    with pytest.raises(ValueError):
+        Settings(app_secret_key="k" * 40, database_url="postgresql://u:p@ep-x.neon.tech/db?sslmode=prefer")
+    assert enforce_tls("sqlite:///x.db") == "sqlite:///x.db"
+    assert enforce_tls("postgresql+psycopg://u:p@localhost/db") == "postgresql+psycopg://u:p@localhost/db"

@@ -12,22 +12,36 @@ import { toast } from '../components/toast.js';
 import { confirmDialog } from '../components/dialog.js';
 import { pickTransaction } from '../components/pickTransaction.js';
 import { loadCategories, downloadHref } from '../components/docPreview.js';
+import { recognize, base64ToBlob } from '../core/ocr.js';
+import { downloadPost } from '../core/download.js';
+import { money } from '../core/format.js';
 
 const MAX_PAGES = LIMITS.scanPages;
 const today = () => new Date().toISOString().slice(0, 10);
 let seq = 0;
 
 export const scannerPage = withClient((view, { signal }) => {
-  const S = { pages: [], stream: null, facing: 'environment', transaction: null, busy: false, result: null };
+  const S = { pages: [], stream: null, facing: 'environment', transaction: null, busy: false, result: null, ocr: null, canUpload: true };
 
   // ------------------------------------------------------------------ contenedores persistentes
   const sourceBox = h('section', { class: 'card', 'aria-labelledby': 'src-title' });
   const cameraBox = h('section', { class: 'card camera', hidden: true, 'aria-label': 'Cámara' });
   const pagesBox = h('section', { class: 'card', 'aria-labelledby': 'pg-title' });
+  const ocrBox = h('section', { class: 'card', 'aria-labelledby': 'ocr-title' });
   const formBox = h('section', { class: 'card', 'aria-labelledby': 'fm-title' });
+  const driveNotice = h('div', { hidden: true });
   const resultBox = h('section', { class: 'card', hidden: true, 'aria-label': 'Resultado' });
-  const stack = h('div', { class: 'stack' }, sourceBox, cameraBox, pagesBox, formBox, resultBox);
-  view.append(pageHeader('Escáner', 'Captura o importa páginas, ajústalas y únelas en un solo PDF guardado en el cliente activo.'), stack);
+  const stack = h('div', { class: 'stack' }, driveNotice, sourceBox, cameraBox, pagesBox, ocrBox, formBox, resultBox);
+  view.append(pageHeader('Escáner', 'Captura o importa páginas, lee sus datos automáticamente, descárgalos en el formato que quieras y guarda el PDF en Google Drive.'), stack);
+
+  // Los archivos se guardan en Google Drive: sin Drive se puede leer y descargar, pero no guardar el PDF.
+  api('/documents/storage', { signal }).then((st) => {
+    S.canUpload = st.can_upload;
+    driveNotice.hidden = st.can_upload;
+    driveNotice.replaceChildren(st.can_upload ? '' : h('div', { class: 'alert alert--warning', role: 'note' }, icon('triangle-alert', { size: 18 }),
+      h('span', {}, 'Google Drive no está conectado: puedes leer los datos y descargarlos, pero el PDF no se puede guardar hasta que el propietario lo conecte en Configuración → Google Drive.')));
+    updateForm();
+  }).catch(() => {});
 
   const guard = (e) => { if (S.pages.length && !S.result) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', guard);
@@ -187,6 +201,145 @@ export const scannerPage = withClient((view, { signal }) => {
     dialog.showModal();
   }
 
+  // ------------------------------------------------------------------ lectura automática (OCR en el navegador)
+  const CONF = { high: ['Seguro', 'badge--success'], medium: ['Revisar', 'badge--warning'], low: ['Dudoso', 'badge--warning'], none: ['No encontrado', 'badge--danger'] };
+  const OCR_FIELDS = [
+    ['name', 'Emisor', 'text', true], ['rnc', 'RNC o cédula', 'text'], ['ncf', 'NCF', 'text'], ['date', 'Fecha', 'date'],
+    ['subtotal', 'Subtotal', 'money'], ['itbis', 'ITBIS', 'money'], ['tip', 'Propina legal', 'money'], ['total', 'Total', 'money'],
+  ];
+  const FORMATS = [['pdf', 'PDF'], ['docx', 'Word (.docx)'], ['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV'], ['json', 'JSON'], ['txt', 'Texto (.txt)']];
+  const ocrInputs = {};
+  const ocrText = h('textarea', { class: 'input input--area ocr__text', id: 'ocr-text', rows: 8, spellcheck: 'false' });
+  const ocrProgress = h('progress', { max: '100', value: '0', hidden: true });
+  const ocrStatus = h('p', { class: 'form__status', 'aria-live': 'polite', hidden: true });
+  const ocrWarnings = h('div', { class: 'stack stack--tight' });
+  const ocrResult = h('div', { class: 'form-grid ocr', hidden: true });
+  const readBtn = h('button', { class: 'btn btn--primary', type: 'button', id: 'btn-ocr', disabled: true, onclick: readPages }, icon('scan-line', { size: 18 }), 'Leer datos automáticamente');
+  const formatSel = h('select', { class: 'select', id: 'ocr-format', 'aria-label': 'Formato del archivo' }, FORMATS.map(([v, l]) => h('option', { value: v }, l)));
+  const txType = h('select', { class: 'select', id: 'ocr-type', 'aria-label': 'Registrar como' },
+    h('option', { value: 'expense' }, 'Gasto'), h('option', { value: 'purchase' }, 'Compra'));
+  const registerBtn = h('button', { class: 'btn btn--primary', type: 'button', id: 'btn-register', onclick: registerTx }, icon('plus', { size: 18 }), 'Registrar');
+
+  for (const [key, label, type, wide] of OCR_FIELDS) {
+    const input = h('input', { class: 'input', id: `ocr-${key}`, type: type === 'date' ? 'date' : 'text', inputmode: type === 'money' ? 'decimal' : undefined, autocomplete: 'off' });
+    const badge = h('span', { class: 'badge', hidden: true });
+    ocrInputs[key] = { input, badge, type };
+    ocrResult.append(h('div', { class: `field ${wide ? 'field--wide' : ''}` },
+      h('label', { class: 'field__label', for: `ocr-${key}` }, label, ' ', badge), input));
+  }
+  ocrResult.append(
+    h('div', { class: 'field field--wide' }, ocrWarnings),
+    h('details', { class: 'field field--wide reference' }, h('summary', {}, 'Texto reconocido (puedes corregirlo y volver a analizar)'), ocrText,
+      h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => analyze(ocrText.value).catch((e) => toast.error(e.message)) }, 'Volver a analizar')),
+    h('div', { class: 'field field--wide ocr__actions' },
+      h('div', { class: 'ocr__group' }, h('span', { class: 'field__label' }, 'Descargar los datos'),
+        h('div', { class: 'toolbar' }, formatSel, h('button', { class: 'btn btn--secondary', type: 'button', onclick: downloadData }, icon('download', { size: 18 }), 'Descargar'))),
+      h('div', { class: 'ocr__group' }, h('span', { class: 'field__label' }, 'Registrar en la contabilidad'),
+        h('div', { class: 'toolbar' }, txType, registerBtn))));
+
+  ocrBox.replaceChildren(
+    h('div', { class: 'card__header' }, h('div', {}, h('h2', { id: 'ocr-title' }, '3. Lee los datos (opcional)'),
+      h('p', {}, 'El texto se reconoce en este equipo; se detectan emisor, RNC, NCF, fecha y montos para descargarlos o registrarlos como gasto o compra.'))),
+    h('div', { class: 'card__body stack' }, h('div', { class: 'toolbar' }, readBtn), ocrStatus, ocrProgress, ocrResult));
+
+  function setOcrStatus(text, pct = null) {
+    ocrStatus.hidden = !text; ocrStatus.textContent = text ?? '';
+    ocrProgress.hidden = pct === null; if (pct !== null) ocrProgress.value = pct;
+  }
+
+  async function readPages() {
+    if (!S.pages.length) return;
+    readBtn.disabled = true; readBtn.classList.add('is-loading');
+    const texts = [];
+    try {
+      let n = 0;
+      const total = S.pages.length;
+      for (const p of S.pages) {
+        n += 1;
+        const images = [];
+        if (p.kind === 'image') images.push(p.blob);
+        else {
+          setOcrStatus(`Abriendo «${p.name}»…`, 0);
+          const fd = new FormData(); fd.append('file', p.file, p.file.name);
+          const res = await upload(scoped('/scanner/pdf-text'), fd, { signal });
+          for (const page of res.pages) { if (page.text) texts.push(page.text); else images.push(base64ToBlob(page.image)); }
+        }
+        for (const img of images) {
+          texts.push(await recognize(img, (fraction, stage) => setOcrStatus(`${stage}: página ${n} de ${total}… ${Math.round(fraction * 100)} %`, Math.round(fraction * 100))));
+        }
+      }
+      ocrText.value = texts.join('\n\n----- página siguiente -----\n\n').trim();
+      if (!ocrText.value) { toast.warning('No se reconoció texto. Prueba con una foto más nítida y bien iluminada.'); return; }
+      await analyze(ocrText.value);
+    } catch (err) {
+      if (err.name !== 'AbortError') toast.error(err.message);
+    } finally {
+      readBtn.disabled = !S.pages.length; readBtn.classList.remove('is-loading'); setOcrStatus(null);
+    }
+  }
+
+  async function analyze(text) {
+    if (!text.trim()) return;
+    const res = await api(scoped('/scanner/extract'), { method: 'POST', body: { text: text.slice(0, 100000) }, signal });
+    S.ocr = res;
+    for (const [key, , type] of OCR_FIELDS) {
+      const f = res.fields[key] ?? { value: null, confidence: 'none' };
+      const { input, badge } = ocrInputs[key];
+      input.value = f.value ?? '';
+      const [label, cls] = CONF[f.confidence] ?? CONF.none;
+      badge.hidden = false; badge.className = `badge ${cls}`; badge.textContent = label;
+      badge.title = f.source ? `Leído de: ${f.source}` : '';
+      if (type === 'money' && f.value) input.title = money(f.value);
+    }
+    ocrWarnings.replaceChildren(...res.warnings.map((w) => h('div', { class: 'alert alert--warning', role: 'note' }, icon('triangle-alert', { size: 18 }), h('span', {}, w))));
+    ocrResult.hidden = false;
+    // Sugerencias para el documento: nombre, fecha y notas con lo leído
+    const v = ocrValues();
+    if (v.ncf && name.value.startsWith('Escaneo ')) name.value = `Factura ${v.ncf}${v.name ? ` · ${v.name}` : ''}`.slice(0, 120);
+    if (v.date && !docDate.value) docDate.value = v.date;
+    if (!notes.value.trim()) notes.value = [v.rnc && `RNC ${v.rnc}`, v.ncf && `NCF ${v.ncf}`, v.total && `Total RD$ ${v.total}`].filter(Boolean).join(' · ');
+    if (res.document_kind === 'credit_note') toast.info('Parece una nota de crédito (B04/E34).');
+  }
+
+  function ocrValues() {
+    const out = {};
+    for (const [key, , type] of OCR_FIELDS) {
+      let value = ocrInputs[key].input.value.trim();
+      if (type === 'money') value = value.replace(/[,\s]/g, '').replace(/^RD\$/i, '');
+      out[key] = value || null;
+    }
+    return out;
+  }
+
+  const apiMessage = (err) => (err.details?.length ? err.details.map((d) => d.message).join(' ') : err.message);
+
+  async function downloadData() {
+    try {
+      await downloadPost(scoped('/scanner/export'), { format: formatSel.value, filename: name.value.trim() || 'Documento escaneado', fields: ocrValues(), text: ocrText.value.slice(0, 100000) });
+    } catch (err) { toast.error(apiMessage(err)); }
+  }
+
+  async function registerTx() {
+    const v = ocrValues();
+    if (!v.name || !v.date || !v.subtotal) { toast.error('Para registrar hacen falta emisor, fecha y subtotal.'); return; }
+    const type = txType.value;
+    const body = {
+      type, transaction_date: v.date, ncf: v.ncf, third_party_name: v.name, third_party_rnc: v.rnc,
+      purchase_class: type === 'purchase' ? '09' : '02', legal_tip: v.tip || '0.00',
+      ...(Number(v.itbis || 0) > 0 ? { taxable_amount: v.subtotal, itbis_treatment: 'manual', itbis_amount: v.itbis }
+        : { taxable_amount: '0.00', itbis_treatment: 'exempt', exempt_amount: v.subtotal }),
+      notes: 'Registrado desde el escáner (lectura automática). Revisa forma de pago y retenciones.',
+    };
+    registerBtn.disabled = true;
+    try {
+      const res = await api(scoped('/transactions'), { method: 'POST', body });
+      for (const w of res.warnings ?? []) toast.warning(w.message);
+      S.transaction = { id: res.item.id, ncf: res.item.ncf, third_party_name: res.item.third_party_name };
+      renderTx();
+      toast.success(`${type === 'purchase' ? 'Compra registrada' : 'Gasto registrado'}. Completa la forma de pago en ${type === 'purchase' ? 'Compras' : 'Gastos'}; el PDF quedará vinculado.`);
+    } catch (err) { toast.error(apiMessage(err)); } finally { registerBtn.disabled = false; }
+  }
+
   // ------------------------------------------------------------------ datos del documento y generación
   const clientName = () => state.clientNames[state.clientId] ?? 'el cliente activo';
   const name = h('input', { class: 'input', id: 'scan-name', type: 'text', value: `Escaneo ${today()}` });
@@ -205,7 +358,7 @@ export const scannerPage = withClient((view, { signal }) => {
   confirmBox.addEventListener('change', updateForm);
 
   formBox.replaceChildren(
-    h('div', { class: 'card__header' }, h('div', {}, h('h2', { id: 'fm-title' }, '3. Clasifica y guarda'), h('p', {}, 'El PDF se genera en el servidor y se guarda en el archivo documental.'))),
+    h('div', { class: 'card__header' }, h('div', {}, h('h2', { id: 'fm-title' }, '4. Clasifica y guarda'), h('p', {}, 'El PDF se genera en el servidor y se guarda en Google Drive, en la carpeta del cliente.'))),
     h('div', { class: 'card__body form' },
       h('div', { class: 'client-banner' }, icon('users', { size: 18 }), h('span', {}, 'Se guardará en: ', h('strong', {}, clientName()))),
       h('div', { class: 'form-grid' },
@@ -224,7 +377,10 @@ export const scannerPage = withClient((view, { signal }) => {
     txChip.textContent = t ? `${t.ncf ?? '(sin NCF)'} · ${t.third_party_name}` : '';
     formBox.querySelector('#tx-clear').hidden = !t;
   }
-  function updateForm() { generate.disabled = S.busy || !S.pages.length || !confirmBox.checked; }
+  function updateForm() {
+    generate.disabled = S.busy || !S.pages.length || !confirmBox.checked || !S.canUpload;
+    readBtn.disabled = !S.pages.length;
+  }
 
   async function generatePdf() {
     errorBox.hidden = true;
@@ -266,7 +422,7 @@ export const scannerPage = withClient((view, { signal }) => {
     S.pages.forEach((p) => p.url && URL.revokeObjectURL(p.url));
     S.pages = [];
     stopCamera();
-    for (const box of [sourceBox, pagesBox, formBox]) box.hidden = true;
+    for (const box of [sourceBox, pagesBox, ocrBox, formBox]) box.hidden = true;
     const preview = h('div', { class: 'result__preview' }, h('div', { class: 'skeleton viewer__skeleton' }));
     resultBox.hidden = false;
     resultBox.replaceChildren(
@@ -287,7 +443,8 @@ export const scannerPage = withClient((view, { signal }) => {
     name.value = `Escaneo ${today()}`; notes.value = ''; docDate.value = ''; category.value = ''; confirmBox.checked = false;
     renderTx();
     resultBox.hidden = true;
-    for (const box of [sourceBox, pagesBox, formBox]) box.hidden = false;
+    for (const box of [sourceBox, pagesBox, ocrBox, formBox]) box.hidden = false;
+    S.ocr = null; ocrResult.hidden = true; ocrText.value = ''; ocrWarnings.replaceChildren();
     renderPages();
   }
 

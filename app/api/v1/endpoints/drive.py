@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_client_ip, require_auth
@@ -36,7 +36,8 @@ class FolderIn(BaseModel):
 
 
 class RestoreIn(BaseModel):
-    confirm: str
+    model_config = ConfigDict(extra="forbid")
+    confirm: str = Field(max_length=20)
 
 
 @router.get("/status")

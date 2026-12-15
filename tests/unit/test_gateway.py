@@ -68,3 +68,27 @@ def test_daily_drive_backup_is_due_once_per_day_after_the_hour():
     assert _due({"last_backup": {"ok": True, "at": "2026-12-15T06:30:00+00:00"}}, 2, now) is False   # ya hay copia hoy
     assert _due({"last_backup": {"ok": True, "at": "2026-12-14T06:30:00+00:00"}}, 2, now) is True
     assert _due({"last_backup": {"ok": False, "at": "2026-12-15T06:30:00+00:00"}}, 2, now) is True   # la de hoy falló
+
+
+def test_https_is_forced_when_required(monkeypatch, client):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "force_https", True)
+    r = client.get("/login", follow_redirects=False)
+    assert r.status_code == 308 and r.headers["location"].startswith("https://")
+    assert client.post("/api/v1/auth/login", json={}).status_code == 403            # la API no acepta HTTP
+    assert client.get("/api/v1/health").status_code == 200                         # el healthcheck interno sí
+    ok = client.get("/login", headers={"x-forwarded-proto": "https"})               # tras Vercel/Caddy
+    assert ok.status_code == 200 and "preload" in ok.headers["strict-transport-security"]
+    assert "upgrade-insecure-requests" in ok.headers["content-security-policy"]
+    monkeypatch.setattr(settings, "force_https", False)
+    plain = client.get("/login")
+    assert plain.status_code == 200 and "upgrade-insecure-requests" not in plain.headers["content-security-policy"]
+
+
+def test_https_required_defaults():
+    from app.core.config import Settings
+
+    base = dict(app_secret_key="x" * 40, database_url="sqlite://")
+    assert Settings(**base).https_required is False
+    assert Settings(**base, app_env="production", session_cookie_secure=True, allowed_origins="https://a.b").https_required is True
+    assert Settings(**base, app_env="production", lan_mode=True).https_required is False

@@ -44,11 +44,21 @@ def list_documents(
                                           unlinked=unlinked, date_from=date_from, date_to=date_to, limit=page.limit, offset=page.offset))
 
 
+@router.get("/storage")
+def storage_status(auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
+    """Dónde se guardarán los archivos subidos: la interfaz avisa ANTES de que alguien escanee si falta Drive."""
+    from app.services.gdrive import connection
+
+    connected = connection.drive_for(db) is not None
+    required = get_settings().files_require_drive
+    return {"drive_connected": connected, "drive_required": required, "can_upload": connected or not required}
+
+
 @router.post("", status_code=201)
 def upload_document(
     request: Request, file: UploadFile = File(...), category_id: uuid.UUID | None = Form(None),
-    document_date: date | None = Form(None), notes: str | None = Form(None), transaction_id: uuid.UUID | None = Form(None),
-    ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
+    document_date: date | None = Form(None), notes: str | None = Form(None, max_length=2000),
+    transaction_id: uuid.UUID | None = Form(None), ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
 ):
     data = service.read_limited(file.file, get_settings().max_upload_size)
     doc, warnings = service.create_document(
@@ -59,8 +69,8 @@ def upload_document(
 
 @router.post("/scan", status_code=201)
 def scan_to_pdf(
-    request: Request, pages: list[UploadFile] = File(...), name: str | None = Form(None),
-    category_id: uuid.UUID | None = Form(None), document_date: date | None = Form(None), notes: str | None = Form(None),
+    request: Request, pages: list[UploadFile] = File(...), name: str | None = Form(None, max_length=200),
+    category_id: uuid.UUID | None = Form(None), document_date: date | None = Form(None), notes: str | None = Form(None, max_length=2000),
     transaction_id: uuid.UUID | None = Form(None), ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
 ):
     """Une las páginas recibidas (en el orden enviado) en un PDF. Acepta imágenes y PDF (cada PDF aporta sus páginas)."""

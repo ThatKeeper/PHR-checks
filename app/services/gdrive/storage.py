@@ -61,6 +61,17 @@ def upload_to_drive(db, drive, state: dict, key: str, data: bytes, *, filename: 
     return meta["id"]
 
 
+from app.core.errors import AppError  # noqa: E402
+
+
+class DriveRequired(AppError):
+    """Sin Drive conectado no se guarda ningún archivo en la base de datos de la nube (espacio limitado, ~1 GB)."""
+    status_code = 409
+    code = "drive_required"
+    message = ("Los archivos se guardan en Google Drive y no está conectado. Pide al propietario que lo conecte en "
+               "Configuración → Google Drive; hasta entonces no se pueden subir documentos ni escaneos.")
+
+
 class HybridStorage(_KeyMaker):
     def __init__(self, base):
         self.base = base
@@ -81,6 +92,10 @@ class HybridStorage(_KeyMaker):
             state = connection.get_state(db)
             drive = connection.drive_for(db, state)
             if drive is None:
+                from app.core.config import get_settings
+
+                if get_settings().files_require_drive:
+                    raise DriveRequired()
                 self.base.save(storage_key, data)
                 return
             upload_to_drive(db, drive, state, storage_key, data, filename=filename, mime=mime)

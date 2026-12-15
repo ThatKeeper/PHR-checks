@@ -1,7 +1,8 @@
 import uuid
 from datetime import date
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.common import In
 
@@ -29,6 +30,7 @@ class CategoryUpdate(In):
 
 
 class RuleIn(BaseModel):
-    category: str
-    keywords: list[str] = []
-    extensions: list[str] = []
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    category: str = Field(min_length=1, max_length=80)
+    keywords: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=50)
+    extensions: list[Annotated[str, Field(max_length=10)]] = Field(default_factory=list, max_length=30)

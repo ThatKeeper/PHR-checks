@@ -26,12 +26,15 @@ from app import __version__
 BASE_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger("phr.http")
 
+# 'wasm-unsafe-eval' solo permite compilar WebAssembly (el OCR del escáner, servido desde /static/vendor); no habilita
+# eval() de JavaScript. worker-src 'self': el OCR corre en un Web Worker del mismo origen.
 CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-    "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; "
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; "
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; "
     "form-action 'self'; frame-ancestors 'none'"
 )
 DOCS_PATHS = ("/api/docs", "/api/openapi.json")
+MAX_QUERY_LENGTH = 4096          # ningún filtro legítimo necesita más; corta abusos antes de validar
 GATEWAY_MAX_UPLOAD = 4_194_304    # 4 MiB por archivo cuando se entra por la pasarela de Vercel
 GATEWAY_MAX_REQUEST = 4_500_000
 CLOUD_REFUSED = (
@@ -92,11 +95,19 @@ def create_app() -> FastAPI:
     def guard(request: Request) -> JSONResponse | None:
         """Rechaza antes de procesar: entrada directa al túnel sin pasar por la pasarela, cuerpo declarado demasiado
         grande o demasiadas peticiones desde la misma IP."""
-        from app.core.gateway import blocked_direct_access
+        from app.core.gateway import blocked_direct_access, is_https
 
         if blocked_direct_access(request):
             return _early_error(403, "gateway_only", "Entra por la dirección oficial de PHR Consultas.")
         path = request.url.path
+        if len(request.url.query) > MAX_QUERY_LENGTH:
+            return _early_error(414, "query_too_long", "La dirección es demasiado larga.")
+        if settings.https_required and path != "/api/v1/health" and not is_https(request):
+            # HTTPS obligatorio: las páginas se redirigen; la API rechaza (nunca se reenvía un cuerpo por HTTP)
+            if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
+                target = request.url.replace(scheme="https")
+                return RedirectResponse(str(target), status_code=308)
+            return _early_error(403, "https_required", "Esta dirección solo funciona con HTTPS.")
         if not path.startswith("/api/"):
             return None
         declared = request.headers.get("content-length", "")
@@ -141,6 +152,9 @@ def create_app() -> FastAPI:
                 },
             )
         path = request.url.path
+        from app.core.gateway import is_https
+
+        secure_request = is_https(request)
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
@@ -148,7 +162,7 @@ def create_app() -> FastAPI:
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
         if path not in DOCS_PATHS:  # Swagger (solo desarrollo) carga recursos externos
-            response.headers["Content-Security-Policy"] = CSP
+            response.headers["Content-Security-Policy"] = CSP + ("; upgrade-insecure-requests" if secure_request else "")
             response.headers["X-Frame-Options"] = "DENY"
         if not path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
@@ -157,10 +171,8 @@ def create_app() -> FastAPI:
         else:
             # JS/CSS: el navegador guarda la copia pero la revalida (ETag -> 304). Tras actualizar, nunca queda código viejo.
             response.headers["Cache-Control"] = "no-cache"
-        from app.core.gateway import via_gateway
-
-        if settings.session_cookie_secure or via_gateway(request):   # por Vercel el navegador siempre usa HTTPS
-            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        if settings.session_cookie_secure or secure_request:   # HSTS solo tiene efecto (y sentido) sobre HTTPS
+            response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
         return response
 
     app.include_router(api_router, prefix="/api/v1")

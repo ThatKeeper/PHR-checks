@@ -2,10 +2,32 @@
 import os
 from functools import lru_cache
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_SECRET_LENGTH = 32
+LOCAL_DB_HOSTS = {"db", "localhost", "127.0.0.1", "::1", ""}
+INSECURE_SSLMODES = {"disable", "allow", "prefer"}
+
+
+def enforce_tls(url: str) -> str:
+    """PostgreSQL remoto ⇒ TLS obligatorio. Local (contenedor «db», localhost) o SQLite ⇒ sin cambios."""
+    if not url.startswith("postgresql"):
+        return url
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if host in LOCAL_DB_HOSTS:
+        return url
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    mode = query.get("sslmode", "").lower()
+    if mode in INSECURE_SSLMODES:
+        raise ValueError(f"La base de datos en {host} debe usar TLS: sslmode={mode} no está permitido (usa require o verify-full).")
+    if not mode:
+        query["sslmode"] = "require"
+        url = urlunsplit(parts._replace(query=urlencode(query)))
+    return url
 
 
 class Settings(BaseSettings):
@@ -14,6 +36,9 @@ class Settings(BaseSettings):
     app_env: str = "development"  # development | test | production
     app_secret_key: str = ""
     database_url: str = ""
+    # Opcional: URL con un rol que puede cambiar el esquema, usada SOLO para aplicar migraciones. Así DATABASE_URL puede
+    # ser un rol con permisos mínimos (leer y escribir filas, sin DROP/ALTER). Ver scripts/sql/rol_minimo.sql
+    migration_database_url: str = ""
     storage_root: str = "./storage"
     session_cookie_secure: bool = False
     # Servidor LOCAL sin dominio (red doméstica/oficina). Solo relaja las exigencias de «producción» que presuponen un
@@ -50,6 +75,10 @@ class Settings(BaseSettings):
     # Dónde se guardan los archivos: "file" (disco, servidor local), "database" (PostgreSQL, para entornos sin disco
     # permanente) o "auto" (database si la app corre en Vercel; file en cualquier otro caso).
     storage_backend: str = "auto"
+    # None = automático (ver https_required).
+    force_https: bool | None = None
+    # None = automático (ver files_require_drive). Variable FILES_REQUIRE_DRIVE.
+    files_require_drive_override: bool | None = Field(default=None, validation_alias="FILES_REQUIRE_DRIVE")
     # Aplicar migraciones y crear el administrador inicial en la primera petición (no hay terminal en Vercel).
     # None = automático (sí en Vercel, no en el servidor local, donde lo hace scripts/entrypoint.sh).
     auto_migrate: bool | None = None
@@ -110,15 +139,18 @@ class Settings(BaseSettings):
     def mail_configured(self) -> bool:
         return bool(self.smtp_host and (self.smtp_from or self.smtp_user))
 
-    @field_validator("database_url", mode="before")
+    @field_validator("database_url", "migration_database_url", mode="before")
     @classmethod
-    def _normalize_database_url(cls, value):
-        """Acepta las URL que entregan Vercel/Neon (postgres://…, postgresql://…) y usa el controlador psycopg 3."""
-        value = (value or os.environ.get("POSTGRES_URL") or "").strip()
+    def _normalize_database_url(cls, value, info):
+        """Acepta las URL que entregan Vercel/Neon (postgres://…, postgresql://…) y usa el controlador psycopg 3.
+        Una base de datos que no está en esta misma máquina o red de Docker SOLO se usa con TLS (sslmode require o
+        más estricto): si la URL no lo dice, se añade; si pide una conexión sin cifrar, se rechaza."""
+        fallback = os.environ.get("POSTGRES_URL") if info.field_name == "database_url" else None
+        value = (value or fallback or "").strip()
         for prefix in ("postgres://", "postgresql://"):
             if value.startswith(prefix):
-                return "postgresql+psycopg://" + value[len(prefix):]
-        return value
+                value = "postgresql+psycopg://" + value[len(prefix):]
+        return enforce_tls(value)
 
     @property
     def serverless(self) -> bool:
@@ -130,6 +162,23 @@ class Settings(BaseSettings):
         if self.storage_backend in ("file", "database"):
             return self.storage_backend
         return "database" if self.serverless else "file"
+
+    @property
+    def https_required(self) -> bool:
+        """Toda petición debe llegar por HTTPS: en Vercel y en producción con dominio. En el servidor de la oficina en
+        modo HTTP (LAN_MODE) no, porque allí no hay certificado. FORCE_HTTPS=true/false lo fuerza."""
+        if self.force_https is not None:
+            return self.force_https
+        return self.serverless or (self.is_production and not self.lan_mode)
+
+    @property
+    def files_require_drive(self) -> bool:
+        """Los archivos subidos (documentos, escaneos) NUNCA se guardan en la base de datos de la nube (Neon tiene ~1 GB):
+        si el almacenamiento propio sería la base de datos, se exige Google Drive conectado. En el servidor local, con
+        disco propio, sin Drive se siguen guardando en disco. FILES_REQUIRE_DRIVE=true/false lo fuerza."""
+        if self.files_require_drive_override is not None:
+            return self.files_require_drive_override
+        return self.effective_storage_backend == "database"
 
     @property
     def should_auto_migrate(self) -> bool:

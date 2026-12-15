@@ -84,7 +84,7 @@ def delete_taxpayer(rnc: str, auth: AuthContext = Depends(require_auth), db: Ses
 
 
 @router.post("/taxpayers/import")
-def import_taxpayers(file: UploadFile = File(...), password: str | None = Form(None),
+def import_taxpayers(file: UploadFile = File(...), password: str | None = Form(None, max_length=256),
                      auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
     """Listado oficial de RNC de la DGII (.zip o .txt) o la hoja «BD» de un control en Excel."""
     content = read_limited(file.file, get_settings().max_upload_size)
@@ -186,8 +186,8 @@ def delete_voided(item_id: uuid.UUID, request: Request, ctx: ClientContext = Dep
 # ---------------------------------------------------------------- importación de controles en Excel
 @router.post("/dgii/import")
 def import_excel(
-    request: Request, file: UploadFile = File(...), password: str | None = Form(None),
-    kind: str | None = Form(None), dry_run: bool = Form(True), include_directory: bool = Form(True),
+    request: Request, file: UploadFile = File(...), password: str | None = Form(None, max_length=256),
+    kind: str | None = Form(None, max_length=3), dry_run: bool = Form(True), include_directory: bool = Form(True),
     ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
 ):
     """Vista previa (dry_run=true, no guarda) o importación definitiva de un control 606/607/608 en Excel.

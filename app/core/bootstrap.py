@@ -27,6 +27,12 @@ def _migrate(engine) -> None:
 
     cfg = Config()   # sin alembic.ini: así no se reconfigura el registro (logging) de la aplicación
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    settings = get_settings()
+    if settings.migration_database_url:   # rol con permisos de esquema solo para migrar; la app usa el rol mínimo
+        from sqlalchemy import create_engine
+        from sqlalchemy.pool import NullPool
+
+        engine = create_engine(settings.migration_database_url, poolclass=NullPool)
     with engine.begin() as conn:
         if conn.dialect.name == "postgresql":
             conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _LOCK_ID})

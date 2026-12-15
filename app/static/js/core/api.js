@@ -3,6 +3,7 @@ const BASE = '/api/v1';
 let csrfToken = null;
 
 export const setCsrfToken = (token) => { csrfToken = token; };
+export const getCsrfToken = () => csrfToken;
 
 export class ApiError extends Error {
   constructor(status, code, message, details = null) {

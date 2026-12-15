@@ -330,3 +330,28 @@ def test_backup_from_the_previous_version_restores_into_v16(api, db):
     backup.restore(db, payload, actor_id=None, ip=None)
     tx = db.query(Transaction).one()
     assert tx.purchase_class is None and tx.services_amount == 0 and tx.legal_tip == 0 and tx.ncf == "B0100000001"
+
+
+def test_without_drive_files_never_go_to_the_cloud_database(api, db, monkeypatch):
+    """v1.6: en Vercel (almacenamiento = base de datos) un archivo sin Drive conectado se rechaza; no ocupa la base."""
+    cid = mk_client(api)
+    monkeypatch.setenv("FILES_REQUIRE_DRIVE", "true"); get_settings.cache_clear()
+    try:
+        status = api.get("/documents/storage").json()
+        assert status == {"drive_connected": False, "drive_required": True, "can_upload": False}
+        r = up(api, cid, name="factura.pdf")
+        assert r.status_code == 409 and r.json()["error"]["code"] == "drive_required"
+        assert db.scalar(select(func.count()).select_from(Document)) == 0
+        assert db.scalar(select(func.count()).select_from(DocumentFile)) == 0
+    finally:
+        monkeypatch.delenv("FILES_REQUIRE_DRIVE"); get_settings.cache_clear()
+
+
+def test_files_require_drive_is_automatic_on_vercel(monkeypatch):
+    from app.core.config import Settings
+
+    monkeypatch.delenv("FILES_REQUIRE_DRIVE", raising=False)
+    monkeypatch.setenv("VERCEL", "1")
+    assert Settings(app_secret_key="x" * 40, database_url="sqlite://").files_require_drive is True
+    monkeypatch.delenv("VERCEL")
+    assert Settings(app_secret_key="x" * 40, database_url="sqlite://").files_require_drive is False
