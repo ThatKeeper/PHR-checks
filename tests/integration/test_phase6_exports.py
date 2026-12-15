@@ -89,23 +89,34 @@ def test_quotation_pdf_never_crosses_clients(api, cid):
 
 # ------------------------------------------------------------------ 606 / 607 preliminares
 def test_export_totals_reconcile_with_included_and_omitted_rows(api, cid):
-    buy = {**SALE, "type": "purchase", "third_party_rnc": "131313131"}
+    buy = {**SALE, "type": "purchase", "third_party_rnc": "131313131", "purchase_class": "09", "payment_method": "01"}
     api.post("/transactions", json=buy, client_id=cid)                                                       # incluida: 1000 + 180
     api.post("/transactions", json={**buy, "ncf": "B0100000002", "third_party_rnc": None, "taxable_amount": "200.00"}, client_id=cid)  # omitida: 200 + 36
     check = api.get("/taxes/606/check", client_id=cid).json()
-    eq(check["totals_included"]["billed_without_itbis"], "1000.00"); eq(check["totals_included"]["itbis"], "180.00"); eq(check["totals_included"]["total"], "1180.00")
-    eq(check["totals_omitted"]["billed_without_itbis"], "200.00"); eq(check["totals_omitted"]["itbis"], "36.00")
+    eq(check["totals_included"]["billed"], "1000.00"); eq(check["totals_included"]["itbis"], "180.00")
+    eq(check["totals_omitted"]["billed"], "200.00"); eq(check["totals_omitted"]["itbis"], "36.00")
     summary = api.get("/taxes/summary", client_id=cid).json()
     eq(summary["itbis_advanced"], "216.00")   # = incluida + omitida: nada se pierde sin avisar
 
 
-def test_export_csv_encoding_columns_and_filename(api, cid):
-    api.post("/transactions", json={**SALE, "type": "purchase", "third_party_rnc": "131313131", "third_party_name": "Proveedor Ñandú"}, client_id=cid)
-    dl = api.get("/taxes/606/download", client_id=cid)
-    assert dl.content.startswith(b"\xef\xbb\xbf")                      # UTF-8 con BOM: Excel abre bien los acentos
-    header = dl.content.decode("utf-8-sig").split("\r\n")[0]
-    assert header.count(",") >= 6 and "NCF" in header
-    assert dl.headers["x-export-status"] == "preliminary" and "PRELIMINAR" in dl.headers["content-disposition"]
+def test_export_excel_template_has_the_control_layout(api, cid):
+    from openpyxl import load_workbook
+
+    api.post("/transactions", json={**SALE, "type": "purchase", "third_party_rnc": "131313131", "third_party_name": "Proveedor Ñandú",
+                                    "purchase_class": "02", "payment_method": "03", "services_amount": "400.00"}, client_id=cid)
+    api.post("/transactions", json={**SALE, "type": "expense", "ncf": None}, client_id=cid)
+    dl = api.get("/taxes/606/download", client_id=cid, format="xlsx", date_from="2026-02-01", date_to="2026-02-28")
+    assert dl.status_code == 200 and dl.headers["content-disposition"] == 'attachment; filename="Control_606_101010101_202602.xlsx"'
+    wb = load_workbook(BytesIO(dl.content))
+    ws = wb["RELACION 606"]
+    assert ws["B2"].value == "RNC" and ws["E2"].value == "NCF" and ws["Z2"].value == "FORMA DE PAGO"
+    row = {ws.cell(2, c).value: ws.cell(3, c).value for c in range(1, ws.max_column + 1)}
+    assert row["CONTRIBUYENTE"] == "Proveedor Ñandú" and row["TIPO"].startswith("02-GASTOS POR TRABAJOS")
+    assert row["FECHA COMPROBANTE"] == 202602 and row["Dia"] == 10
+    assert row["MONTO FACTURADO EN SERVICIOS"] == 400 and row["MONTO FACTURADO EN BIENES"] == 600
+    assert row["TOTAL MONTO FACTURADO"] == "=K3+L3" and row["FORMA DE PAGO"].startswith("03-")
+    assert "Falta el NCF" in (ws.cell(4, 27).value or "")                    # la fila incompleta aparece con su observación
+    assert "CONFIG" in wb.sheetnames
 
 
 def test_export_neutralizes_spreadsheet_formulas(api, cid):

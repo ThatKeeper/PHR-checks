@@ -15,6 +15,7 @@ from app.schemas.transactions import (
 )
 from app.services import transactions as svc
 from app.services.settings import get_tax_settings
+from app.services.taxpayers import learn_taxpayer
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -66,10 +67,11 @@ def list_transactions(
 def create_transaction(
     payload: TransactionIn, request: Request, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
 ):
-    data = svc.normalize_fields(payload.model_dump())
+    data = svc.normalize_fields(payload.model_dump(), creating=True)
     stored = svc.build_stored_fields(data=data, default_rate=get_tax_settings(db)["itbis_default_rate"])
     warnings = _warnings(db, ctx.client_id, type_=stored["type"], ncf=stored["ncf"], rnc=stored["third_party_rnc"])
     tx = record_service(db, ctx, request, TransactionRepository, "transaction").create(stored)
+    learn_taxpayer(db, tx.third_party_rnc, tx.third_party_name)
     return TransactionSaved(item=TransactionOut.model_validate(tx), warnings=warnings)
 
 
@@ -80,13 +82,14 @@ def update_transaction(
 ):
     current = get_or_404(TransactionRepository(db, ctx.client_id), transaction_id)
     changes = svc.normalize_fields(payload.model_dump(exclude_unset=True))
-    reject_nulls(changes, {"ncf", "third_party_rnc", "notes", "itbis_rate", "itbis_amount"})
+    reject_nulls(changes, {"ncf", "third_party_rnc", "notes", "itbis_rate", "itbis_amount", "modified_ncf", "payment_date", *svc.DGII_CODES})
     stored = svc.build_stored_fields(data=changes, default_rate=get_tax_settings(db)["itbis_default_rate"], current=current)
     warnings = _warnings(
         db, ctx.client_id, type_=current.type, ncf=stored.get("ncf", current.ncf),
         rnc=stored.get("third_party_rnc", current.third_party_rnc), exclude_id=current.id,
     )
     tx = record_service(db, ctx, request, TransactionRepository, "transaction").update(transaction_id, stored)
+    learn_taxpayer(db, tx.third_party_rnc, tx.third_party_name)
     return TransactionSaved(item=TransactionOut.model_validate(tx), warnings=warnings)
 
 

@@ -45,7 +45,7 @@
 
 http:// {
 	# Solo el certificado RAÍZ público (nunca la clave privada): la ruta es fija, no admite recorrer carpetas.
-	handle /certificado/PHR-Contable-CA.crt {
+	handle /certificado/PHR-Consultas-CA.crt {
 		root * /data/caddy/pki/authorities/local
 		rewrite * /root.crt
 		header Content-Type application/x-x509-ca-cert
@@ -54,9 +54,9 @@ http:// {
 
 	# Perfil de configuración para iPhone/iPad: es la vía que Safari instala sin rodeos. NO se envía como "adjunto" (attachment):
 	# con attachment iOS lo guarda como archivo en vez de ofrecer "Instalar perfil". Lo genera el instalador a partir del certificado raíz público.
-	handle /certificado/PHR-Contable.mobileconfig {
+	handle /certificado/PHR-Consultas.mobileconfig {
 		root * /srv/lan
-		rewrite * /PHR-Contable.mobileconfig
+		rewrite * /PHR-Consultas.mobileconfig
 		header Content-Type application/x-apple-aspen-config
 		file_server
 	}
@@ -70,5 +70,21 @@ http:// {
 
 	handle {
 		redir https://{host}:{$HTTPS_PORT}{uri} 308
+	}
+}
+
+# Pasarela Vercel (v1.6): Tailscale Funnel entrega aquí lo que llega a la dirección pública de Vercel.
+# Solo escucha en este equipo (compose.yaml publica 127.0.0.1:8099). La app exige la clave de la pasarela
+# (GATEWAY_SECRET) a todo lo que entra por la dirección del túnel. Ver docs/pasarela-vercel.md
+http://:8099 {
+	encode zstd gzip
+	request_body {
+		max_size 35MB
+	}
+	header -Server
+	reverse_proxy app:8000 {
+		transport http {
+			response_header_timeout 120s
+		}
 	}
 }

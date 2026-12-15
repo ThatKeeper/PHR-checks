@@ -152,3 +152,21 @@ def test_pending_only_database_promotes_bootstrap_account(monkeypatch, client, d
     _run_bootstrap(monkeypatch, email="dueno@nube.do", password="una-clave-muy-larga-123")
     r = _login(client, "dueno@nube.do", "una-clave-muy-larga-123")
     assert r.status_code == 200 and r.json()["user"]["role"] == "owner"
+
+
+def test_full_app_refuses_to_run_on_vercel_with_a_cloud_database(monkeypatch):
+    """v1.6: los datos de los clientes se quedan en la PC. Si alguien despliega la app completa en Vercel, no arranca."""
+    from fastapi.testclient import TestClient
+
+    from app.core.config import get_settings
+    from app.main import create_app
+
+    monkeypatch.setenv("VERCEL", "1"); get_settings.cache_clear()
+    try:
+        r = TestClient(create_app()).get("/login")
+        assert r.status_code == 503 and "vercel-gateway" in r.text
+        monkeypatch.setenv("ALLOW_CLOUD_DATABASE", "true"); monkeypatch.setenv("AUTO_MIGRATE", "false"); get_settings.cache_clear()
+        assert TestClient(create_app()).get("/api/v1/health").status_code != 503
+    finally:
+        monkeypatch.delenv("VERCEL"); monkeypatch.delenv("ALLOW_CLOUD_DATABASE", raising=False)
+        monkeypatch.delenv("AUTO_MIGRATE", raising=False); get_settings.cache_clear()

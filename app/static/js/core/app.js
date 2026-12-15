@@ -26,6 +26,9 @@ import { transactionsPage } from '../pages/transactions.js';
 import { inventoryPage, assetsPage, liabilitiesPage, equityPage, cashflowPage } from '../pages/modules.js';
 import { statementsPage } from '../pages/statements.js';
 import { taxesPage } from '../pages/taxes.js';
+import { dgiiFormatsPage } from '../pages/dgii_formats.js';
+import { voidedPage } from '../pages/voided.js';
+import { taxpayersPage } from '../pages/taxpayers.js';
 import { quotationsPage } from '../pages/quotations.js';
 import { dashboardPage } from '../pages/dashboard.js';
 import { documentsPage } from '../pages/documents.js';
@@ -46,6 +49,9 @@ const PAGES = {
   '/finanzas/estados-financieros': statementsPage,
   '/finanzas/flujo-de-caja': cashflowPage,
   '/impuestos': taxesPage,
+  '/impuestos/formatos': dgiiFormatsPage,
+  '/impuestos/anulados': voidedPage,
+  '/impuestos/contribuyentes': taxpayersPage,
   '/cotizaciones': quotationsPage,
   '/configuracion': renderSettings,
 };
@@ -161,7 +167,7 @@ function buildApp(me) {
       tabbar.setActive(path);
       header.setTitle(route);
       if (route.group !== undefined && route.title !== 'Página no encontrada') pushRecent(path);
-      document.title = `${route.title} · PHR Contable`;
+      document.title = `${route.title} · PHR Consultas`;
       if (state.drawerOpen) setDrawer(false);
     },
   });

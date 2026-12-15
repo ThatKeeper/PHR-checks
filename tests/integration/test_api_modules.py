@@ -228,30 +228,37 @@ def test_tax_summary_and_isr_needs_configured_rate(api, cid):
     eq(s["isr_estimated"], "0.00")  # utilidad negativa → sin ISR estimado
 
 
-def test_export_606_is_preliminary_and_reports_omitted_rows(api, cid, db):
-    buy = {**SALE, "type": "purchase", "third_party_rnc": "131313131"}
+def test_export_606_lists_omitted_rows_with_their_reason(api, cid, db):
+    buy = {**SALE, "type": "purchase", "third_party_rnc": "131313131", "purchase_class": "09", "payment_method": "01"}
     api.post("/transactions", json=buy, client_id=cid)
     api.post("/transactions", json={**buy, "ncf": "B0100000002", "third_party_rnc": None}, client_id=cid)  # sin RNC
     api.post("/transactions", json={**buy, "ncf": None}, client_id=cid)  # sin NCF
 
-    check = api.get("/taxes/606/check", client_id=cid).json()
-    assert check["official"] is False and check["rows_included"] == 1 and check["rows_omitted"] == 2
-    assert "PRELIMINAR" in check["warning"] and check["missing_official_fields"]
+    check = api.get("/taxes/606/check", client_id=cid, date_from="2026-02-01", date_to="2026-02-28").json()
+    assert check["official"] is True and check["rows_included"] == 1 and check["rows_omitted"] == 2
+    assert check["period"] == "202602" and check["txt_ready"] is True
+    reasons = " ".join(i["reason"] for i in check["issues"])
+    assert "Falta el NCF" in reasons and "Falta el RNC" in reasons
 
-    dl = api.get("/taxes/606/download", client_id=cid)
-    assert dl.status_code == 200 and dl.headers["x-export-status"] == "preliminary"
-    assert "PRELIMINAR" in dl.headers["content-disposition"] and dl.headers["content-type"].startswith("text/csv")
-    lines = dl.content.decode("utf-8-sig").strip().split("\r\n")
-    assert lines[0].startswith("RNC/Cédula,NCF") and len(lines) == 2
-    assert lines[1].startswith("131313131,B0100000001,20260210,1000.00,180.00,0.00,1180.00")
+    dl = api.get("/taxes/606/download", client_id=cid, date_from="2026-02-01", date_to="2026-02-28")
+    assert dl.status_code == 200 and dl.headers["content-type"].startswith("text/plain")
+    assert dl.headers["content-disposition"] == 'attachment; filename="DGII_F_606_101010101_202602.TXT"'
+    lines = dl.content.decode("ascii").strip().split("\r\n")
+    assert lines == ["606|101010101|202602|1",
+                     "131313131|1|09|B0100000001||20260210||0.00|1000.00|1000.00|180.00||||180.00||||||||01"]
     assert "export" in {l.action for l in db.scalars(select(AuditLog))}
 
 
-def test_export_607_only_needs_ncf(api, cid):
-    api.post("/transactions", json=SALE, client_id=cid)
-    api.post("/transactions", json={**SALE, "ncf": None}, client_id=cid)
+def test_export_607_requires_income_type_and_collection(api, cid):
+    api.post("/transactions", json={**SALE, "ncf": "B0200000001", "income_type": "01", "payment_method": "01"}, client_id=cid)
+    api.post("/transactions", json={**SALE, "ncf": None, "income_type": "01", "payment_method": "01"}, client_id=cid)
+    api.post("/transactions", json={**SALE, "ncf": "B0200000003"}, client_id=cid)                                   # sin tipo ni cobro
+    api.post("/transactions", json={**SALE, "income_type": "01", "payment_method": "01"}, client_id=cid)            # B01 sin RNC
     check = api.get("/taxes/607/check", client_id=cid).json()
-    assert check["rows_included"] == 1 and check["rows_omitted"] == 1
+    assert check["rows_included"] == 1 and check["rows_omitted"] == 3
+    assert any("crédito fiscal" in i["reason"] for i in check["issues"])
+    assert check["txt_ready"] is False and check["period"] is None        # sin mes concreto no hay TXT
+    assert api.get("/taxes/607/download", client_id=cid).status_code == 422
     assert api.get("/taxes/999/check", client_id=cid).status_code == 422
 
 

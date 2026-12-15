@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 echo ============================================================
-echo   Construyendo PHR-Contable-Setup.exe
+echo   Construyendo PHR-Consultas-Setup.exe
 echo ============================================================
 echo.
 
@@ -22,7 +22,7 @@ exit /b 1
 
 :compilar
 echo Usando: %ISCC%
-"%ISCC%" "%~dp0PHR-Contable-Setup.iss"
+"%ISCC%" "%~dp0PHR-Consultas-Setup.iss"
 if errorlevel 1 (
   echo.
   echo ERROR al compilar. Revisa el mensaje de arriba.
@@ -30,7 +30,7 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo LISTO: %~dp0Output\PHR-Contable-Setup.exe
+echo LISTO: %~dp0Output\PHR-Consultas-Setup.exe
 explorer "%~dp0Output"
 pause
 exit /b 0

@@ -144,11 +144,11 @@ def connected(api, google):
 # ------------------------------------------------------------------ conexión
 def test_connect_stores_the_token_encrypted_and_creates_the_folder(api, connected, db):
     status = api.get("/drive/status").json()
-    assert status["connected"] and status["email"] == "dueno@gmail.com" and status["folder_name"] == "PHR Contable"
+    assert status["connected"] and status["email"] == "dueno@gmail.com" and status["folder_name"] == "PHR Consultas"
     assert status["quota"]["limit"] == 15 * 2**30 and status["redirect_uri"].endswith("/api/v1/drive/oauth/callback")
     stored = db.scalar(select(AppSetting).where(AppSetting.key == "google_drive")).value
     assert "ref-1" not in json.dumps(stored)                       # nunca en claro
-    assert connected.files[stored["root_folder_id"]]["name"] == "PHR Contable"
+    assert connected.files[stored["root_folder_id"]]["name"] == "PHR Consultas"
 
 
 def test_callback_rejects_a_state_from_another_session(api, google, make_client, admin):
@@ -195,7 +195,7 @@ def test_new_documents_go_to_drive_in_readable_folders(api, connected, db):
     mapped = db.get(DriveFile, key)
     client = db.get(Client, uuid.UUID(cid))
     path = connected.path_of(mapped.file_id)
-    assert path.startswith(f"PHR Contable/Clientes/{client.legal_name} ({client.rnc})/") and path.endswith("/factura enero.pdf")
+    assert path.startswith(f"PHR Consultas/Clientes/{client.legal_name} ({client.rnc})/") and path.endswith("/factura enero.pdf")
     assert db.scalar(select(func.count()).select_from(DocumentFile)) == 0      # nada en la base de datos
     dl = api.get(f"/documents/{item['id']}/download", client_id=cid)
     assert dl.status_code == 200 and dl.content == connected.files[mapped.file_id]["data"]
@@ -248,7 +248,7 @@ def test_backup_restore_round_trip_keeps_the_drive_connection(api, connected, ma
     assert made.status_code == 201, made.text
     info = made.json()
     assert info["ok"] and not info["encrypted"] and info["name"].startswith("phr-copia-")
-    assert connected.path_of(info["file_id"]).startswith("PHR Contable/Copias de seguridad/")
+    assert connected.path_of(info["file_id"]).startswith("PHR Consultas/Copias de seguridad/")
     listed = api.get("/drive/backups").json()["items"]
     assert [b["id"] for b in listed] == [info["file_id"]]
 
@@ -307,3 +307,26 @@ def test_status_without_google_credentials(api):
     status = api.get("/drive/status").json()
     assert status == {**status, "configured": False, "connected": False}
     assert api.post("/drive/connect").status_code == 503
+
+
+def test_backup_from_the_previous_version_restores_into_v16(api, db):
+    """Las copias de la v1.5 (revisión 0006, p. ej. las hechas en Vercel/Neon) entran en la v1.6 (0007)."""
+    from app.models import Transaction
+    from app.services.gdrive import backup
+
+    assert backup.revision_compatible("0006", "0007") and not backup.revision_compatible("0007", "0006")
+    assert not backup.revision_compatible("0005", "0007")
+    cid = api.post("/clients", json=dict(legal_name="Vieja SRL", rnc="404040404", tax_regime="x", phone="809")).json()["id"]
+    api.post("/transactions", json=dict(type="expense", transaction_date="2026-02-10", ncf="B0100000001",
+                                        third_party_name="P", taxable_amount="100.00"), client_id=cid)
+    payload = backup.dump(db)
+    block = payload["tables"]["transactions"]          # simula una copia sin las columnas nuevas de la v1.6
+    keep = [i for i, c in enumerate(block["columns"]) if c not in ("purchase_class", "services_amount", "legal_tip")]
+    block["columns"] = [block["columns"][i] for i in keep]
+    block["rows"] = [[row[i] for i in keep] for row in block["rows"]]
+    for name in ("taxpayers", "voided_ncfs"):
+        payload["tables"].pop(name, None)
+    payload["revision"] = "0006"
+    backup.restore(db, payload, actor_id=None, ip=None)
+    tx = db.query(Transaction).one()
+    assert tx.purchase_class is None and tx.services_amount == 0 and tx.legal_tip == 0 and tx.ncf == "B0100000001"

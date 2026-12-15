@@ -1,4 +1,4 @@
-# PHR Contable — Instrucciones detalladas (instalación, parche y uso)
+# PHR Consultas — Instrucciones detalladas (instalación, parche y uso)
 
 > Cómo leer este documento: todos los comandos se escriben en **PowerShell abierto dentro de la carpeta del proyecto**.
 > Forma fácil de abrirlo: en el Explorador de Windows entra a la carpeta `phr-contable`, haz clic en la **barra de direcciones**, escribe `powershell` y pulsa **Enter**.
@@ -7,21 +7,21 @@
 
 ## 0. Versión 1.1 — lo nuevo y la forma más simple de usarla
 
-**Un solo archivo para todo: `PHR-Contable.bat`.**
+**Un solo archivo para todo: `PHR-Consultas.bat`.**
 - Si el servidor **no está instalado**, lo instala (igual que `INSTALAR.bat`).
 - Si **ya está instalado**, abre el **panel** con un menú numerado: abrir la app, estado, copia de seguridad, verificar copia,
   **actualizar**, certificado del celular, cambio de IP, contraseña, reiniciar, registros y detener. Pulsar **Enter** sin escribir nada abre la app.
 
-**Accesos directos automáticos** (también al instalar con `INSTALAR.bat`): "PHR Contable" en el escritorio (abre la app; si estaba apagada
-muestra un aviso junto al reloj y la abre en cuanto esté lista) y "PHR Contable - Panel" en el menú Inicio.
+**Accesos directos automáticos** (también al instalar con `INSTALAR.bat`): "PHR Consultas" en el escritorio (abre la app; si estaba apagada
+muestra un aviso junto al reloj y la abre en cuanto esté lista) y "PHR Consultas - Panel" en el menú Inicio.
 
 **Actualizar desde la 1.0 (o aplicar cualquier parche futuro):**
 1. Descomprime la versión nueva **encima** de tu carpeta de instalación y acepta **Reemplazar** (no trae `.env`, `backups`, `logs`, `certificado`
    ni `.install-state.json`, así que no se pisan).
-2. Doble clic en `PHR-Contable.bat` → opción **5 (Actualizar)**. Reconstruye la aplicación (la primera vez unos minutos; las siguientes, segundos
+2. Doble clic en `PHR-Consultas.bat` → opción **5 (Actualizar)**. Reconstruye la aplicación (la primera vez unos minutos; las siguientes, segundos
    gracias a la caché), aplica las migraciones y borra las imágenes viejas.
 3. En el navegador basta con recargar la página: los archivos nuevos se cargan solos.
-4. Opcional: `installer\construir-instalador.bat` para generar el `PHR-Contable-Setup.exe` 1.1.
+4. Opcional: `installer\construir-instalador.bat` para generar el `PHR-Consultas-Setup.exe` 1.1.
 
 Equivalente por comando: `powershell -ExecutionPolicy Bypass -File windows\phr.ps1 actualizar`.
 
@@ -58,12 +58,12 @@ También se corrigió `lib.ps1` (aviso `Unregister-ScheduledTask` que solo era r
 
 ## 1c. El `setup.exe` sin ventana de PowerShell
 
-Al instalar con `PHR-Contable-Setup.exe` **ya no se abre ninguna consola**: PowerShell corre oculto y todo lo que antes se veía allí aparece en el **cuadro de registro dentro de la página «Instalando»** del propio asistente (con barra de progreso).
+Al instalar con `PHR-Consultas-Setup.exe` **ya no se abre ninguna consola**: PowerShell corre oculto y todo lo que antes se veía allí aparece en el **cuadro de registro dentro de la página «Instalando»** del propio asistente (con barra de progreso).
 
 Flujo del asistente: Bienvenida → **Tipo de conexión** (HTTPS/HTTP) → **Cuenta del administrador** (correo y contraseña, una sola vez) → Listo para instalar → **Instalando** (registro en vivo) → Finalizado (muestra las direcciones y el enlace del certificado para el celular).
 
-- **Reinicios:** si Windows lo exige, el asistente muestra su aviso normal «¿Reiniciar ahora?». Al volver a iniciar sesión **el mismo asistente se abre solo** (tarea programada `PHR-Contable-Continuar-Instalacion`), salta las preguntas y continúa mostrando el registro.
-- **Errores:** la página final dice «La instalación NO se completó», el motivo y dónde está el registro (`C:\PHR-Contable\logs`). Se puede volver a ejecutar sin perder lo hecho.
+- **Reinicios:** si Windows lo exige, el asistente muestra su aviso normal «¿Reiniciar ahora?». Al volver a iniciar sesión **el mismo asistente se abre solo** (tarea programada `PHR-Consultas-Continuar-Instalacion`), salta las preguntas y continúa mostrando el registro.
+- **Errores:** la página final dice «La instalación NO se completó», el motivo y dónde está el registro (`C:\PHR-Consultas\logs`). Se puede volver a ejecutar sin perder lo hecho.
 - **Contraseña:** el asistente la pasa al script mediante un archivo temporal restringido a administradores que se borra al leerlo, y queda cifrada con DPAPI hasta crear la cuenta.
 - Seguirás viendo la ventana de **Docker Desktop** abrirse (es su propia aplicación y no se puede ocultar) y, al instalar, avisos de Windows (UAC).
 - `INSTALAR.bat` sigue existiendo y usa la consola clásica.
@@ -119,11 +119,11 @@ Muestra "IP(s) actuales de este PC". Usa la que empieza por `192.168.` o `10.`.
 La guía completa, con **iPhone (Safari + perfil + activar confianza)** y **Android**, y su tabla de problemas, está en **`GUIA-CELULAR.md`**. Resumen:
 
 1. Mismo wifi → en el celular abre `http://TU-IP/certificado` (con **http**).
-2. **iPhone (solo Safari):** «Descargar perfil para iPhone» → Permitir → Ajustes → *Perfil descargado* → Instalar → **Ajustes → General → Información → Ajustes de confianza de certificados → activar «PHR Contable - Autoridad local»** (el paso que más se olvida) → cerrar Safari y abrir `https://TU-IP`.
-3. **Android:** «Descargar certificado» → Ajustes → *Instalar un certificado → **Certificado de CA*** → elegir `PHR-Contable-CA.crt` → cerrar Chrome y abrir `https://TU-IP`.
+2. **iPhone (solo Safari):** «Descargar perfil para iPhone» → Permitir → Ajustes → *Perfil descargado* → Instalar → **Ajustes → General → Información → Ajustes de confianza de certificados → activar «PHR Consultas - Autoridad local»** (el paso que más se olvida) → cerrar Safari y abrir `https://TU-IP`.
+3. **Android:** «Descargar certificado» → Ajustes → *Instalar un certificado → **Certificado de CA*** → elegir `PHR-Consultas-CA.crt` → cerrar Chrome y abrir `https://TU-IP`.
 4. Compara la **huella SHA-256** de la página con la del PC (`windows\phr.ps1 certificado`).
 
-**Si sale «autoridad de certificado no válida» (ERR_CERT_AUTHORITY_INVALID) incluso en el PC:** ejecuta `windows\phr.ps1 certificado` (o *Inicio → PHR Contable → Certificado para el celular*). Toma el certificado vigente del servidor, lo instala en el PC, regenera el perfil del iPhone y **diagnostica** qué falla (raíz que no coincide, IP fuera del certificado, PC que no confía). Si dice que la raíz *cambió*, hay que reinstalar el certificado en los celulares.
+**Si sale «autoridad de certificado no válida» (ERR_CERT_AUTHORITY_INVALID) incluso en el PC:** ejecuta `windows\phr.ps1 certificado` (o *Inicio → PHR Consultas → Certificado para el celular*). Toma el certificado vigente del servidor, lo instala en el PC, regenera el perfil del iPhone y **diagnostica** qué falla (raíz que no coincide, IP fuera del certificado, PC que no confía). Si dice que la raíz *cambió*, hay que reinstalar el certificado en los celulares.
 
 **Firefox en el PC:** `about:config` → `security.enterprise_roots.enabled` = `true`.
 
@@ -143,7 +143,7 @@ Formato: `powershell -ExecutionPolicy Bypass -File windows\phr.ps1 COMANDO`
 
 | Comando | Qué hace |
 |---|---|
-| `menu` | Panel con todas las opciones (es lo que abre `PHR-Contable.bat`) |
+| `menu` | Panel con todas las opciones (es lo que abre `PHR-Consultas.bat`) |
 | `abrir` | Arranca todo si hace falta y abre el navegador (si ya está en marcha, al instante) |
 | `actualizar` | Tras copiar una versión nueva o un parche: reconstruye, migra y limpia (conserva datos) |
 | `iniciar` / `detener` / `reiniciar` | Controla la app (detener **no** borra datos) |
@@ -163,10 +163,10 @@ Desde la versión 1.1 el instalador lo crea. Si lo borraste, vuelve a ejecutar `
    ```
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\RUTA\phr-contable\windows\phr.ps1" abrir
    ```
-3. Nómbralo "PHR Contable".
+3. Nómbralo "PHR Consultas".
 
 ### Recomendación: mover la carpeta fuera de Descargas
-Muévela a `C:\PHR-Contable` y vuelve a ejecutar `INSTALAR.bat` desde ahí, para que la copia diaria y demás tareas programadas apunten a la ruta correcta. Es seguro repetirlo: conserva claves, base de datos y documentos.
+Muévela a `C:\PHR-Consultas` y vuelve a ejecutar `INSTALAR.bat` desde ahí, para que la copia diaria y demás tareas programadas apunten a la ruta correcta. Es seguro repetirlo: conserva claves, base de datos y documentos.
 
 ---
 
@@ -174,7 +174,7 @@ Muévela a `C:\PHR-Contable` y vuelve a ejecutar `INSTALAR.bat` desde ahí, para
 
 - Automática: **todos los días 3:00 a. m.** (si el PC estaba apagado, al encenderlo). Carpeta: `backups\` dentro del proyecto.
 - Copia esa carpeta **fuera del PC** (USB, otro equipo o nube) al menos una vez por semana.
-- La **clave de las copias** está en `CLAVE-DE-COPIAS-PHR-Contable.txt` en el escritorio (creado al instalar). Guárdala fuera del PC y borra el archivo. **Sin la clave no se pueden restaurar las copias.**
+- La **clave de las copias** está en `CLAVE-DE-COPIAS-PHR-Consultas.txt` en el escritorio (creado al instalar). Guárdala fuera del PC y borra el archivo. **Sin la clave no se pueden restaurar las copias.**
 - Guarda también una copia del archivo `.env` en un lugar seguro.
 
 ---

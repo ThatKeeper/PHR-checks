@@ -1,26 +1,26 @@
-﻿; PHR Contable - instalador de Windows (Inno Setup 6). Se compila con installer\construir-instalador.bat
-; Resultado: installer\Output\PHR-Contable-Setup.exe  (un solo archivo: doble clic, Siguiente, Instalar)
+﻿; PHR Consultas - instalador de Windows (Inno Setup 6). Se compila con installer\construir-instalador.bat
+; Resultado: installer\Output\PHR-Consultas-Setup.exe  (un solo archivo: doble clic, Siguiente, Instalar)
 ;
 ; Todo ocurre DENTRO de esta ventana: PowerShell se ejecuta oculto y su salida se muestra en el cuadro de registro de la
 ; página de instalación. El correo/contraseña del administrador se piden aquí (una sola vez). Si Windows necesita reiniciar,
 ; se usa el aviso normal de reinicio y, al volver a iniciar sesión, este mismo asistente se reabre solo y continúa.
 
-#define AppName "PHR Contable"
-#define AppVersion "1.3.0"
+#define AppName "PHR Consultas"
+#define AppVersion "1.6.0"
 
 [Setup]
 AppId={{8D0C9B7A-4E55-4F5B-9B1E-5A6D2C1F0A77}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=PHR
-DefaultDirName=C:\PHR-Contable
+DefaultDirName=C:\PHR-Consultas
 DisableDirPage=yes
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 MinVersion=10.0.19041
 OutputDir=Output
-OutputBaseFilename=PHR-Contable-Setup
+OutputBaseFilename=PHR-Consultas-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -42,16 +42,16 @@ Name: "{app}\backups"
 
 [Files]
 ; Todo el proyecto, salvo lo que es de datos/desarrollo (así reinstalar o actualizar nunca pisa .env, copias ni documentos).
-Source: "..\*"; DestDir: "{app}"; Excludes: ".env,.git,.git\*,installer,installer\*,backups,backups\*,storage\*,tests,tests\*,__pycache__,*.pyc,.pytest_cache,logs,logs\*,certificado,certificado\*,.install-state.json,.install-admin.dat,certificado.html,PHR-Contable.mobileconfig"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\*"; DestDir: "{app}"; Excludes: ".env,.git,.git\*,installer,installer\*,backups,backups\*,storage\*,tests,tests\*,__pycache__,*.pyc,.pytest_cache,logs,logs\*,certificado,certificado\*,.install-state.json,.install-admin.dat,certificado.html,PHR-Consultas.mobileconfig"; Flags: recursesubdirs createallsubdirs ignoreversion
 ; La página del certificado se genera en cada instalación (lleva SU huella): solo se crea si no existe, nunca se pisa al reinstalar.
 Source: "..\deploy\lan\certificado.html"; DestDir: "{app}\deploy\lan"; Flags: onlyifdoesntexist
 ; Copia de este mismo instalador: se reabre tras un reinicio para continuar (no al reanudar, porque sería copiarse sobre sí mismo).
-Source: "{srcexe}"; DestDir: "{app}"; DestName: "PHR-Contable-Setup.exe"; Flags: external ignoreversion; Check: not IsResume
+Source: "{srcexe}"; DestDir: "{app}"; DestName: "PHR-Consultas-Setup.exe"; Flags: external ignoreversion; Check: not IsResume
 
 [Icons]
-Name: "{group}\Abrir PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized; IconFilename: "{app}\windows\phr.ico"
-Name: "{group}\Panel de PHR Contable (todas las opciones)"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" menu"; WorkingDir: "{app}"; IconFilename: "{app}\windows\phr.ico"
-Name: "{group}\Actualizar PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" actualizar"; WorkingDir: "{app}"
+Name: "{group}\Abrir PHR Consultas"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized; IconFilename: "{app}\windows\phr.ico"
+Name: "{group}\Panel de PHR Consultas (todas las opciones)"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" menu"; WorkingDir: "{app}"; IconFilename: "{app}\windows\phr.ico"
+Name: "{group}\Actualizar PHR Consultas"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" actualizar"; WorkingDir: "{app}"
 Name: "{group}\Estado del servidor"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" estado"; WorkingDir: "{app}"
 Name: "{group}\Hacer copia de seguridad ahora"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" respaldo"; WorkingDir: "{app}"
 Name: "{group}\Certificado para el celular"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" certificado"; WorkingDir: "{app}"
@@ -59,7 +59,7 @@ Name: "{group}\Cambiar contraseña del administrador"; Filename: "powershell.exe
 Name: "{group}\Detener el servidor"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" detener"; WorkingDir: "{app}"
 Name: "{group}\Guía para conectar el celular"; Filename: "notepad.exe"; Parameters: """{app}\GUIA-CELULAR.md"""
 Name: "{group}\Guía de uso"; Filename: "notepad.exe"; Parameters: """{app}\README-USUARIO.md"""
-Name: "{autodesktop}\PHR Contable"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized; IconFilename: "{app}\windows\phr.ico"
+Name: "{autodesktop}\PHR Consultas"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\windows\phr.ps1"" abrir"; WorkingDir: "{app}"; Flags: runminimized; IconFilename: "{app}\windows\phr.ico"
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\windows\phr.ps1"" desinstalar"; Flags: runhidden waituntilterminated; RunOnceId: "PhrDesinstalar"
@@ -282,7 +282,7 @@ begin
 
   ResumeArg := '';
   if IsResumeRun then ResumeArg := ' -Continuar';
-  Exe := AppDirPath + '\PHR-Contable-Setup.exe';
+  Exe := AppDirPath + '\PHR-Consultas-Setup.exe';
   if IsResumeRun and (not FileExists(Exe)) then Exe := ExpandConstant('{srcexe}');
 
   PsArgs := '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + AppDirPath + '\windows\instalar.ps1"' +
@@ -344,11 +344,11 @@ begin
     end
     else if (not NeedReboot) and (OkUrl <> '') then
     begin
-      WizardForm.FinishedHeadingLabel.Caption := 'PHR Contable quedó instalado';
+      WizardForm.FinishedHeadingLabel.Caption := 'PHR Consultas quedó instalado';
       Msg := 'Desde este PC:  ' + OkUrl + #13#10;
       if OkCert <> '' then
         Msg := Msg + #13#10 + 'En cada celular (primera vez), abre esta dirección para instalar el certificado:' + #13#10 + OkCert + #13#10;
-      Msg := Msg + #13#10 + 'Tienes un acceso "PHR Contable" en el escritorio y en el menú Inicio.' + #13#10 +
+      Msg := Msg + #13#10 + 'Tienes un acceso "PHR Consultas" en el escritorio y en el menú Inicio.' + #13#10 +
              'La clave de las copias de seguridad quedó en el escritorio: guárdala fuera de este PC.';
       WizardForm.FinishedLabel.Caption := Msg;
     end;
@@ -358,6 +358,6 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
-    MsgBox('Se desinstaló el servidor. Tus datos NO se borraron: siguen en Docker y en C:\PHR-Contable\backups.' + #13#10 +
+    MsgBox('Se desinstaló el servidor. Tus datos NO se borraron: siguen en Docker y en C:\PHR-Consultas\backups.' + #13#10 +
            'Para borrarlos definitivamente consulta la sección "Desinstalar" de docs\servidor-local.md.', mbInformation, MB_OK);
 end;

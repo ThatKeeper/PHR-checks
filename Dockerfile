@@ -1,4 +1,4 @@
-# PHR Contable - imagen de la aplicación.
+# PHR Consultas - imagen de la aplicación.
 # Dos etapas: 1) se compilan las dependencias en un entorno aislado (con caché de pip, así actualizar es rápido);
 #             2) la imagen final solo copia ese entorno + el código: más pequeña y sin herramientas de compilación.
 

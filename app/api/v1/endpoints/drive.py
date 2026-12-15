@@ -27,7 +27,8 @@ router = APIRouter(prefix="/drive", tags=["google-drive"])
 
 
 def _base(request: Request) -> str:
-    return str(request.base_url).rstrip("/")
+    from app.core.gateway import request_base_url
+    return request_base_url(request)
 
 
 class FolderIn(BaseModel):

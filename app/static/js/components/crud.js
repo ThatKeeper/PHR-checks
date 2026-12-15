@@ -114,6 +114,7 @@ export function crudPage(cfg) {
         values: editing ? cfg.fromRow(row) : (cfg.defaults?.() ?? {}),
         submitLabel: editing ? 'Guardar cambios' : cfg.addLabel,
         wide: cfg.wide,
+        prepare: cfg.prepare ? (controls) => cfg.prepare(controls, { editing, row }) : null,
         onSubmit: async (values) => {
           const body = buildBody(values, editing);
           const res = editing
@@ -130,7 +131,7 @@ export function crudPage(cfg) {
     function buildBody(values, editing) {
       const body = {};
       for (const f of cfg.fields) {
-        if (!(f.name in values)) continue;
+        if (f.type === 'section' || !(f.name in values)) continue;
         const v = values[f.name];
         if (v === '' || v === null) { if (f.nullable) body[f.name] = null; continue; }
         body[f.name] = v;

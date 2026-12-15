@@ -11,6 +11,10 @@ from app.models.mixins import ArchivableMixin, ClientScopedMixin, TimestampMixin
 TRANSACTION_TYPES = ("sale", "purchase", "expense")
 
 
+def _money():
+    return mapped_column(Numeric(14, 2), nullable=False, default=0, server_default=text("0"))
+
+
 class Transaction(ClientScopedMixin, TimestampMixin, ArchivableMixin, Base):
     """Ventas, compras y gastos en una sola tabla (`type`).
 
@@ -42,3 +46,29 @@ class Transaction(ClientScopedMixin, TimestampMixin, ArchivableMixin, Base):
     withheld_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0, server_default=text("0"))
     total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # ---------------------------------------------------------------- Formatos DGII 606 / 607 (v1.6)
+    # Códigos de dos dígitos según los catálogos de app/services/exports/dgii_catalogs.py
+    purchase_class: Mapped[str | None] = mapped_column(String(2), nullable=True)      # 606: tipo de bienes y servicios
+    income_type: Mapped[str | None] = mapped_column(String(2), nullable=True)         # 607: tipo de ingreso
+    payment_method: Mapped[str | None] = mapped_column(String(2), nullable=True)      # 606 forma de pago / 607 forma de cobro
+    modified_ncf: Mapped[str | None] = mapped_column(String(19), nullable=True)       # NCF afectado por nota de crédito/débito
+    payment_date: Mapped[date | None] = mapped_column(Date, nullable=True)            # 606 fecha de pago / 607 fecha de retención
+    services_amount: Mapped[Decimal] = _money()                                       # parte del monto facturado que es servicio
+    itbis_withheld: Mapped[Decimal] = _money()
+    itbis_proportional: Mapped[Decimal] = _money()                                    # Art. 349
+    itbis_to_cost: Mapped[Decimal] = _money()
+    itbis_perceived: Mapped[Decimal] = _money()
+    isr_withholding_type: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    isr_withheld: Mapped[Decimal] = _money()
+    isr_perceived: Mapped[Decimal] = _money()
+    selective_tax: Mapped[Decimal] = _money()                                         # ISC
+    other_taxes: Mapped[Decimal] = _money()
+    legal_tip: Mapped[Decimal] = _money()
+    paid_cash: Mapped[Decimal] = _money()                                             # 607: formas de cobro
+    paid_bank: Mapped[Decimal] = _money()
+    paid_card: Mapped[Decimal] = _money()
+    paid_credit: Mapped[Decimal] = _money()
+    paid_gift: Mapped[Decimal] = _money()
+    paid_barter: Mapped[Decimal] = _money()
+    paid_other: Mapped[Decimal] = _money()

@@ -16,7 +16,7 @@ Ambos usan `APP_ENV=production` + `LAN_MODE=true`. `LAN_MODE` solo relaja dos ex
 
 ## Instalación en Windows 10/11 (la ruta normal)
 
-1. **Obtener `PHR-Contable-Setup.exe`**: en el PC de desarrollo ejecuta `installer\construir-instalador.bat` (instala Inno Setup con winget si falta y compila). Resultado: `installer\Output\PHR-Contable-Setup.exe`.
+1. **Obtener `PHR-Consultas-Setup.exe`**: en el PC de desarrollo ejecuta `installer\construir-instalador.bat` (instala Inno Setup con winget si falta y compila). Resultado: `installer\Output\PHR-Consultas-Setup.exe`.
    *Alternativa sin compilar:* copia la carpeta del proyecto al PC servidor y ejecuta `INSTALAR.bat`.
 2. En el PC servidor: doble clic en el `.exe` → elegir HTTPS/HTTP → Instalar. Una ventana azul muestra el avance y pide, una sola vez, **correo y contraseña del administrador**.
 3. El instalador, en orden: comprueba requisitos → activa WSL2 → instala **Docker Desktop** (verifica su firma digital) → **reinicia si Windows lo exige y continúa solo al volver a iniciar sesión** → genera claves aleatorias (`.env` restringido a administradores) → abre el firewall **solo para la subred local** → construye y arranca → crea el administrador → instala el certificado en el PC → programa copia diaria 3:00 y vigilancia de IP → hace la primera copia **y la verifica**.
@@ -29,7 +29,7 @@ Se puede **volver a ejecutar** el instalador: conserva `.env`, base de datos, do
 
 - Docker Desktop **solo corre con una sesión de Windows iniciada**. Para un servidor desatendido: activa inicio de sesión automático (`netplwiz`) y deja marcado *Start Docker Desktop when you sign in*. Los contenedores tienen `restart: unless-stopped`.
 - En *Opciones de energía* desactiva suspensión.
-- **Reserva la IP del PC en el router** (reserva DHCP). Si cambia, `PHR-Contable-Revisar-IP` (al iniciar sesión) actualiza certificado y direcciones; manualmente: `windows\phr.ps1 ip`.
+- **Reserva la IP del PC en el router** (reserva DHCP). Si cambia, `PHR-Consultas-Revisar-IP` (al iniciar sesión) actualiza certificado y direcciones; manualmente: `windows\phr.ps1 ip`.
 
 ## Certificados (modo HTTPS)
 
@@ -64,11 +64,11 @@ Nota: `LAN_HOSTS` **no** lleva puerto (dentro del contenedor Caddy escucha siemp
 
 ## Operación
 
-`windows\phr.ps1 <comando>` (o los accesos de *Inicio → PHR Contable*): `abrir`, `iniciar`, `detener`, `reiniciar`, `estado`, `respaldo`, `verificar`, `ip`, `certificado`, `clave`, `logs`, `desinstalar`. Copias y restauración: `docs/recuperacion.md`; actualización: `docs/actualizacion.md` (usa los mismos `-f compose.yaml -f compose.lan-*.yaml`; en Windows basta reejecutar el instalador).
+`windows\phr.ps1 <comando>` (o los accesos de *Inicio → PHR Consultas*): `abrir`, `iniciar`, `detener`, `reiniciar`, `estado`, `respaldo`, `verificar`, `ip`, `certificado`, `clave`, `logs`, `desinstalar`. Copias y restauración: `docs/recuperacion.md`; actualización: `docs/actualizacion.md` (usa los mismos `-f compose.yaml -f compose.lan-*.yaml`; en Windows basta reejecutar el instalador).
 
 ## Desinstalar
 
-El desinstalador quita tareas, regla de firewall, certificado del PC y detiene los contenedores, **pero conserva los datos** (volúmenes Docker y `backups`). Para borrarlos de forma definitiva y **sin vuelta atrás**: `docker compose -f compose.yaml -f compose.lan-https.yaml down -v` y borrar `C:\PHR-Contable`.
+El desinstalador quita tareas, regla de firewall, certificado del PC y detiene los contenedores, **pero conserva los datos** (volúmenes Docker y `backups`). Para borrarlos de forma definitiva y **sin vuelta atrás**: `docker compose -f compose.yaml -f compose.lan-https.yaml down -v` y borrar `C:\PHR-Consultas`.
 
 ## Seguridad y límites (léelos)
 

@@ -40,7 +40,14 @@ class AdminUser(Base):
     approval_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     decided_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    # Permiso delegable (v1.6): el propietario elige qué miembros pueden aprobar o rechazar solicitudes de acceso.
+    can_approve: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
     @property
     def is_owner(self) -> bool:
         return self.role == ROLE_OWNER
+
+    @property
+    def may_approve(self) -> bool:
+        """El propietario siempre puede aprobar; un miembro, solo si el propietario se lo permitió."""
+        return self.is_owner or bool(self.can_approve)

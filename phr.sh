@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PHR Contable - instalar y usar en Linux o macOS con UN solo comando (requiere Docker).
+# PHR Consultas - instalar y usar en Linux o macOS con UN solo comando (requiere Docker).
 #
 #   ./phr.sh               Instala la primera vez; después arranca y muestra la dirección (lo más común)
 #   ./phr.sh instalar      Instala o repara (conserva claves, base de datos y documentos)
@@ -56,7 +56,7 @@ wait_healthy() {
 
 show_urls() {
   local url; url=$(env_get LAN_PRIMARY_URL)
-  printf '\n  %sPHR Contable está listo%s\n' "$c_ok$c_b" "$c_0"
+  printf '\n  %sPHR Consultas está listo%s\n' "$c_ok$c_b" "$c_0"
   printf '  En este equipo:        %s\n' "$(echo "$url" | sed "s#//[0-9.]*#//localhost#")"
   printf '  Desde celular u otro PC: %s%s%s  (misma red wifi)\n' "$c_b" "$url" "$c_0"
   if [ "$(mode)" = https ]; then
@@ -163,7 +163,7 @@ cmd_instalar() {
   m=${m:-http}
   [[ "$m" =~ ^https?$ ]] || die "PHR_MODO debe ser http o https."
   printf '%s=====================================================%s\n' "$c_info" "$c_0"
-  printf '%s   PHR Contable - instalación (%s)%s\n' "$c_info$c_b" "$(echo "$m" | tr a-z A-Z)" "$c_0"
+  printf '%s   PHR Consultas - instalación (%s)%s\n' "$c_info$c_b" "$(echo "$m" | tr a-z A-Z)" "$c_0"
   printf '%s=====================================================%s\n' "$c_info" "$c_0"
   step "1/4  Comprobando Docker"; need_docker; ok "Docker $(docker version -f '{{.Server.Version}}' 2>/dev/null)"
   step "2/4  Configuración y claves"; write_env "$m"; ok ".env listo (claves aleatorias; permisos solo para tu usuario)"
@@ -183,7 +183,7 @@ cmd_instalar() {
   fi
   if [ "$m" = https ]; then
     mkdir -p certificado
-    q cp caddy:/data/caddy/pki/authorities/local/root.crt certificado/PHR-Contable-CA.crt >/dev/null 2>&1 \
+    q cp caddy:/data/caddy/pki/authorities/local/root.crt certificado/PHR-Consultas-CA.crt >/dev/null 2>&1 \
       && ok "Certificado raíz en ./certificado (instálalo en los equipos que vayan a entrar)" || warn "El certificado aún no está listo; repite ./phr.sh instalar en un minuto."
   fi
   show_urls

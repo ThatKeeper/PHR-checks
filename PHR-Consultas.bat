@@ -1,9 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title PHR Contable
+title PHR Consultas
 rem ============================================================
-rem  PHR Contable - UN solo archivo para todo:
+rem  PHR Consultas - UN solo archivo para todo:
 rem   - Primera vez: instala el servidor (llama a INSTALAR.bat).
 rem   - Despues: abre el panel (abrir, copias, actualizar, celulares...).
 rem ============================================================

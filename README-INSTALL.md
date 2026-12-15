@@ -1,15 +1,15 @@
-# PHR Contable — v1.3
+# PHR Consultas — v1.3
 
 ## Inicio rápido (lo más simple)
 
 | Sistema | Qué hacer | Después |
 |---|---|---|
-| **Windows 10/11** | Doble clic en **`PHR-Contable.bat`** (la primera vez instala todo: WSL, Docker, claves, certificado, copias diarias) | Acceso **"PHR Contable"** en el escritorio: abre la app arrancando lo que haga falta. `PHR-Contable.bat` abre el **panel** con todas las opciones |
-| **Windows (instalador .exe)** | `installer\construir-instalador.bat` genera `PHR-Contable-Setup.exe` (Siguiente → Instalar) | Igual que arriba, más accesos en el menú Inicio |
+| **Windows 10/11** | Doble clic en **`PHR-Consultas.bat`** (la primera vez instala todo: WSL, Docker, claves, certificado, copias diarias) | Acceso **"PHR Consultas"** en el escritorio: abre la app arrancando lo que haga falta. `PHR-Consultas.bat` abre el **panel** con todas las opciones |
+| **Windows (instalador .exe)** | `installer\construir-instalador.bat` genera `PHR-Consultas-Setup.exe` (Siguiente → Instalar) | Igual que arriba, más accesos en el menú Inicio |
 | **Linux / macOS** | `./phr.sh` (requiere Docker). Para HTTPS: `PHR_MODO=https ./phr.sh instalar` | `./phr.sh` de nuevo arranca y abre el navegador |
 
 **Actualizar a una versión nueva o aplicar un parche:** copia los archivos encima (tus `.env`, copias y documentos no se tocan) y elige
-**[5] Actualizar** en el panel (`PHR-Contable.bat`), o `./phr.sh actualizar`. Reconstruye, aplica migraciones y limpia imágenes viejas.
+**[5] Actualizar** en el panel (`PHR-Consultas.bat`), o `./phr.sh actualizar`. Reconstruye, aplica migraciones y limpia imágenes viejas.
 
 Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detalladas: [`INSTRUCCIONES.md`](INSTRUCCIONES.md) · Servidor local HTTP/HTTPS sin dominio: [`docs/servidor-local.md`](docs/servidor-local.md).
 

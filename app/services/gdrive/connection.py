@@ -22,7 +22,7 @@ from app.services.gdrive import client as gclient
 from app.services.gdrive.crypto import CryptoError, decrypt_secret, encrypt_secret
 
 SETTING_KEY = "google_drive"
-DEFAULT_FOLDER = "PHR Contable"
+DEFAULT_FOLDER = "PHR Consultas"
 CLIENTS_FOLDER = "Clientes"
 BACKUPS_FOLDER = "Copias de seguridad"
 CALLBACK_PATH = "/api/v1/drive/oauth/callback"
@@ -130,7 +130,7 @@ def complete_connection(db: Session, *, code: str, state_param: str, session_id:
     tokens = gclient.exchange_code(code, redirect_uri(request_base))
     refresh = tokens.get("refresh_token")
     if not refresh:
-        raise gclient.DriveError("Google no entregó un acceso permanente. Quita «PHR Contable» de los accesos de tu cuenta de Google y vuelve a conectar.")
+        raise gclient.DriveError("Google no entregó un acceso permanente. Quita «PHR Consultas» de los accesos de tu cuenta de Google y vuelve a conectar.")
     drive = gclient.Drive(refresh, tokens.get("access_token"), tokens.get("expires_in"))
     me = drive.about()
     previous = get_state(db)

@@ -45,7 +45,7 @@ def test_overlays_publish_only_what_they_need():
 def test_certificate_page_template_has_its_placeholders():
     t = _read("deploy/lan/certificado.template.html")
     assert "__FINGERPRINT__" in t and "__APP_URL__" in t
-    assert "/certificado/PHR-Contable-CA.crt" in t
+    assert "/certificado/PHR-Consultas-CA.crt" in t
     assert not re.search(r"https?://(?!__)", t)                        # sin recursos externos (el celular puede no tener Internet)
 
 
@@ -53,15 +53,15 @@ def test_windows_scripts_have_bom_and_batch_files_crlf():
     # Sin BOM, Windows PowerShell 5.1 lee los .ps1 como ANSI y rompe los acentos; los .bat con LF fallan en etiquetas/goto.
     for p in (ROOT / "windows").glob("*.ps1"):
         assert p.read_bytes().startswith(b"\xef\xbb\xbf"), p.name
-    assert (ROOT / "installer/PHR-Contable-Setup.iss").read_bytes().startswith(b"\xef\xbb\xbf")
-    for rel in ("INSTALAR.bat", "PHR-Contable.bat", "ACTUALIZAR-CONFIGURACION.bat", "installer/construir-instalador.bat"):
+    assert (ROOT / "installer/PHR-Consultas-Setup.iss").read_bytes().startswith(b"\xef\xbb\xbf")
+    for rel in ("INSTALAR.bat", "PHR-Consultas.bat", "ACTUALIZAR-CONFIGURACION.bat", "installer/construir-instalador.bat"):
         data = (ROOT / rel).read_bytes()
         assert b"\r\n" in data and not re.search(rb"(?<!\r)\n", data), rel
         data.decode("ascii")                                            # sin acentos en .bat (la consola usa otra página de códigos)
 
 
 def test_installer_never_packages_secrets_or_data():
-    iss = _read("installer/PHR-Contable-Setup.iss")
+    iss = _read("installer/PHR-Consultas-Setup.iss")
     excludes = re.search(r'Excludes: "([^"]+)"', iss).group(1).split(",")
     for must in (".env", "backups", "storage\\*", ".git"):
         assert must in excludes, must
@@ -80,7 +80,7 @@ def test_lan_host_list_never_contains_host_port():
 
 
 def test_setup_exe_runs_powershell_hidden_inside_its_own_window():
-    iss = _read("installer/PHR-Contable-Setup.iss")
+    iss = _read("installer/PHR-Consultas-Setup.iss")
     assert "-WindowStyle Hidden" in iss and "SW_HIDE" in iss and "-Ventana" in iss     # sin consola visible
     assert "TNewMemo" in iss and "NeedRestart" in iss and "/RESUME=1" in _read("windows/instalar.ps1")
     assert ".install-admin.dat" in iss and "S-1-5-32-544" in iss                         # el archivo con la contraseña se protege y no se empaqueta
@@ -102,7 +102,7 @@ def test_admin_credentials_are_stored_before_any_reboot_can_happen():
 
 def test_iphone_profile_is_served_inline_and_android_cert_has_no_attachment():
     c = _read("deploy/Caddyfile.lan-https")
-    assert "/certificado/PHR-Contable.mobileconfig" in c and "application/x-apple-aspen-config" in c
+    assert "/certificado/PHR-Consultas.mobileconfig" in c and "application/x-apple-aspen-config" in c
     assert "Content-Disposition" not in c           # con "attachment" iOS guarda el archivo en vez de ofrecer instalar el perfil
     lib = _read("windows/lib.ps1")
     assert "com.apple.security.root" in lib and "function Sync-Certificate" in lib and "function Test-ServerCertificate" in lib
@@ -119,7 +119,7 @@ def test_powershell_has_no_backslash_escaped_quotes():
 
 
 def test_single_launcher_installs_first_and_then_opens_the_panel():
-    bat = _read("PHR-Contable.bat")
+    bat = _read("PHR-Consultas.bat")
     assert 'if not exist "%~dp0.env"' in bat and "INSTALAR.bat" in bat and "phr.ps1\" menu" in bat
     phr = _read("windows/phr.ps1")
     assert "'menu'" in phr and "'actualizar'" in phr and "function Update-App" in phr and "--remove-orphans" in phr
@@ -127,7 +127,7 @@ def test_single_launcher_installs_first_and_then_opens_the_panel():
 
 def test_console_install_creates_shortcuts_and_setup_uses_the_icon():
     assert "New-AppShortcuts" in _read("windows/instalar.ps1") and "function New-AppShortcuts" in _read("windows/lib.ps1")
-    iss = _read("installer/PHR-Contable-Setup.iss")
+    iss = _read("installer/PHR-Consultas-Setup.iss")
     assert "phr.ico" in iss and "phr.ps1\"\" menu" in iss
     assert (ROOT / "windows/phr.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"   # cabecera ICO
 

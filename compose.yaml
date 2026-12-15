@@ -68,6 +68,9 @@ services:
     depends_on:
       app:
         condition: service_healthy
+    # Pasarela Vercel (Tailscale Funnel): solo accesible desde este mismo equipo.
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8099}:8099"
     networks: [edge]
     security_opt: ["no-new-privileges:true"]
     logging: *logging

@@ -83,7 +83,7 @@ export function createSidebar({ onCloseDrawer, onRequestExpand, onSearch, onTogg
   const element = h('aside', { class: 'sidebar', id: 'sidebar', 'aria-label': 'Navegación principal' },
     h('div', { class: 'sidebar__top' },
       h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, logo()),
-      h('span', { class: 'sidebar__name' }, 'PHR Contable', h('small', {}, 'Servidor local')),
+      h('span', { class: 'sidebar__name' }, 'PHR Consultas', h('small', {}, 'Servidor local')),
       closeBtn,
     ),
     h('nav', { class: 'sidebar__nav', 'aria-label': 'Secciones' }, navList),

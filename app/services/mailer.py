@@ -19,7 +19,7 @@ def send(to: str, subject: str, text: str, html: str | None = None) -> bool:
     sender = s.smtp_from or s.smtp_user
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = formataddr(("PHR Contable", sender)) if sender else "PHR Contable"
+    msg["From"] = formataddr(("PHR Consultas", sender)) if sender else "PHR Consultas"
     msg["To"] = to
     msg["Message-ID"] = make_msgid(domain=(sender.split("@")[-1] if sender and "@" in sender else "phr.local"))
     msg.set_content(text)

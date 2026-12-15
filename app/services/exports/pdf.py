@@ -27,7 +27,7 @@ from reportlab.pdfgen import canvas as rl_canvas
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 DR_TZ = timezone(timedelta(hours=-4))
-APP_NAME = "PHR Contable"
+APP_NAME = "PHR Consultas"
 STATEMENTS_DISCLAIMER = (
     "Cifras calculadas a partir de los registros capturados en la aplicación. Son referenciales: no constituyen "
     "una declaración tributaria ni asesoría fiscal y deben ser revisadas por un profesional."

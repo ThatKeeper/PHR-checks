@@ -111,3 +111,46 @@ def test_mail_failure_does_not_block_the_request(client, admin, monkeypatch):
 
 def test_bad_or_expired_tokens(client, admin):
     assert client.post("/api/v1/auth/registrations/lookup", json={"token": "x" * 43}).status_code == 404
+
+
+def test_owner_delegates_approval_to_chosen_members(make_client, admin, api, outbox):
+    """v1.6: el propietario elige qué miembros pueden aprobar; esos miembros ven y deciden solo las solicitudes."""
+    anon = make_client()
+    anon.post("/api/v1/auth/register", json=NEW)
+    anon.post("/api/v1/auth/registrations/decide", json={"token": _token(outbox[0]), "approve": True})
+    member = make_client()
+    r = login(member, NEW["email"], NEW["password"])
+    assert r.json()["user"]["can_approve"] is False
+    h = {"X-CSRF-Token": r.json()["csrf_token"]}
+    member_id = next(u["id"] for u in api.get("/users").json()["items"] if u["email"] == NEW["email"])
+
+    assert member.put(f"/api/v1/users/{member_id}/approver", json={"can_approve": True}, headers=h).status_code == 403  # no se lo da a sí mismo
+    assert api.put(f"/users/{member_id}/approver", json={"can_approve": True}).json()["can_approve"] is True
+    owner_id = next(u["id"] for u in api.get("/users").json()["items"] if u["role"] == "owner")
+    assert api.put(f"/users/{owner_id}/approver", json={"can_approve": False}).status_code == 403
+
+    third = {"full_name": "Tercera Persona", "email": "tercera@ejemplo.com", "password": "clave-larga-de-tercera-1"}
+    anon.post("/api/v1/auth/register", json=third)
+    listing = member.get("/api/v1/users").json()
+    assert listing["can_manage"] is False and [u["email"] for u in listing["items"]] == [third["email"]]   # solo pendientes
+    pending_id = listing["items"][0]["id"]
+    assert member.post(f"/api/v1/users/{pending_id}/approve", headers=h).status_code == 200
+    assert member.post(f"/api/v1/users/{owner_id}/deactivate", headers=h).status_code == 403             # no administra cuentas
+    assert member.put("/api/v1/users/registration-settings", json={"enabled": False}, headers=h).status_code == 403
+
+    api.put(f"/users/{member_id}/approver", json={"can_approve": False})
+    assert member.get("/api/v1/users").status_code == 403
+
+
+def test_sole_owner_switch_keeps_the_previous_owner_as_member(admin, db):
+    from app.models import AdminUser
+    from app.services import auth as auth_service
+    from app.services import registration
+
+    auth_service.ensure_owner(db, email="phrconsultas@gmail.com", password="clave-de-la-oficina-123")
+    assert registration.make_sole_owner(db, email="phrconsultas@gmail.com") == [ADMIN_EMAIL]
+    db.expire_all()
+    roles = {u.email: (u.role, u.is_active) for u in db.query(AdminUser)}
+    assert roles == {"phrconsultas@gmail.com": ("owner", True), ADMIN_EMAIL: ("member", True)}
+    with pytest.raises(ValueError):
+        registration.make_sole_owner(db, email="nadie@ejemplo.com")

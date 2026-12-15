@@ -1,10 +1,10 @@
 # Documentos y copias de seguridad en Google Drive
 
-Con Google Drive conectado, PHR Contable guarda en **tu** Google Drive:
+Con Google Drive conectado, PHR Consultas guarda en **tu** Google Drive:
 
 - **Los documentos de los clientes** (subidos o escaneados), en carpetas legibles:
-  `PHR Contable/Clientes/<cliente (RNC)>/<año>/<categoría>/<nombre original del archivo>`.
-- **Las copias de seguridad** de la base de datos, en `PHR Contable/Copias de seguridad/`
+  `PHR Consultas/Clientes/<cliente (RNC)>/<año>/<categoría>/<nombre original del archivo>`.
+- **Las copias de seguridad** de la base de datos, en `PHR Consultas/Copias de seguridad/`
   (una automática cada día y las que hagas a mano), cifradas si configuras `BACKUP_PASSPHRASE`.
 
 Así la base de datos (Neon) solo guarda los datos contables, que ocupan muy poco, y los archivos usan el espacio de
@@ -15,15 +15,15 @@ tocar el resto de tu Drive.
 
 ## 1. Crear el acceso en Google Cloud (una sola vez, gratis)
 
-1. Entra en <https://console.cloud.google.com/> con tu cuenta de Google y crea un proyecto (p. ej. «PHR Contable»).
+1. Entra en <https://console.cloud.google.com/> con tu cuenta de Google y crea un proyecto (p. ej. «PHR Consultas»).
 2. **APIs y servicios → Biblioteca**: busca **Google Drive API** y pulsa **Habilitar**.
 3. **Google Auth Platform** (o «Pantalla de consentimiento de OAuth»):
-   - Tipo de usuario: **Externo**. Nombre de la app: «PHR Contable». Correo de asistencia: el tuyo.
+   - Tipo de usuario: **Externo**. Nombre de la app: «PHR Consultas». Correo de asistencia: el tuyo.
    - **Acceso a los datos → Agregar o quitar permisos**: marca `.../auth/drive.file` («Ver, editar, crear y borrar solo
      los archivos de Google Drive que uses con esta app»). Guarda.
    - **Público**: pulsa **Publicar la aplicación** (estado «En producción»). Es importante: en modo «Prueba» Google
      caduca el acceso cada 7 días. Con el permiso `drive.file` no hace falta la verificación de Google.
-4. **Clientes → Crear cliente**: tipo **Aplicación web**, nombre «PHR Contable».
+4. **Clientes → Crear cliente**: tipo **Aplicación web**, nombre «PHR Consultas».
    En **URI de redireccionamiento autorizados** añade exactamente la dirección que muestra la aplicación en
    **Configuración → Google Drive** (en Vercel: `https://TU-PROYECTO.vercel.app/api/v1/drive/oauth/callback`).
 5. Copia el **ID de cliente** y el **Secreto del cliente**.

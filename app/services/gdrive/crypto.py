@@ -49,7 +49,7 @@ def is_encrypted_backup(data: bytes) -> bool:
 
 def decrypt_backup(data: bytes, passphrase: str) -> bytes:
     if not is_encrypted_backup(data):
-        raise CryptoError("El archivo no es una copia cifrada de PHR Contable.")
+        raise CryptoError("El archivo no es una copia cifrada de PHR Consultas.")
     if not passphrase:
         raise CryptoError("La copia está cifrada y no hay BACKUP_PASSPHRASE configurada.")
     head = len(BACKUP_MAGIC)

@@ -4,7 +4,18 @@ from fastapi import Response
 from app.core.config import get_settings
 
 
-def set_session_cookie(response: Response, token: str) -> None:
+def _secure(request) -> bool:
+    """Secure siempre en HTTPS público (configuración) y también cuando la petición llega por la pasarela de Vercel,
+    aunque la PC atienda la red local por HTTP."""
+    if get_settings().session_cookie_secure:
+        return True
+    if request is None:
+        return False
+    from app.core.gateway import via_gateway
+    return via_gateway(request)
+
+
+def set_session_cookie(response: Response, token: str, request=None) -> None:
     s = get_settings()
     response.set_cookie(
         key=s.session_cookie_name,
@@ -12,15 +23,15 @@ def set_session_cookie(response: Response, token: str) -> None:
         max_age=s.session_max_days * 86400,
         path="/",
         httponly=True,
-        secure=s.session_cookie_secure,
+        secure=_secure(request),
         samesite="lax",
     )
 
 
-def clear_session_cookie(response: Response) -> None:
+def clear_session_cookie(response: Response, request=None) -> None:
     s = get_settings()
     response.delete_cookie(
-        key=s.session_cookie_name, path="/", httponly=True, secure=s.session_cookie_secure, samesite="lax"
+        key=s.session_cookie_name, path="/", httponly=True, secure=_secure(request), samesite="lax"
     )
 
 

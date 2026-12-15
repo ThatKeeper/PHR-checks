@@ -1,5 +1,5 @@
 ﻿<#
- PHR Contable - instalador para un PC servidor con Windows 10/11 (64 bits).
+ PHR Consultas - instalador para un PC servidor con Windows 10/11 (64 bits).
 
  Instala lo necesario (WSL2 + Docker Desktop), genera las claves, construye y arranca la aplicacion, crea el
  administrador, prepara el certificado HTTPS local, abre el firewall solo para la red local y programa las copias diarias.
@@ -13,7 +13,7 @@
 param(
     [ValidateSet('https', 'http')][string]$Modo = 'https',
     [switch]$Continuar,
-    # --- Modo "ventana": lo usa PHR-Contable-Setup.exe (PowerShell oculto, sin preguntas; el asistente muestra el avance) ---
+    # --- Modo "ventana": lo usa PHR-Consultas-Setup.exe (PowerShell oculto, sin preguntas; el asistente muestra el avance) ---
     [switch]$Ventana,
     [string]$LogFile,        # copia ANSI de todo lo que se "imprime", para que el asistente la muestre
     [string]$ResultFile,     # primera línea: OK | ERROR | REBOOT ; las siguientes, detalles
@@ -53,7 +53,7 @@ if (-not (Test-IsAdmin)) {
 New-Item -ItemType Directory -Path $script:LogDir -Force | Out-Null
 $transcript = Join-Path $script:LogDir ("instalacion-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 try { Start-Transcript -Path $transcript | Out-Null } catch { }
-if (-not $Ventana) { $Host.UI.RawUI.WindowTitle = 'Instalador de PHR Contable' }
+if (-not $Ventana) { $Host.UI.RawUI.WindowTitle = 'Instalador de PHR Consultas' }
 Disable-QuickEdit     # un clic en la ventana ya no pausa la instalación
 Disable-SystemSleep   # el PC no se suspende mientras se instala
 
@@ -125,7 +125,7 @@ function Request-Reboot($State, [string]$Reason) {
     Write-Host 'El equipo se reiniciará en 60 segundos. Al volver a iniciar sesión, ESTA VENTANA SE ABRIRÁ SOLA y la instalación continuará' -ForegroundColor Yellow
     Write-Host 'sin pedirte nada más (el correo y la contraseña ya quedaron guardados de forma segura hasta terminar).' -ForegroundColor Yellow
     Write-Host 'Para cancelar el reinicio ejecuta:  shutdown /a   (y vuelve a abrir el instalador cuando quieras).'
-    & shutdown.exe /r /t 60 /c "PHR Contable: reinicio necesario para continuar la instalación"
+    & shutdown.exe /r /t 60 /c "PHR Consultas: reinicio necesario para continuar la instalación"
     try { Stop-Transcript | Out-Null } catch { }
     exit 0
 }
@@ -162,7 +162,7 @@ function Get-DockerInstaller {
 try {
     if (-not $Ventana) { Clear-Host }
     Write-Host '=====================================================' -ForegroundColor Cyan
-    Write-Host '   PHR Contable - instalación del servidor local' -ForegroundColor Cyan
+    Write-Host '   PHR Consultas - instalación del servidor local' -ForegroundColor Cyan
     Write-Host '=====================================================' -ForegroundColor Cyan
     Write-Host "Modo de conexión: $($Modo.ToUpper())    Carpeta: $script:AppDir"
     if ($Continuar) { Write-Host 'Continuando la instalación después del reinicio...' -ForegroundColor Yellow }
@@ -338,7 +338,7 @@ try {
     $secure = if ($Modo -eq 'https') { 'true' } else { 'false' }
 
     $envText = @"
-# Generado por el instalador de PHR Contable ($(Get-Date -Format 'yyyy-MM-dd HH:mm')). NO lo compartas: contiene las claves.
+# Generado por el instalador de PHR Consultas ($(Get-Date -Format 'yyyy-MM-dd HH:mm')). NO lo compartas: contiene las claves.
 # Si lo pierdes, la base de datos existente deja de ser accesible. Haz copia de este archivo junto con las copias de seguridad.
 APP_ENV=production
 LAN_MODE=true
@@ -429,7 +429,7 @@ BACKUP_STALE_HOURS=36
             Save-InstallState $state
             Write-Ok 'Certificado instalado en este PC y preparado para los celulares (perfil iPhone + archivo Android)'
             Write-Host "    Huella SHA-256: $($r.Fingerprint)"
-            [void](Test-ServerCertificate $net.PrimaryIp $ports.Https (Join-Path $script:AppDir 'certificado\PHR-Contable-CA.crt'))
+            [void](Test-ServerCertificate $net.PrimaryIp $ports.Https (Join-Path $script:AppDir 'certificado\PHR-Consultas-CA.crt'))
         } else {
             Write-Warn2 'No se pudo obtener el certificado de Caddy. Prueba más tarde con:  windows\phr.ps1 certificado'
         }
@@ -445,6 +445,7 @@ BACKUP_STALE_HOURS=36
     $a1 = New-ScheduledTaskAction -Execute $psExe -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$phr`" respaldo-silencioso"
     $t1 = New-ScheduledTaskTrigger -Daily -At '3:00AM'
     $s1 = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+    Remove-LegacyNames
     Register-ScheduledTask -TaskName $script:TaskBackup -Action $a1 -Trigger $t1 -Settings $s1 -Principal $principal -Force | Out-Null
     Write-Ok 'Copia de seguridad cifrada diaria a las 3:00 (si el PC está apagado, se hace al encenderlo)'
 
@@ -466,9 +467,9 @@ BACKUP_STALE_HOURS=36
     # Clave de las copias: se deja en el escritorio para que la guarden FUERA del servidor.
     if ($firstTimeKey) {
         $desk = [Environment]::GetFolderPath('Desktop')
-        $keyFile = Join-Path $desk 'CLAVE-DE-COPIAS-PHR-Contable.txt'
+        $keyFile = Join-Path $desk 'CLAVE-DE-COPIAS-PHR-Consultas.txt'
         $keyText = @"
-CLAVE DE LAS COPIAS DE SEGURIDAD DE PHR CONTABLE
+CLAVE DE LAS COPIAS DE SEGURIDAD DE PHR CONSULTAS
 =================================================
 Creada: $(Get-Date -Format 'yyyy-MM-dd HH:mm')
 
@@ -486,7 +487,7 @@ Con esta clave y una copia, cualquiera puede leer tus datos: no la compartas.
     }
 
     if (-not $Ventana) {   # el asistente .exe crea sus propios accesos; aquí se crean para la instalación con INSTALAR.bat
-        if (New-AppShortcuts) { Write-Ok 'Accesos directos creados: "PHR Contable" en el escritorio y "PHR Contable - Panel" en el menú Inicio' }
+        if (New-AppShortcuts) { Write-Ok 'Accesos directos creados: "PHR Consultas" en el escritorio y "PHR Consultas - Panel" en el menú Inicio' }
     }
 
     $state.Installed = (Get-Date).ToString('s')

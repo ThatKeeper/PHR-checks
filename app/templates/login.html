@@ -4,20 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#EEF2EC">
+  <meta name="theme-color" content="#F3F5F8">
   <title>Iniciar sesión · {{ app_name }}</title>
   {% include "_head.html" %}
   <link rel="stylesheet" href="/static/css/login.css?v={{ version }}">
+  <link rel="preload" as="image" type="image/webp" href="/static/images/fachada-1600.webp" imagesrcset="/static/images/fachada-960.webp 960w, /static/images/fachada-1600.webp 1600w" imagesizes="(max-width: 959px) 100vw, 55vw">
   <link rel="modulepreload" href="/static/js/core/api.js">
 </head>
 <body class="login-body">
   <main class="login">
-    {% include "_ledger.html" %}
+    {% include "_showcase.html" %}
     <section class="login__panel" aria-labelledby="login-title">
       <div class="login__card">
         <div class="login__brand-compact">
           <span class="brand-mark">{% include "_logo.svg" %}</span>
-          <span class="ledger__brand">{{ app_name }}</span>
+          <span class="login__brand-name">{{ app_name }}</span>
         </div>
         <div class="login__head">
           <h1 id="login-title" class="login__title"><span id="login-greeting">Bienvenido</span></h1>
@@ -54,6 +55,7 @@
         <div class="login__meta">
           <span class="login__secure" id="login-secure" hidden></span>
           <span class="login__version">Versión {{ version }}</span>
+          <button class="login__swap" id="login-swap" type="button" aria-pressed="false" title="Cambia de lado la foto y el formulario">Intercambiar lados</button>
         </div>
       </div>
     </section>

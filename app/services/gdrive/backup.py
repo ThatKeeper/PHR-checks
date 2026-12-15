@@ -106,9 +106,9 @@ def unpack(data: bytes) -> dict:
     try:
         payload = json.loads(gzip.decompress(data))
     except (OSError, ValueError) as exc:
-        raise ValidationFailed("file", "El archivo no es una copia de seguridad válida de PHR Contable.") from exc
+        raise ValidationFailed("file", "El archivo no es una copia de seguridad válida de PHR Consultas.") from exc
     if payload.get("format") != FORMAT:
-        raise ValidationFailed("file", "El archivo no es una copia de seguridad de PHR Contable.")
+        raise ValidationFailed("file", "El archivo no es una copia de seguridad de PHR Consultas.")
     return payload
 
 
@@ -179,11 +179,22 @@ def download_backup(db: Session, file_id: str) -> tuple[str, bytes]:
 
 
 # ------------------------------------------------------------------ restaurar
+# Migraciones que solo AÑADEN tablas o columnas con valor por defecto: una copia de la revisión anterior se puede
+# restaurar en la nueva (lo que falta toma su valor por defecto). Así los datos de la v1.5 entran en la v1.6.
+ADDITIVE_UPGRADES = {"0006": {"0007"}}
+
+
+def revision_compatible(backup_rev: str | None, current_rev: str | None) -> bool:
+    if not backup_rev or not current_rev or backup_rev == current_rev:
+        return True
+    return current_rev in ADDITIVE_UPGRADES.get(backup_rev, set())
+
+
 def restore(db: Session, payload: dict, *, actor_id: uuid.UUID | None, ip: str | None) -> dict:
     """Reemplaza TODOS los datos por los de la copia, en una sola transacción (si algo falla, no cambia nada).
     Se conserva la conexión actual con Google Drive y se cierran todas las sesiones (los usuarios pueden cambiar)."""
     current = _revision(db)
-    if payload.get("revision") and current and payload["revision"] != current:
+    if not revision_compatible(payload.get("revision"), current):
         raise ValidationFailed("file", f"La copia es de otra versión de la base de datos ({payload['revision']}; la actual es {current}). "
                                        "Actualiza la aplicación a la misma versión antes de restaurar.")
     drive_state = connection.get_state(db)
@@ -204,6 +215,11 @@ def restore(db: Session, payload: dict, *, actor_id: uuid.UUID | None, ip: str |
             if not block:
                 continue
             rows = [{c: _decode(table.c[c], v) for c, v in zip(block["columns"], row) if c in table.c} for row in block["rows"]]
+            missing = [c for c in table.columns if rows and c.name not in rows[0]]
+            for column in missing:   # copia de una revisión anterior: columnas nuevas con su valor por defecto
+                default = column.default.arg if column.default is not None and not callable(column.default.arg) else None
+                for r in rows:
+                    r[column.name] = default
             if table.name == "app_settings":
                 rows = [r for r in rows if r.get("key") != connection.SETTING_KEY]
             for i in range(0, len(rows), 500):

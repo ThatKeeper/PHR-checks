@@ -16,14 +16,14 @@
 .quick__arrow { display: none; }
 .quick__icon { display: contents; }
 
-/* ---------- Indicadores: una hoja de libro mayor ----------
+/* ---------- Indicadores: una sola hoja ----------
    Ocho casillas en una sola hoja, separadas por reglas; las cifras en serif con números tabulares. */
 .kpis {
   position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-lg); overflow: hidden;
 }
-.kpis::before { /* margen rojo del papel contable */
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--negative); opacity: 0.55;
+.kpis::before { /* regla de marca */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--brand-accent); opacity: 0.7;
 }
 .kpis__cell { display: contents; }
 .kpi {

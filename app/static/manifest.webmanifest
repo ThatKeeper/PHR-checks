@@ -1,21 +1,47 @@
 {
-  "name": "PHR Contable",
-  "short_name": "PHR Contable",
-  "description": "Contabilidad, impuestos DGII y archivo documental en tu servidor local.",
+  "name": "PHR Consultas",
+  "short_name": "PHR Consultas",
+  "description": "Contabilidad, formatos 606/607/608 de la DGII y archivo documental. Los datos se quedan en la computadora de la oficina.",
   "lang": "es",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#EEF2EC",
-  "theme_color": "#1F3D8C",
+  "background_color": "#F3F5F8",
+  "theme_color": "#1E5290",
   "icons": [
-    { "src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/static/images/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/static/images/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/static/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/images/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Escáner", "url": "/#/documentos/escaner" },
-    { "name": "Ventas", "url": "/#/contabilidad/ventas" },
-    { "name": "Dashboard", "url": "/#/dashboard" }
+    {
+      "name": "Escáner",
+      "url": "/#/documentos/escaner"
+    },
+    {
+      "name": "Formatos 606 · 607 · 608",
+      "url": "/#/impuestos/formatos"
+    },
+    {
+      "name": "Ventas",
+      "url": "/#/contabilidad/ventas"
+    },
+    {
+      "name": "Dashboard",
+      "url": "/#/dashboard"
+    }
   ]
 }

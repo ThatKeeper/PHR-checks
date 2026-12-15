@@ -1,7 +1,7 @@
 """Registro de usuarios con aprobación del propietario.
 
 Flujo: la persona pide acceso (/registro) → queda «pendiente» y NO puede entrar → se envía un correo al aprobador
-(el propietario o el correo que él configure) con un enlace de un solo uso → al aprobar, la cuenta se activa y la
+(el propietario o el correo que él configure; también pueden decidir desde la app los miembros con permiso de aprobar) con un enlace de un solo uso → al aprobar, la cuenta se activa y la
 persona recibe un aviso. Las solicitudes también se pueden aprobar o rechazar desde Configuración.
 
 Seguridad:
@@ -109,8 +109,8 @@ def _user_by_token(db: Session, token: str) -> AdminUser:
 # ---------------------------------------------------------------- correos
 def _wrap_html(body: str) -> str:
     return ('<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.5;color:#18221D;max-width:520px">'
-            f'<p style="font-family:Georgia,serif;font-size:20px;margin:0 0 16px">PHR Contable</p>{body}'
-            '<p style="color:#5E6C64;font-size:12px;margin-top:24px">Este correo lo envía tu servidor de PHR Contable.</p></div>')
+            f'<p style="font-family:Georgia,serif;font-size:20px;margin:0 0 16px">PHR Consultas</p>{body}'
+            '<p style="color:#5E6C64;font-size:12px;margin-top:24px">Este correo lo envía tu servidor de PHR Consultas.</p></div>')
 
 
 def _button(href: str, label: str) -> str:
@@ -124,10 +124,10 @@ def _notify_approver(db: Session, user: AdminUser, token: str, base: str) -> boo
         return False
     link = f"{base}/aprobar?t={token}"
     who = f"{user.full_name} <{user.email}>" if user.full_name else user.email
-    text = (f"{who} pidió acceso a PHR Contable.\n\nSi la conoces y debe trabajar con los clientes de la oficina, ábrela aquí "
+    text = (f"{who} pidió acceso a PHR Consultas.\n\nSi la conoces y debe trabajar con los clientes de la oficina, ábrela aquí "
             f"para aprobarla o rechazarla:\n{link}\n\nEl enlace caduca en {get_settings().registration_token_days} días. "
             "También puedes decidir desde Configuración → Usuarios.\nSi no reconoces esta solicitud, recházala.")
-    body = (f"<p><strong>{html.escape(user.full_name or user.email)}</strong> ({html.escape(user.email)}) pidió acceso a PHR Contable.</p>"
+    body = (f"<p><strong>{html.escape(user.full_name or user.email)}</strong> ({html.escape(user.email)}) pidió acceso a PHR Consultas.</p>"
             "<p>Si la conoces y debe trabajar con los clientes de la oficina, revisa la solicitud:</p>"
             f"{_button(link, 'Revisar la solicitud')}"
             f"<p style='color:#46544C;font-size:13px'>El enlace caduca en {get_settings().registration_token_days} días. "
@@ -137,11 +137,11 @@ def _notify_approver(db: Session, user: AdminUser, token: str, base: str) -> boo
 
 def _notify_applicant(user: AdminUser, approved: bool, base: str) -> bool:
     if approved:
-        text = f"Tu cuenta de PHR Contable fue aprobada. Ya puedes entrar:\n{base}/login"
-        body = "<p>Tu cuenta de PHR Contable fue aprobada. Ya puedes entrar con tu correo y tu contraseña.</p>" + _button(f"{base}/login", "Entrar")
-        return mailer.send(user.email, "Tu cuenta de PHR Contable fue aprobada", text, _wrap_html(body))
-    text = "Tu solicitud de acceso a PHR Contable no fue aprobada. Si crees que es un error, habla con el responsable de la oficina."
-    return mailer.send(user.email, "Tu solicitud de acceso a PHR Contable", text, _wrap_html(f"<p>{html.escape(text)}</p>"))
+        text = f"Tu cuenta de PHR Consultas fue aprobada. Ya puedes entrar:\n{base}/login"
+        body = "<p>Tu cuenta de PHR Consultas fue aprobada. Ya puedes entrar con tu correo y tu contraseña.</p>" + _button(f"{base}/login", "Entrar")
+        return mailer.send(user.email, "Tu cuenta de PHR Consultas fue aprobada", text, _wrap_html(body))
+    text = "Tu solicitud de acceso a PHR Consultas no fue aprobada. Si crees que es un error, habla con el responsable de la oficina."
+    return mailer.send(user.email, "Tu solicitud de acceso a PHR Consultas", text, _wrap_html(f"<p>{html.escape(text)}</p>"))
 
 
 # ---------------------------------------------------------------- registro
@@ -207,20 +207,63 @@ def decide_by_token(db: Session, *, token: str, approve: bool, ip: str | None, r
     return user
 
 
-# ---------------------------------------------------------------- administración (solo propietario)
+# ---------------------------------------------------------------- administración
 def require_owner(user: AdminUser) -> None:
     if not user.is_owner:
         raise Forbidden("Solo el propietario de la cuenta puede administrar usuarios.")
 
 
-def list_users(db: Session) -> list[AdminUser]:
+def require_approver(user: AdminUser) -> None:
+    """Aprobar o rechazar solicitudes: el propietario y los miembros a los que él dio ese permiso."""
+    if not user.may_approve:
+        raise Forbidden("No tienes permiso para aprobar solicitudes de acceso. Pídeselo al propietario.")
+
+
+def set_approver(db: Session, *, actor: AdminUser, user_id: uuid.UUID, can_approve: bool, ip: str | None) -> AdminUser:
+    """Solo el propietario decide quién más puede aprobar miembros nuevos."""
+    require_owner(actor)
+    user = db.get(AdminUser, user_id)
+    if user is None or user.status != STATUS_ACTIVE:
+        raise NotFound("El usuario no existe o no está activo.")
+    if user.is_owner:
+        raise Forbidden("El propietario siempre puede aprobar.")
+    before = bool(user.can_approve)
+    user.can_approve = bool(can_approve)
+    audit.record(db, action="update", entity_type="admin_user", entity_id=str(user.id), admin_user_id=actor.id,
+                 before={"can_approve": before}, after={"can_approve": user.can_approve, "email": user.email}, ip_address=ip)
+    db.commit()
+    return user
+
+
+def make_sole_owner(db: Session, *, email: str) -> list[str]:
+    """Deja `email` como ÚNICO propietario; los demás propietarios pasan a ser usuarios normales (conservan su acceso
+    y sus datos). Se usa al cambiar la cuenta principal (p. ej. a phrconsultas@gmail.com). Devuelve los degradados."""
+    email_n = validate_email(email)
+    target = db.scalar(select(AdminUser).where(AdminUser.email == email_n))
+    if target is None or not target.is_owner or not target.is_active:
+        raise ValueError("Esa cuenta no existe o no es propietaria activa.")
+    demoted = []
+    for other in db.scalars(select(AdminUser).where(AdminUser.role == ROLE_OWNER, AdminUser.id != target.id)):
+        other.role = ROLE_MEMBER
+        other.can_approve = False
+        demoted.append(other.email)
+        audit.record(db, action="update", entity_type="admin_user", entity_id=str(other.id), admin_user_id=target.id,
+                     before={"role": ROLE_OWNER}, after={"role": ROLE_MEMBER, "via": "sole_owner"})
+    db.commit()
+    return demoted
+
+
+def list_users(db: Session, viewer: AdminUser | None = None) -> list[AdminUser]:
+    """El propietario ve a todos; quien solo aprueba ve las solicitudes pendientes."""
     order = {STATUS_PENDING: 0, STATUS_ACTIVE: 1, STATUS_REJECTED: 2}
     users = list(db.scalars(select(AdminUser).order_by(AdminUser.created_at)))
+    if viewer is not None and not viewer.is_owner:
+        users = [u for u in users if u.status == STATUS_PENDING]
     return sorted(users, key=lambda u: (order.get(u.status, 3), u.created_at))
 
 
 def decide(db: Session, *, actor: AdminUser, user_id: uuid.UUID, approve: bool, ip: str | None, request_base: str | None) -> AdminUser:
-    require_owner(actor)
+    require_approver(actor)
     user = db.get(AdminUser, user_id)
     if user is None or user.status != STATUS_PENDING:
         raise NotFound("La solicitud no existe o ya fue atendida.")

@@ -62,7 +62,16 @@ function buildControl(field, id) {
   };
 }
 
+function buildSection(field) {
+  // Encabezado que agrupa campos del formulario (no envía ningún valor).
+  const wrap = h('div', { class: 'field field--wide field--section' },
+    h('h3', { class: 'form-section__title' }, field.label), field.help ? h('p', { class: 'form-section__help' }, field.help) : null);
+  const control = { input: wrap, node: wrap, get: () => '', set: () => {} };
+  return { field, wrap, control, visible: true, section: true, value: () => '', setError() {} };
+}
+
 function buildField(field) {
+  if (field.type === 'section') return buildSection(field);
   const id = `f-${++uid}`;
   const control = buildControl(field, id);
   const error = h('p', { class: 'field__error', id: `${id}-e`, hidden: true });
@@ -150,7 +159,7 @@ export function openForm({ title, description = null, fields, values = {}, submi
         description ? h('p', { class: 'dialog__text' }, description) : null, form));
 
     let dirty = false;
-    const all = () => Object.fromEntries(controls.map((c) => [c.field.name, normalize(c.field, c.value())]));
+    const all = () => Object.fromEntries(controls.filter((c) => !c.section).map((c) => [c.field.name, normalize(c.field, c.value())]));
     function applyVisibility() {
       const current = all();
       for (const c of controls) {
@@ -178,14 +187,14 @@ export function openForm({ title, description = null, fields, values = {}, submi
       const current = all();
       let firstInvalid = null;
       for (const c of controls) {
-        if (!c.visible) continue;
+        if (!c.visible || c.section) continue;
         const message = validate(c.field, current[c.field.name]);
         if (message) { c.setError(message); firstInvalid ||= c; }
       }
       if (firstInvalid) { firstInvalid.control.input.focus(); return; }
 
       const body = {};
-      for (const c of controls) if (c.visible) body[c.field.name] = current[c.field.name];
+      for (const c of controls) if (c.visible && !c.section) body[c.field.name] = current[c.field.name];
       submit.disabled = true; submit.classList.add('is-loading');
       try {
         await onSubmit(body, { setStatus });
@@ -194,7 +203,7 @@ export function openForm({ title, description = null, fields, values = {}, submi
         submit.disabled = false; submit.classList.remove('is-loading'); setStatus(null);
         const unmatched = [];
         for (const d of err.details ?? []) {
-          const target = controls.find((c) => d.field === c.field.name || d.field?.startsWith(`${c.field.name}.`));
+          const target = controls.find((c) => !c.section && (d.field === c.field.name || d.field?.startsWith(`${c.field.name}.`)));
           if (target) { target.setError(d.message); firstInvalid ||= target; } else unmatched.push(d.message);
         }
         if (firstInvalid) firstInvalid.control.input.focus();
@@ -207,6 +216,6 @@ export function openForm({ title, description = null, fields, values = {}, submi
 
     document.body.append(dialog);
     dialog.showModal();
-    controls.find((c) => c.visible)?.control.input.focus();
+    controls.find((c) => c.visible && !c.section)?.control.input.focus();
   });
 }

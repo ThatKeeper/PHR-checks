@@ -1,5 +1,6 @@
-// Configuración → Usuarios y registro (solo el propietario): quién pidió acceso, quién trabaja en la oficina,
-// si el registro está abierto y a qué correo llegan las solicitudes.
+// Configuración → Usuarios y registro. El propietario ve todo: quién pidió acceso, quién trabaja en la oficina, quién
+// puede aprobar, si el registro está abierto y a qué correo llegan las solicitudes. Un miembro con permiso de aprobar
+// solo ve y decide las solicitudes pendientes.
 import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/api.js';
@@ -11,7 +12,8 @@ import { toast } from '../components/toast.js';
 const STATUS = { pending: ['Pendiente', 'badge--warning'], active: ['Activo', 'badge--success'], rejected: ['Rechazado', 'badge--danger'] };
 
 export function usersCards(signal) {
-  if (state.user?.role !== 'owner') return [];
+  const owner = state.user?.role === 'owner';
+  if (!owner && !state.user?.can_approve) return [];
   const list = h('div', { class: 'device-list', 'aria-live': 'polite' });
   const enabled = h('input', { type: 'checkbox', id: 'reg-enabled' });
   const approver = h('input', { class: 'input', type: 'email', id: 'reg-approver', autocomplete: 'off', placeholder: 'Vacío = tu correo' });
@@ -52,7 +54,19 @@ export function usersCards(signal) {
     if (u.status === 'pending') {
       actions.push(h('button', { class: 'btn btn--primary btn--sm', type: 'button', onclick: () => act(u, 'approve', `${u.full_name ?? u.email} ya puede entrar.`) }, 'Aprobar'));
       actions.push(h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => act(u, 'reject', 'Solicitud rechazada.') }, 'Rechazar'));
-    } else if (u.role !== 'owner') {
+    } else if (u.role !== 'owner' && owner) {
+      if (u.is_active && u.status === 'active') {
+        const toggle = h('input', { type: 'checkbox', checked: u.can_approve, 'aria-label': `Permitir que ${u.full_name ?? u.email} apruebe solicitudes` });
+        toggle.addEventListener('change', async () => {
+          toggle.disabled = true;
+          try {
+            await api(`/users/${u.id}/approver`, { method: 'PUT', body: { can_approve: toggle.checked } });
+            toast.success(toggle.checked ? `${u.full_name ?? u.email} ya puede aprobar solicitudes.` : `${u.full_name ?? u.email} ya no aprueba solicitudes.`);
+          } catch (err) { toggle.checked = !toggle.checked; toast.error(err.message); }
+          toggle.disabled = false;
+        });
+        actions.push(h('label', { class: 'check check--compact' }, toggle, 'Puede aprobar'));
+      }
       actions.push(u.is_active
         ? h('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: async () => {
           if (await confirmDialog({ title: 'Desactivar usuario', message: `${u.full_name ?? u.email} no podrá entrar y se cerrarán sus sesiones abiertas. Podrás reactivarlo cuando quieras.`, confirmLabel: 'Desactivar', danger: true })) act(u, 'deactivate', 'Usuario desactivado.');
@@ -66,7 +80,8 @@ export function usersCards(signal) {
       h('div', { class: 'device__info' },
         h('div', { class: 'device__name' }, u.full_name ?? u.email,
           h('span', { class: `badge ${u.is_active || u.status !== 'active' ? cls : 'badge--danger'}` }, u.status === 'active' && !u.is_active ? 'Desactivado' : label),
-          u.role === 'owner' ? h('span', { class: 'badge' }, you ? 'Propietario (tú)' : 'Propietario') : null),
+          u.role === 'owner' ? h('span', { class: 'badge' }, you ? 'Propietario (tú)' : 'Propietario') : null,
+          u.role !== 'owner' && u.can_approve && u.status === 'active' ? h('span', { class: 'badge badge--info' }, 'Aprueba solicitudes') : null),
         h('div', { class: 'device__meta' }, `${u.email} · ${meta}`)),
       actions.length ? h('div', { class: 'row-actions' }, actions) : null);
   }
@@ -81,7 +96,8 @@ export function usersCards(signal) {
     try {
       const data = await api('/users', { signal });
       renderConfig(data.registration);
-      list.replaceChildren(...data.items.map(row));
+      list.replaceChildren(...(data.items.length ? data.items.map(row)
+        : [h('div', { class: 'device' }, h('p', { class: 'note' }, 'No hay solicitudes pendientes.'))]));
     } catch (err) {
       if (err.name === 'AbortError') return;
       list.replaceChildren(h('div', { class: 'device' }, h('div', { class: 'alert alert--danger', role: 'alert' }, icon('circle-alert', { size: 18 }), h('span', {}, err.message))));
@@ -91,8 +107,10 @@ export function usersCards(signal) {
 
   return [h('section', { class: 'card', 'aria-labelledby': 'users-title' },
     h('div', { class: 'card__header' }, h('div', {},
-      h('h2', { id: 'users-title' }, 'Usuarios y registro'),
-      h('p', {}, 'Las personas que apruebes trabajan con los mismos clientes que tú. Solo tú puedes aprobar, rechazar o desactivar cuentas.'))),
-    h('div', { class: 'card__body' }, form),
+      h('h2', { id: 'users-title' }, owner ? 'Usuarios y registro' : 'Solicitudes de acceso'),
+      h('p', {}, owner
+        ? 'Las personas que apruebes trabajan con los mismos clientes que tú. Marca «Puede aprobar» en quien quieras que también decida las solicitudes nuevas; desactivar cuentas y estos ajustes son solo tuyos.'
+        : 'El propietario te permitió aprobar o rechazar a las personas que piden acceso.'))),
+    owner ? h('div', { class: 'card__body' }, form) : null,
     list)];
 }

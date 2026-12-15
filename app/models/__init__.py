@@ -5,6 +5,7 @@ from app.models.balance import EquityEntry, Liability
 from app.models.cash_movement import CashMovement
 from app.models.client import Client
 from app.models.document import Document, DocumentCategory, DocumentTransaction
+from app.models.dgii import Taxpayer, VoidedNcf
 from app.models.document_file import DocumentFile
 from app.models.drive_file import DriveFile
 from app.models.fixed_asset import FixedAsset
@@ -17,5 +18,5 @@ from app.models.transaction import Transaction
 __all__ = [
     "AdminUser", "AppSetting", "AuditLog", "CashMovement", "Client", "Document", "DocumentCategory", "DocumentFile",
     "DocumentTransaction", "DriveFile", "EquityEntry", "FixedAsset", "InventoryItem", "Liability", "LoginAttempt",
-    "Quotation", "QuotationItem", "Transaction", "UserSession",
+    "Quotation", "QuotationItem", "Taxpayer", "Transaction", "UserSession", "VoidedNcf",
 ]

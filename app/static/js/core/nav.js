@@ -17,8 +17,12 @@ export const NAV = [
     { label: 'Estados financieros', path: '/finanzas/estados-financieros', phase: 3, description: 'Estado de resultados y balance general.' },
     { label: 'Flujo de caja', path: '/finanzas/flujo-de-caja', phase: 3, description: 'Entradas, salidas y saldos del período.' },
   ] },
-  { id: 'impuestos', label: 'Impuestos DGII', icon: 'receipt', path: '/impuestos', phase: 3,
-    description: 'ITBIS, ISR estimado y exportaciones 606/607 preliminares.' },
+  { id: 'impuestos', label: 'Impuestos DGII', icon: 'receipt', children: [
+    { label: 'Resumen de impuestos', path: '/impuestos', phase: 3, description: 'ITBIS por pagar e ISR estimado.' },
+    { label: 'Formatos 606 · 607 · 608', path: '/impuestos/formatos', phase: 7, description: 'TXT para la DGII, Excel de control e importación.' },
+    { label: 'Comprobantes anulados', path: '/impuestos/anulados', phase: 7, description: 'NCF anulados (formato 608).' },
+    { label: 'Contribuyentes', path: '/impuestos/contribuyentes', phase: 7, description: 'Directorio de RNC y nombres.' },
+  ] },
   { id: 'documentos', label: 'Documentos', icon: 'folder', children: [
     { label: 'Archivo documental', path: '/documentos/archivo', phase: 5, description: 'Documentos por cliente y categoría.' },
     { label: 'Escáner', path: '/documentos/escaner', phase: 5, description: 'Captura de páginas y generación de PDF.' },

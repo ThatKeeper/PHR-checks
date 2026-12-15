@@ -1,5 +1,5 @@
 [Unit]
-Description=Copia de seguridad diaria de PHR Contable
+Description=Copia de seguridad diaria de PHR Consultas
 
 [Timer]
 OnCalendar=*-*-* 03:00:00

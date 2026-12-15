@@ -1,0 +1,6 @@
+{
+  "name": "phr-consultas-pasarela",
+  "private": true,
+  "description": "Pasarela HTTPS de PHR Consultas: reenvía a la PC de la oficina. No guarda datos.",
+  "type": "module"
+}

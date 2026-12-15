@@ -15,6 +15,7 @@ class UserOut(BaseModel):
     last_login_at: datetime | None = None
     full_name: str | None = None
     role: str = "owner"
+    can_approve: bool = True   # el propietario siempre; un miembro solo si el propietario se lo permite
 
 
 class RegisterRequest(BaseModel):
@@ -63,3 +64,7 @@ class ChangePasswordRequest(BaseModel):
 
 class ChangePasswordResponse(BaseModel):
     revoked_other_sessions: int
+
+
+class ApproverIn(BaseModel):
+    can_approve: bool

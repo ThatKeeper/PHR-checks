@@ -1,42 +1,51 @@
 /* ---------- Inicio de sesión ----------
-   Izquierda: una hoja de libro mayor real (reglas verdes, doble margen rojo) con el texto asentado sobre sus líneas.
-   Derecha: el formulario, sobrio. */
+   Una mitad: la fachada de la oficina (vidrio, acero y el letrero de PHR) con la frase de la marca asentada abajo.
+   La otra: el formulario, sobrio. Un botón discreto al pie intercambia los lados (se recuerda en este navegador: html[data-login-side]). */
 .login-body { min-height: 100vh; min-height: 100dvh; }
-.login { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(380px, 1fr); }
+.login {
+  min-height: 100vh; min-height: 100dvh; display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr); grid-template-areas: "photo form";
+}
+:root[data-login-side="swapped"] .login { grid-template-columns: minmax(400px, 1fr) minmax(0, 1.15fr); grid-template-areas: "form photo"; }
+.login__panel { grid-area: form; }
 
-.ledger {
-  --line: 34px;                 /* interlineado del papel: el texto se apoya en estas reglas */
-  --margin: 72px;
-  position: relative; display: flex; flex-direction: column; justify-content: center; gap: var(--line);
-  padding: var(--line) 56px var(--line) calc(var(--margin) + 28px);
-  background-color: var(--surface);
-  background-image:
-    linear-gradient(90deg, transparent calc(var(--margin) - 4px), rgba(179, 38, 30, 0.55) calc(var(--margin) - 4px), rgba(179, 38, 30, 0.55) calc(var(--margin) - 3px), transparent calc(var(--margin) - 3px), transparent var(--margin), rgba(179, 38, 30, 0.55) var(--margin), rgba(179, 38, 30, 0.55) calc(var(--margin) + 1px), transparent calc(var(--margin) + 1px)),
-    repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line));
-  border-right: 1px solid var(--rule);
-  overflow: hidden;
+.showcase { grid-area: photo; position: relative; overflow: hidden; isolation: isolate; background: #1A2232; color: #fff; }
+.showcase__photo, .showcase__photo img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.showcase__photo img {
+  object-fit: cover; object-position: 52% 32%;
+  animation: photo-settle 1200ms var(--ease-out) both;
 }
-:root[data-theme="dark"] .ledger { background-color: var(--bg-elevated); }
-.ledger__head { display: flex; align-items: center; gap: 12px; height: var(--line); }
-.ledger__brand { font-family: var(--font-serif); font-size: 21px; font-weight: 650; font-variation-settings: "opsz" 24; }
-.ledger__claim {
-  font-family: var(--font-serif); font-weight: 500; font-variation-settings: "opsz" 60;
-  font-size: clamp(34px, 3.7vw, 52px); line-height: calc(var(--line) * 2); letter-spacing: -0.02em;
-  max-width: 15ch; color: var(--text-primary);
-  margin-bottom: -0.18em;                 /* asienta la línea de base sobre la regla */
+:root[data-theme="dark"] .showcase__photo img { filter: brightness(0.82) contrast(1.05); }
+/* Velo: solo donde va el texto (arriba la marca, abajo la frase); el letrero del centro queda limpio */
+.showcase::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(10, 20, 36, 0.55) 0%, rgba(10, 20, 36, 0) 22%),
+    linear-gradient(0deg, rgba(10, 20, 36, 0.9) 0%, rgba(10, 20, 36, 0.72) 16%, rgba(10, 20, 36, 0) 34%);
 }
-.ledger__rows { list-style: none; padding: 0; margin: 0; max-width: 560px; counter-reset: row; }
-.ledger__rows li {
-  display: flex; justify-content: space-between; gap: 16px; height: var(--line); align-items: flex-end; padding-bottom: 5px;
-  font-size: var(--fs-md); color: var(--text-primary);
-  animation: ink-in 500ms var(--ease-out) both;
+.showcase__brand, .showcase__copy { position: absolute; z-index: 2; left: clamp(28px, 4.5vw, 64px); right: clamp(28px, 4.5vw, 64px); }
+.showcase__brand { top: clamp(24px, 4vh, 40px); display: flex; align-items: center; gap: 12px; }
+.showcase__name { font-family: var(--font-serif); font-size: 21px; font-weight: 650; font-variation-settings: "opsz" 24; letter-spacing: 0.01em; }
+.brand-mark--glass { background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); backdrop-filter: blur(6px); }
+/* La frase vive en la franja inferior libre (el letrero ocupa hasta ~80 % del alto de la foto) */
+.showcase__copy { bottom: clamp(20px, 3.6vh, 36px); display: flex; flex-direction: column; gap: 8px; animation: copy-rise 700ms 250ms var(--ease-out) both; }
+.showcase__claim {
+  margin: 0; max-width: 26ch; font-family: var(--font-serif); font-weight: 500; font-variation-settings: "opsz" 48;
+  font-size: clamp(22px, 2.1vw, 32px); line-height: 1.15; letter-spacing: -0.015em; text-wrap: balance;
 }
-.ledger__rows li span:last-child { color: var(--primary-text); font-family: var(--font-serif); font-style: normal; font-variation-settings: "opsz" 16; }
-.ledger__rows li:nth-child(2) { animation-delay: 70ms; } .ledger__rows li:nth-child(3) { animation-delay: 140ms; }
-.ledger__rows li:nth-child(4) { animation-delay: 210ms; } .ledger__rows li:nth-child(5) { animation-delay: 280ms; }
-/* Cada renglón se "escribe" de izquierda a derecha: el único momento de movimiento de la página */
-@keyframes ink-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-.ledger__foot { height: var(--line); display: flex; align-items: flex-end; padding-bottom: 5px; color: var(--text-muted); font-size: var(--fs-sm); }
+.showcase__line { margin: 0; max-width: 60ch; font-size: var(--fs-sm); line-height: 1.5; color: rgba(255, 255, 255, 0.84); }
+@keyframes photo-settle { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+@keyframes copy-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Botón discreto para intercambiar los lados */
+.login__swap {
+  margin-left: auto; padding: 4px 2px; border: 0; background: none; font: inherit; font-size: var(--fs-xs);
+  color: var(--text-muted); cursor: pointer; text-decoration: underline; text-decoration-color: transparent;
+  text-underline-offset: 3px; transition: color var(--dur) var(--ease), text-decoration-color var(--dur) var(--ease);
+}
+.login__swap:hover { color: var(--primary-text); text-decoration-color: currentColor; }
+.login__swap:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 320ms; animation-timing-function: var(--ease-out); }
 
 .login__panel { display: grid; place-items: center; padding: 32px 24px; background: var(--bg); }
 .login__card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 24px; }
@@ -44,6 +53,7 @@
 .login__card.is-success { animation: fade-out 300ms var(--ease) forwards; }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .login__brand-compact { display: none; align-items: center; gap: 11px; }
+.login__brand-name { font-family: var(--font-serif); font-size: 21px; font-weight: 650; font-variation-settings: "opsz" 24; }
 .login__head { display: flex; flex-direction: column; gap: 6px; }
 .login__title { font-size: var(--fs-2xl); }
 .login__lead { color: var(--text-secondary); }
@@ -56,15 +66,19 @@
 .login .alert { animation: fade-in 180ms var(--ease); }
 
 @media (max-width: 959px) {
-  .login { grid-template-columns: minmax(0, 1fr); }
-  .ledger { display: none; }
-  .login__panel { place-items: start center; padding-top: max(48px, 10vh); }
-  .login__brand-compact { display: flex; }
-  /* En el celular el papel rayado queda de fondo, sutil */
-  .login__panel {
-    background-image: repeating-linear-gradient(180deg, transparent 0 33px, var(--rule-soft) 33px 34px);
-  }
-  .login__card { background: var(--surface); padding: 28px 22px; border: 1px solid var(--rule); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); }
+  /* Celular y tableta vertical: la foto es una franja arriba (o abajo, si se intercambió) y el formulario debajo */
+  .login, :root[data-login-side="swapped"] .login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "photo" "form"; }
+  :root[data-login-side="swapped"] .login { grid-template-rows: 1fr auto; grid-template-areas: "form" "photo"; }
+  .showcase { min-height: clamp(220px, 36vh, 340px); }
+  .showcase__copy { display: none; }          /* franja corta: solo la marca y el letrero */
+  .showcase::after { background: linear-gradient(180deg, rgba(10, 20, 36, 0.55) 0%, rgba(10, 20, 36, 0) 30%); }
+  .showcase__photo img { object-position: 50% 42%; }
+  .login__panel { place-items: start center; padding: 28px 18px 32px; }
+  .login__card { background: var(--surface); padding: 26px 22px; border: 1px solid var(--rule); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); margin-top: -36px; position: relative; z-index: 3; }
+  :root[data-login-side="swapped"] .login__card { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .showcase__photo img, .showcase__copy { animation: none; }
 }
 
 /* ---------- Registro y aprobación ---------- */

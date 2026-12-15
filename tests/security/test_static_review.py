@@ -26,7 +26,11 @@ ACCOUNT_LEVEL_MODULES = {"auth", "settings", "health", "users", "drive"}
 CLIENT_MANAGEMENT = {"clients"}
 # Excepciones puntuales dentro de módulos de negocio.
 # Las categorías documentales son de la cuenta (tabla sin client_id), no de un cliente contable.
-NO_CLIENT_ROUTES = {("documents", "list_categories"), ("documents", "create_category"), ("documents", "update_category")}
+NO_CLIENT_ROUTES = {("documents", "list_categories"), ("documents", "create_category"), ("documents", "update_category"),
+                    # Catálogos DGII y directorio de contribuyentes (RNC → nombre): son de la oficina, sin client_id.
+                    ("dgii", "catalogs"), ("dgii", "list_taxpayers"), ("dgii", "get_taxpayer"), ("dgii", "save_taxpayer"),
+                    ("dgii", "delete_taxpayer"), ("dgii", "import_taxpayers"),
+                    ("dgii", "create_taxpayer")}
 
 
 def _routes():
@@ -107,4 +111,5 @@ def test_no_sql_built_with_string_formatting_in_application_code():
 
 def test_session_cookie_is_httponly_and_samesite():
     text = (ROOT / "core" / "sessions.py").read_text(encoding="utf-8").replace(" ", "")
-    assert text.count("httponly=True") >= 2 and 'samesite="lax"' in text and "secure=s.session_cookie_secure" in text
+    assert text.count("httponly=True") >= 2 and 'samesite="lax"' in text and text.count("secure=_secure(request)") == 2
+    assert "ifget_settings().session_cookie_secure:\nreturnTrue" in text   # la configuración HTTPS siempre manda

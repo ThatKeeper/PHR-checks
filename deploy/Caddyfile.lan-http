@@ -24,3 +24,19 @@ http:// {
 		}
 	}
 }
+
+# Pasarela Vercel (v1.6): Tailscale Funnel entrega aquí lo que llega a la dirección pública de Vercel.
+# Solo escucha en este equipo (compose.yaml publica 127.0.0.1:8099). La app exige la clave de la pasarela
+# (GATEWAY_SECRET) a todo lo que entra por la dirección del túnel. Ver docs/pasarela-vercel.md
+http://:8099 {
+	encode zstd gzip
+	request_body {
+		max_size 35MB
+	}
+	header -Server
+	reverse_proxy app:8000 {
+		transport http {
+			response_header_timeout 120s
+		}
+	}
+}

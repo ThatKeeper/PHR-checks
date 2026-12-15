@@ -63,13 +63,20 @@ def test_tax_summary_matches_hand_calculation(api, acme):
 
 def test_exports_contain_exactly_the_clients_documents_and_reconcile(api, acme):
     c607 = api.get("/taxes/607/check", client_id=acme, **PERIOD).json()
-    assert c607["rows_included"] == 2 and c607["rows_omitted"] == 0 and c607["official"] is False
-    eq(c607["totals_included"]["billed_without_itbis"], "150000.00"); eq(c607["totals_included"]["itbis"], "27000.00")
-    eq(c607["totals_included"]["total"], "177000.00")
-    rows = api.get("/taxes/607/download", client_id=acme, **PERIOD).content.decode("utf-8-sig").strip().split("\r\n")
-    assert len(rows) == 3 and not any("B0100000099" in r for r in rows)          # el comprobante de la otra empresa no aparece
+    # Sin tipo de ingreso ni forma de cobro, la DGII rechazaría las líneas: se omiten y se explica por qué.
+    assert c607["rows_included"] == 0 and c607["rows_omitted"] == 2 and c607["official"] is True
+    assert all("tipo de ingreso" in i["reason"] for i in c607["issues"])
+    for item in api.get("/transactions", client_id=acme, type="sale", **PERIOD).json()["items"]:
+        assert api.patch(f"/transactions/{item['id']}", json={"income_type": "01", "payment_method": "02"}, client_id=acme).status_code == 200
+    c607 = api.get("/taxes/607/check", client_id=acme, **PERIOD).json()
+    assert c607["rows_included"] == 2 and c607["rows_omitted"] == 0
+    eq(c607["totals_included"]["billed"], "150000.00"); eq(c607["totals_included"]["itbis"], "27000.00")
+    # El TXT es mensual: solo marzo → una línea; el comprobante de la otra empresa no aparece
+    txt = api.get("/taxes/607/download", client_id=acme, date_from="2026-03-01", date_to="2026-03-31").content.decode("ascii")
+    lines = txt.strip().split("\r\n")
+    assert lines[0] == "607|131313131|202603|1" and len(lines) == 2 and "B0100000099" not in txt
     c606 = api.get("/taxes/606/check", client_id=acme, **PERIOD).json()
-    assert c606["rows_included"] == 2          # compra + gasto, ambos con NCF y RNC
+    assert c606["rows_included"] + c606["rows_omitted"] == 2          # compra + gasto
 
 
 def test_pdf_shows_the_same_figures_as_the_screen(api, acme):

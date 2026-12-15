@@ -1,0 +1,15 @@
+    <section class="showcase" aria-label="PHR Consultas">
+      <picture class="showcase__photo">
+        <source type="image/webp" srcset="/static/images/fachada-960.webp 960w, /static/images/fachada-1600.webp 1600w" sizes="(max-width: 959px) 100vw, 55vw">
+        <img src="/static/images/fachada-1600.jpg" srcset="/static/images/fachada-960.jpg 960w, /static/images/fachada-1600.jpg 1600w"
+             sizes="(max-width: 959px) 100vw, 55vw" width="1600" height="1066" alt="Fachada de la oficina con el letrero de PHR Contadores" decoding="async" fetchpriority="high">
+      </picture>
+      <div class="showcase__brand">
+        <span class="brand-mark brand-mark--glass">{% include "_logo.svg" %}</span>
+        <span class="showcase__name">{{ app_name }}</span>
+      </div>
+      <div class="showcase__copy">
+        <p class="showcase__claim">La contabilidad de tus clientes, al día y bajo tu techo.</p>
+        <p class="showcase__line">Formatos 606, 607 y 608 para la DGII · Los datos se quedan en la computadora de la oficina.</p>
+      </div>
+    </section>

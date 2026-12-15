@@ -1,5 +1,5 @@
 from app.models import (
-    CashMovement, Document, EquityEntry, FixedAsset, InventoryItem, Liability, Quotation, Transaction,
+    CashMovement, Document, EquityEntry, FixedAsset, InventoryItem, Liability, Quotation, Transaction, VoidedNcf,
 )
 from app.repositories.scoped import ClientScopedRepository
 
@@ -34,3 +34,7 @@ class CashMovementRepository(ClientScopedRepository[CashMovement]):
 
 class QuotationRepository(ClientScopedRepository[Quotation]):
     model = Quotation
+
+
+class VoidedNcfRepository(ClientScopedRepository[VoidedNcf]):
+    model = VoidedNcf

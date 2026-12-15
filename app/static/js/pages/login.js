@@ -1,5 +1,6 @@
 import { api } from '../core/api.js';
 import { icon } from '../core/icons.js';
+import '../core/loginSide.js';
 
 const form = document.getElementById('login-form');
 const card = document.querySelector('.login__card');

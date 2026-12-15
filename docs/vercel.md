@@ -1,4 +1,8 @@
-# PHR Contable en Vercel
+# PHR Consultas en Vercel (modo anterior, v1.3–1.5)
+
+> **Desde la v1.6 este modo está desactivado:** los datos se quedan en la PC de la oficina y Vercel solo es una
+> pasarela. Sigue [`pasarela-vercel.md`](pasarela-vercel.md) y la guía [`../GUIA-v1.6.md`](../GUIA-v1.6.md).
+> Esta página se conserva como referencia; la app completa solo arranca en Vercel con `ALLOW_CLOUD_DATABASE=true`.
 
 La aplicación está pensada para un **servidor local** (Docker, ver `README.md`). También puede funcionar en **Vercel**,
 accesible desde Internet con HTTPS. Esta guía explica qué cambia y cómo se despliega.
@@ -78,7 +82,7 @@ pantalla. Las personas aprobadas trabajan con los mismos clientes; solo el propi
 | `REGISTRATION_APPROVER_EMAIL` | Opcional: correo que recibe las solicitudes (también se cambia desde la app) |
 
 **Crear la contraseña de aplicación de Gmail:** en tu cuenta de Google → **Seguridad** → activa la **Verificación en dos
-pasos** (es obligatoria) → busca **Contraseñas de aplicaciones** → nombre «PHR Contable» → **Crear**. Copia las 16 letras
+pasos** (es obligatoria) → busca **Contraseñas de aplicaciones** → nombre «PHR Consultas» → **Crear**. Copia las 16 letras
 (sin espacios) en `SMTP_PASSWORD`. Si algún día la borras en Google, los correos dejan de salir pero la app sigue funcionando
 y las solicitudes siguen apareciendo en Configuración.
 

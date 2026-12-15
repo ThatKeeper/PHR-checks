@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>PHR Contable · Instalar certificado</title>
+<title>PHR Consultas · Instalar certificado</title>
 <style>
   :root { color-scheme: light dark; --bg:#f6f8fb; --card:#fff; --tx:#16202e; --mut:#5a6677; --line:#d9e0ea; --pri:#2F6BC4; --warn:#9a5b00; --warnbg:#fff4de; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0f1520; --card:#18202d; --tx:#e8edf5; --mut:#9aa7b8; --line:#2a3546; --pri:#6aa0f0; --warn:#ffcc66; --warnbg:#3a2d12; } }
@@ -28,7 +28,7 @@
 </head>
 <body>
 <main>
-  <h1>Conectar este dispositivo a PHR Contable</h1>
+  <h1>Conectar este dispositivo a PHR Consultas</h1>
   <p class="mut">Se hace <strong>una sola vez por dispositivo</strong>. Sirve para que el navegador reconozca como seguro el servidor de tu oficina
   (y para que funcione la cámara del escáner). Esta página es de tu servidor local; no sale a Internet.</p>
 
@@ -45,14 +45,14 @@
     <h2>A · iPhone / iPad</h2>
     <div class="warn"><strong>Usa Safari.</strong> Chrome, Firefox o el navegador de otras apps en iPhone <strong>no pueden instalar certificados</strong>.
     Si estás en otro navegador, copia esta dirección y ábrela en Safari.</div>
-    <a class="btn" href="/certificado/PHR-Contable.mobileconfig">Descargar perfil para iPhone</a>
+    <a class="btn" href="/certificado/PHR-Consultas.mobileconfig">Descargar perfil para iPhone</a>
     <ol>
       <li><span class="step">Permitir la descarga.</span> Safari pregunta «Este sitio web está intentando descargar un perfil de configuración. ¿Quieres permitirlo?» → toca <strong>Permitir</strong>. Luego dice «Perfil descargado» → <strong>Cerrar</strong>.</li>
-      <li><span class="step">Instalar el perfil.</span> Abre <strong>Ajustes</strong>. Arriba aparece <strong>«Perfil descargado»</strong>: tócalo. (Si no aparece: <em>Ajustes → General → VPN y gestión de dispositivos → PHR Contable</em>.)
+      <li><span class="step">Instalar el perfil.</span> Abre <strong>Ajustes</strong>. Arriba aparece <strong>«Perfil descargado»</strong>: tócalo. (Si no aparece: <em>Ajustes → General → VPN y gestión de dispositivos → PHR Consultas</em>.)
         Toca <strong>Instalar</strong> (arriba a la derecha) → escribe el código de tu iPhone → <strong>Instalar</strong> otra vez en el aviso → <strong>Instalar</strong> → <strong>Listo</strong>.
         Dirá «No firmado»: es normal, lo creó tu propio servidor.</li>
       <li><span class="step">Activar la confianza (el paso que casi todos se saltan).</span> <em>Ajustes → General → Información</em> → baja hasta el final → <strong>Ajustes de confianza de certificados</strong>.
-        En «Activar confianza total para certificados raíz», <strong>activa el interruptor de «PHR Contable - Autoridad local»</strong> → <strong>Continuar</strong>.</li>
+        En «Activar confianza total para certificados raíz», <strong>activa el interruptor de «PHR Consultas - Autoridad local»</strong> → <strong>Continuar</strong>.</li>
       <li><span class="step">Cierra Safari por completo</span> (desliza hacia arriba la tarjeta de Safari en el selector de apps) y abre la dirección de la aplicación.</li>
     </ol>
     <details>
@@ -61,28 +61,28 @@
         <li>Comprueba que estás en <strong>Safari</strong> y en el mismo wifi.</li>
         <li>Si Safari dice «Descarga» pero no pregunta nada, abre la descarga (flecha junto a la barra de direcciones) y toca el archivo.</li>
         <li>Desactiva <em>Ajustes → Wi‑Fi → (i) de tu red → Retransmisión privada de iCloud</em> y vuelve a intentar.</li>
-        <li>Si tienes un perfil «PHR Contable» viejo en <em>General → VPN y gestión de dispositivos</em>, <strong>bórralo</strong> y repite desde el paso 1.</li>
-        <li>Alternativa: descarga el <a href="/certificado/PHR-Contable-CA.crt">certificado suelto (.crt)</a> y, si Safari lo ofrece, instálalo igual.</li>
+        <li>Si tienes un perfil «PHR Consultas» viejo en <em>General → VPN y gestión de dispositivos</em>, <strong>bórralo</strong> y repite desde el paso 1.</li>
+        <li>Alternativa: descarga el <a href="/certificado/PHR-Consultas-CA.crt">certificado suelto (.crt)</a> y, si Safari lo ofrece, instálalo igual.</li>
       </ol>
     </details>
   </div>
 
   <div class="card">
     <h2>B · Android</h2>
-    <a class="btn" href="/certificado/PHR-Contable-CA.crt">Descargar certificado (Android)</a>
+    <a class="btn" href="/certificado/PHR-Consultas-CA.crt">Descargar certificado (Android)</a>
     <ol>
-      <li><span class="step">Descarga</span> el archivo <code>PHR-Contable-CA.crt</code>; queda en la carpeta <em>Descargas</em>.</li>
+      <li><span class="step">Descarga</span> el archivo <code>PHR-Consultas-CA.crt</code>; queda en la carpeta <em>Descargas</em>.</li>
       <li><span class="step">Instálalo.</span> Abre <strong>Ajustes</strong> y busca «certificado». Entra a <strong>Instalar un certificado</strong> (según la marca: <em>Seguridad → Más ajustes de seguridad → Cifrado y credenciales → Instalar un certificado</em>;
         en Samsung: <em>Seguridad y privacidad → Más ajustes de seguridad → Instalar desde el almacenamiento del dispositivo</em>).</li>
       <li>Elige <strong>«Certificado de CA»</strong> (<u>no</u> «VPN y aplicaciones», <u>no</u> «Wi‑Fi»). Aparece un aviso rojo: toca <strong>Instalar de todos modos</strong>. Si pide PIN o huella, es normal (hace falta un bloqueo de pantalla).</li>
-      <li>Selecciona <code>PHR-Contable-CA.crt</code> en Descargas. Debe decir «Certificado de CA instalado».</li>
+      <li>Selecciona <code>PHR-Consultas-CA.crt</code> en Descargas. Debe decir «Certificado de CA instalado».</li>
       <li><span class="step">Cierra Chrome por completo</span> y abre la dirección de la aplicación.</li>
     </ol>
     <details>
       <summary>Sigue saliendo «Tu conexión no es privada»</summary>
       <ol>
         <li>Verifica en <em>Ajustes → Seguridad → Cifrado y credenciales → Credenciales de confianza → pestaña Usuario</em> que aparece <strong>«Caddy Local Authority»</strong>. Si no está, se instaló en la categoría equivocada: repite eligiendo «Certificado de CA».</li>
-        <li>Si descargaste el archivo con otro navegador y salió con otro nombre o extensión (por ejemplo <code>.txt</code>), renómbralo a <code>PHR-Contable-CA.crt</code>.</li>
+        <li>Si descargaste el archivo con otro navegador y salió con otro nombre o extensión (por ejemplo <code>.txt</code>), renómbralo a <code>PHR-Consultas-CA.crt</code>.</li>
         <li>Abre la aplicación en Chrome (algunos navegadores de fabricante no usan los certificados instalados por el usuario).</li>
       </ol>
     </details>
@@ -92,13 +92,13 @@
     <h2>C · Comprobar que es el correcto</h2>
     <p class="mut">Huella SHA-256 de este certificado:</p>
     <span class="fp">__FINGERPRINT__</span>
-    <p class="mut">Debe ser <strong>idéntica</strong> a la que muestra el PC servidor (<em>Inicio → PHR Contable → Certificado para el celular</em>). Si no coincide, no lo instales.
+    <p class="mut">Debe ser <strong>idéntica</strong> a la que muestra el PC servidor (<em>Inicio → PHR Consultas → Certificado para el celular</em>). Si no coincide, no lo instales.
     En iPhone puedes verla en <em>Ajustes → General → Información → Ajustes de confianza de certificados → (i)</em>.</p>
   </div>
 
   <div class="card">
     <h2>D · Entrar a la aplicación</h2>
-    <a class="btn alt" href="__APP_URL__">Abrir PHR Contable</a>
+    <a class="btn alt" href="__APP_URL__">Abrir PHR Consultas</a>
     <p class="mut">Debe abrir con el candado, sin avisos. Si el navegador sigue avisando, repite el último paso de tu sistema (cerrar el navegador por completo) o revisa la guía GUIA-CELULAR.md.</p>
   </div>
 </main>

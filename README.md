@@ -1,22 +1,36 @@
-# PHR Contable — v1.3
+# PHR Consultas — v1.6
 
 ## Inicio rápido (lo más simple)
 
 | Sistema | Qué hacer | Después |
 |---|---|---|
-| **Windows 10/11** | Doble clic en **`PHR-Contable.bat`** (la primera vez instala todo: WSL, Docker, claves, certificado, copias diarias) | Acceso **"PHR Contable"** en el escritorio: abre la app arrancando lo que haga falta. `PHR-Contable.bat` abre el **panel** con todas las opciones |
-| **Windows (instalador .exe)** | `installer\construir-instalador.bat` genera `PHR-Contable-Setup.exe` (Siguiente → Instalar) | Igual que arriba, más accesos en el menú Inicio |
+| **Windows 10/11** | Doble clic en **`PHR-Consultas.bat`** (la primera vez instala todo: WSL, Docker, claves, certificado, copias diarias) | Acceso **"PHR Consultas"** en el escritorio: abre la app arrancando lo que haga falta. `PHR-Consultas.bat` abre el **panel** con todas las opciones |
+| **Windows (instalador .exe)** | `installer\construir-instalador.bat` genera `PHR-Consultas-Setup.exe` (Siguiente → Instalar) | Igual que arriba, más accesos en el menú Inicio |
 | **Linux / macOS** | `./phr.sh` (requiere Docker). Para HTTPS: `PHR_MODO=https ./phr.sh instalar` | `./phr.sh` de nuevo arranca y abre el navegador |
 
 **Actualizar a una versión nueva o aplicar un parche:** copia los archivos encima (tus `.env`, copias y documentos no se tocan) y elige
-**[5] Actualizar** en el panel (`PHR-Contable.bat`), o `./phr.sh actualizar`. Reconstruye, aplica migraciones y limpia imágenes viejas.
+**[5] Actualizar** en el panel (`PHR-Consultas.bat`), o `./phr.sh actualizar`. Reconstruye, aplica migraciones y limpia imágenes viejas.
 
 Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detalladas: [`INSTRUCCIONES.md`](INSTRUCCIONES.md) · Servidor local HTTP/HTTPS sin dominio: [`docs/servidor-local.md`](docs/servidor-local.md).
+
+### Novedades de la v1.6 — guía completa en [`GUIA-v1.6.md`](GUIA-v1.6.md)
+- **PHR Consultas:** nuevo nombre, identidad azul con el logo oficial (SVG, PNG y WebP en `app/static/images/`) e
+  inicio de sesión con la foto de la fachada y un enlace discreto para intercambiar los lados.
+- **Formatos DGII completos:** 606, 607 y 608 con todos los campos oficiales, **TXT para la Oficina Virtual** y
+  **Excel de control** con el diseño de la RELACIÓN 606; validación con el motivo de cada comprobante incompleto.
+- **Importar el control en Excel** (`.xlsm`, también con contraseña) y su hoja BD; **directorio de contribuyentes**
+  que completa el nombre al escribir el RNC (y acepta el listado de RNC de la DGII).
+- **Tus datos en tu PC:** Vercel pasa a ser solo una **pasarela** (dirección pública con HTTPS) que reenvía por un
+  túnel cifrado a la computadora de la oficina. Vercel no guarda datos. Ver [`docs/pasarela-vercel.md`](docs/pasarela-vercel.md).
+- **Aprobaciones delegables:** el propietario elige qué miembros pueden aprobar solicitudes de acceso; cuenta
+  principal phrconsultas@gmail.com (panel → [O]).
+- Copia diaria en Google Drive hecha por la propia PC; las copias de la v1.5 se pueden restaurar en la v1.6.
 
 ### Novedades de la v1.3
 - **Registro con aprobación:** «Solicitar acceso» en la pantalla de inicio; el propietario aprueba o rechaza desde el
   correo (Gmail u otro SMTP) o en Configuración → Usuarios y registro. Las cuentas aprobadas trabajan con los mismos clientes.
-- **Lista para Vercel:** documentos dentro de PostgreSQL, migraciones y administrador inicial automáticos. Ver [`docs/vercel.md`](docs/vercel.md).
+- **Lista para Vercel:** documentos dentro de PostgreSQL, migraciones y administrador inicial automáticos. Ver [`docs/vercel.md`](docs/vercel.md)
+  (desde la v1.6 Vercel es solo una pasarela: ver [`docs/pasarela-vercel.md`](docs/pasarela-vercel.md)).
 
 ### Novedades de la v1.2: rediseño "Libro mayor"
 - **Identidad nueva** inspirada en la papelería contable: papel verde de libro mayor, tinta azul y tinta roja para los negativos.
@@ -60,7 +74,7 @@ documentos, flujo de caja, cotizaciones, ajustes), el aislamiento por cliente, e
 | Inactividad | 3 horas cierran la sesión (`SESSION_IDLE_MINUTES=180`); duración absoluta máx. 30 días |
 | Intentos | 5 fallos bloquean 15 min (por correo y por IP) |
 | Proxy | Caddy; local por HTTP en http://localhost:8080 |
-| Para fases siguientes | Código de inventario único por cliente · depreciación línea recta · varios regímenes en ISR · 30 MB por archivo · 606/607 como exportación preliminar |
+| Para fases siguientes | Código de inventario único por cliente · depreciación línea recta · varios regímenes en ISR · 30 MB por archivo · 606/607/608 en TXT oficial y Excel de control (v1.6) |
 
 ## Arranque con Docker (manual, para desarrollo)
 `./phr.sh` hace todo esto solo. A mano:

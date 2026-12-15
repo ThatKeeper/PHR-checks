@@ -25,7 +25,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 svg { display: block; flex-shrink: 0; }
 [hidden] { display: none !important; }
 
-::selection { background: rgba(31, 61, 140, 0.2); }
+::selection { background: rgba(30, 82, 144, 0.2); }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 * { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }

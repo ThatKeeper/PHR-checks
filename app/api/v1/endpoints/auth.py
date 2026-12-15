@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
+from app.core.gateway import request_base_url
 from app.api.deps import AuthContext, get_client_ip, require_auth
 from app.core.database import get_db
 from app.core.errors import NotFound
@@ -20,7 +21,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _user_out(user) -> UserOut:
-    return UserOut(id=user.id, email=user.email, last_login_at=as_utc(user.last_login_at), full_name=user.full_name, role=user.role)
+    return UserOut(id=user.id, email=user.email, last_login_at=as_utc(user.last_login_at), full_name=user.full_name, role=user.role,
+                   can_approve=user.may_approve)
 
 
 def _session_out(session, current_id: uuid.UUID) -> SessionOut:
@@ -43,7 +45,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         ip=get_client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )
-    set_session_cookie(response, token)
+    set_session_cookie(response, token, request)
     return LoginResponse(user=_user_out(user), csrf_token=csrf_token_for(session.id))
 
 
@@ -62,7 +64,7 @@ def logout(request: Request, auth: AuthContext = Depends(require_auth), db: Sess
         db, user=auth.user, session_id=auth.session.id, ip=get_client_ip(request), scope="self"
     )
     response = Response(status_code=204)
-    clear_session_cookie(response)
+    clear_session_cookie(response, request)
     return response
 
 
@@ -70,7 +72,7 @@ def logout(request: Request, auth: AuthContext = Depends(require_auth), db: Sess
 def logout_all(request: Request, auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
     auth_service.revoke_all_sessions(db, user=auth.user, ip=get_client_ip(request))
     response = Response(status_code=204)
-    clear_session_cookie(response)
+    clear_session_cookie(response, request)
     return response
 
 
@@ -104,7 +106,7 @@ def revoke_session(
         raise NotFound("La sesión no existe o ya fue cerrada.")
     response = Response(status_code=204)
     if scope == "self":
-        clear_session_cookie(response)
+        clear_session_cookie(response, request)
     return response
 
 
@@ -116,7 +118,7 @@ REGISTER_OK = "Solicitud enviada. Cuando se apruebe, recibirás un correo y podr
 def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     """Pública: crea una solicitud pendiente. Misma respuesta exista o no el correo (no revela cuentas)."""
     registration.register(db, full_name=payload.full_name, email=payload.email, password=payload.password,
-                          ip=get_client_ip(request), request_base=str(request.base_url))
+                          ip=get_client_ip(request), request_base=request_base_url(request))
     return {"message": REGISTER_OK}
 
 
@@ -131,5 +133,5 @@ def registration_lookup(payload: RegistrationToken, db: Session = Depends(get_db
 def registration_decide(payload: RegistrationDecision, request: Request, db: Session = Depends(get_db)):
     """Pública, autorizada por el token (un solo uso): aprueba o rechaza desde el enlace del correo."""
     user = registration.decide_by_token(db, token=payload.token, approve=payload.approve, ip=get_client_ip(request),
-                                        request_base=str(request.base_url))
+                                        request_base=request_base_url(request))
     return {"status": user.status, "email": user.email, "full_name": user.full_name}

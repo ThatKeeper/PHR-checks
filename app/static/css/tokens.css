@@ -1,48 +1,50 @@
-/* PHR Contable — sistema "Libro mayor" (v1.2)
-   El mundo visual es el de la papelería contable: papel verde de libro mayor, reglas verdes, tinta azul-negra
-   y tinta roja para los negativos. Tema claro ("Papel") y oscuro ("Noche"). Contraste AA verificado:
-   texto principal y secundario sobre --bg y --surface, blanco sobre --primary, estados sobre --surface. */
+/* PHR Consultas — sistema "Acero y tinta" (v1.6)
+   La identidad sale del monograma oficial (azul #1E5290) y de la fachada de la oficina: vidrio, acero y letras de
+   metal sobre gris frío. Superficies neutras frías, una sola tinta azul para la acción, rojo solo para negativos y
+   peligro. Tema claro ("Día") y oscuro ("Noche"). Contraste AA verificado: texto principal y secundario sobre --bg y
+   --surface, blanco sobre --primary-solid, estados sobre --surface. */
 :root, :root[data-theme="light"] {
-  /* Papel */
-  --bg: #EEF2EC;              /* papel de libro mayor */
-  --bg-elevated: #FBFCFA;     /* campos de formulario */
-  --sidebar: #E5EBE4;
-  --surface: #FBFCFA;         /* hoja */
-  --surface-raised: #F3F6F1;
-  --surface-hover: #E8EEE7;
-  --rule: #C9D6CB;            /* regla verde */
-  --rule-soft: #DDE6DE;
+  /* Superficies: gris acero claro */
+  --bg: #F3F5F8;
+  --bg-elevated: #FFFFFF;     /* campos de formulario */
+  --sidebar: #EBEFF4;
+  --surface: #FFFFFF;
+  --surface-raised: #F6F8FB;
+  --surface-hover: #EDF1F6;
+  --rule: #CDD5E0;
+  --rule-soft: #E1E6ED;
   --border: var(--rule-soft);
   --border-strong: var(--rule);
 
   /* Tinta */
-  --text-primary: #18221D;
-  --text-secondary: #46544C;  /* 7.8:1 sobre --surface */
-  --text-muted: #5E6C64;      /* 5.4:1 sobre --surface, 4.6:1 sobre el menú */
-  --primary: #1F3D8C;         /* tinta azul */
-  --primary-hover: #183172;
-  --primary-solid: #1F3D8C;   /* blanco encima: 10:1 */
-  --primary-soft: rgba(31, 61, 140, 0.08);
-  --primary-text: #1F3D8C;
-  --negative: #B3261E;        /* tinta roja */
+  --text-primary: #14233C;    /* azul tinta casi negro: 15:1 sobre --surface */
+  --text-secondary: #3E4C63;  /* 9:1 sobre --surface */
+  --text-muted: #59677D;      /* 5.7:1 sobre --surface, 5.0:1 sobre el menú */
+  --primary: #1E5290;         /* azul PHR (monograma oficial) */
+  --primary-hover: #17457B;
+  --primary-solid: #1E5290;   /* blanco encima: 7.9:1 */
+  --primary-soft: rgba(30, 82, 144, 0.08);
+  --primary-text: #1E5290;
+  --negative: #B3261E;        /* rojo: negativos y peligro */
   --success: #1E6B47;
   --warning: #8A5A00;
   --danger: #B3261E;
-  --info: #1F3D8C;
+  --info: #1E5290;
   --warning-soft: rgba(176, 116, 0, 0.10);
   --danger-soft: rgba(179, 38, 30, 0.08);
   --success-soft: rgba(30, 107, 71, 0.09);
 
   /* Superficies especiales */
-  --glass: #FBFCFA;
-  --scrim: rgba(24, 34, 29, 0.42);
-  --shadow-sm: 0 1px 0 rgba(24, 34, 29, 0.04);
-  --shadow-md: 0 1px 2px rgba(24, 34, 29, 0.06), 0 4px 12px -4px rgba(24, 34, 29, 0.10);
-  --shadow-lg: 0 2px 6px rgba(24, 34, 29, 0.06), 0 18px 40px -12px rgba(24, 34, 29, 0.28);
-  --ring: 0 0 0 3px rgba(31, 61, 140, 0.22);
+  --glass: #FFFFFF;
+  --scrim: rgba(14, 24, 41, 0.45);
+  --shadow-sm: 0 1px 0 rgba(20, 35, 60, 0.04);
+  --shadow-md: 0 1px 2px rgba(20, 35, 60, 0.06), 0 4px 12px -4px rgba(20, 35, 60, 0.12);
+  --shadow-lg: 0 2px 6px rgba(20, 35, 60, 0.06), 0 18px 40px -12px rgba(20, 35, 60, 0.30);
+  --ring: 0 0 0 3px rgba(30, 82, 144, 0.25);
+  --brand-accent: #1E5290;    /* regla de marca (antes el margen rojo del papel) */
 
   /* Series de los gráficos (distinguibles también en escala de grises por su posición y leyenda) */
-  --c-1: #1F3D8C; --c-2: #2F7D5B; --c-3: #B07400; --c-4: #B3261E; --c-5: #6B5CA5; --c-6: #3F8FA8; --c-7: #8A948D;
+  --c-1: #1E5290; --c-2: #2F7D5B; --c-3: #B07400; --c-4: #B3261E; --c-5: #6B5CA5; --c-6: #3F8FA8; --c-7: #8592A6;
 
   /* Tipografía */
   --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -73,28 +75,28 @@
 
 /* ---------- Noche: el mismo libro, con la luz apagada ---------- */
 :root[data-theme="dark"] {
-  /* Noche: negro azulado (tinta azul-negra), sin el tinte verde del papel */
-  --bg: #0A0E16;
-  --bg-elevated: #0E131D;
-  --sidebar: #080B12;
-  --surface: #111724;
-  --surface-raised: #161D2C;
-  --surface-hover: #1C2436;
-  --rule: #2A3348;
-  --rule-soft: #1E2638;
-  --text-primary: #E6EAF3;
-  --text-secondary: #A9B2C5;  /* 8.4:1 sobre --surface */
-  --text-muted: #8892A7;      /* 5.7:1 sobre --surface */
-  --primary: #9DB4F2;
-  --primary-hover: #B8CAF6;
-  --primary-solid: #3556B0;   /* blanco encima: 6.8:1 */
-  --primary-soft: rgba(157, 180, 242, 0.13);
-  --primary-text: #A9BEF4;
+  /* Noche: vidrio oscuro con la misma tinta azul, más clara */
+  --bg: #0A0F18;
+  --bg-elevated: #0E1420;
+  --sidebar: #080C14;
+  --surface: #111826;
+  --surface-raised: #161E2E;
+  --surface-hover: #1C2538;
+  --rule: #2A3449;
+  --rule-soft: #1E273A;
+  --text-primary: #E6EBF4;
+  --text-secondary: #A9B5C9;  /* 8.6:1 sobre --surface */
+  --text-muted: #8A96AB;      /* 6.0:1 sobre --surface */
+  --primary: #8FB2E8;
+  --primary-hover: #AFC8F0;
+  --primary-solid: #2F67B8;   /* blanco encima: 5.6:1 */
+  --primary-soft: rgba(143, 178, 232, 0.13);
+  --primary-text: #9FBCEB;
   --negative: #F08A80;
   --success: #6FC79A;
   --warning: #E3B45A;
   --danger: #F08A80;
-  --info: #9DB4F2;
+  --info: #8FB2E8;
   --warning-soft: rgba(227, 180, 90, 0.12);
   --danger-soft: rgba(240, 138, 128, 0.12);
   --success-soft: rgba(111, 199, 154, 0.12);
@@ -103,8 +105,9 @@
   --shadow-sm: none;
   --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 16px -6px rgba(0, 0, 0, 0.55);
   --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.45), 0 24px 48px -12px rgba(0, 0, 0, 0.75);
-  --ring: 0 0 0 3px rgba(157, 180, 242, 0.3);
-  --c-1: #8FA9EE; --c-2: #6FC79A; --c-3: #E3B45A; --c-4: #F08A80; --c-5: #B3A6E6; --c-6: #7CC6DC; --c-7: #7F899C;
+  --ring: 0 0 0 3px rgba(143, 178, 232, 0.3);
+  --brand-accent: #8FB2E8;
+  --c-1: #8FB2E8; --c-2: #6FC79A; --c-3: #E3B45A; --c-4: #F08A80; --c-5: #B3A6E6; --c-6: #7CC6DC; --c-7: #7F899C;
   color-scheme: dark;
 }
 

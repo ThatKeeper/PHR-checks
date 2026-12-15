@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>PHR Contable · Instalar certificado</title>
+<title>PHR Consultas · Instalar certificado</title>
 <style>
   :root { color-scheme: light dark; --bg:#f6f8fb; --card:#fff; --tx:#16202e; --mut:#5a6677; --line:#d9e0ea; --pri:#2F6BC4; --ok:#157347; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0f1520; --card:#18202d; --tx:#e8edf5; --mut:#9aa7b8; --line:#2a3546; --pri:#6aa0f0; --ok:#4cc38a; } }
@@ -26,16 +26,16 @@
 </head>
 <body>
 <main>
-  <h1>Conectar este dispositivo a PHR Contable</h1>
+  <h1>Conectar este dispositivo a PHR Consultas</h1>
   <p class="mut">Solo se hace <strong>una vez por dispositivo</strong>. Sirve para que el navegador reconozca como seguro el servidor de tu oficina
   (así también funciona la cámara del escáner). Esta página es de tu servidor local; no sale a Internet.</p>
 
   <div class="card">
     <h2>1 · Descarga el certificado</h2>
-    <a class="btn" href="/certificado/PHR-Contable-CA.crt">Descargar certificado</a>
+    <a class="btn" href="/certificado/PHR-Consultas-CA.crt">Descargar certificado</a>
     <p class="mut">Huella SHA-256 (para comprobar que es el correcto):</p>
     <span class="fp">(se genera al instalar)</span>
-    <p class="mut">Debe ser idéntica a la que muestra el PC servidor en <em>Inicio → PHR Contable → Certificado para el celular</em>.
+    <p class="mut">Debe ser idéntica a la que muestra el PC servidor en <em>Inicio → PHR Consultas → Certificado para el celular</em>.
     Si no coincide, no lo instales.</p>
   </div>
 
@@ -45,18 +45,18 @@
     <ol>
       <li>Toca <em>Permitir</em> cuando Safari diga «Este sitio web está intentando descargar un perfil de configuración».</li>
       <li>Abre <em>Ajustes → Perfil descargado</em> (arriba) → <em>Instalar</em> y escribe tu código.</li>
-      <li><strong>Paso que casi todos olvidan:</strong> <em>Ajustes → General → Información → Ajustes de confianza de certificados</em> y activa «PHR Contable / Caddy Local Authority».</li>
+      <li><strong>Paso que casi todos olvidan:</strong> <em>Ajustes → General → Información → Ajustes de confianza de certificados</em> y activa «PHR Consultas / Caddy Local Authority».</li>
     </ol>
     <p><strong>Android</strong></p>
     <ol>
       <li>Abre <em>Ajustes</em> y busca «certificado» → <em>Instalar un certificado → Certificado de CA</em> (en algunos equipos: <em>Seguridad → Más ajustes → Cifrado y credenciales</em>).</li>
-      <li>Acepta el aviso, elige el archivo <code>PHR-Contable-CA.crt</code> que acabas de descargar (carpeta Descargas).</li>
+      <li>Acepta el aviso, elige el archivo <code>PHR-Consultas-CA.crt</code> que acabas de descargar (carpeta Descargas).</li>
     </ol>
   </div>
 
   <div class="card">
     <h2>3 · Entra a la aplicación</h2>
-    <a class="btn alt" href="/">Abrir PHR Contable</a>
+    <a class="btn alt" href="/">Abrir PHR Consultas</a>
     <p class="mut">Si el navegador sigue avisando, cierra y vuelve a abrir el navegador. Si cambió la dirección del servidor, pide el enlace nuevo.</p>
   </div>
 </main>

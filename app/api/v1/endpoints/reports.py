@@ -15,7 +15,7 @@ from app.services.exports.pdf import statements_pdf
 from app.services.tax.summary import tax_summary
 
 router = APIRouter(tags=["reports"])
-Kind = Literal["606", "607"]
+Kind = Literal["606", "607", "608"]
 
 
 def _period(date_from: date | None, date_to: date | None) -> tuple[date | None, date]:
@@ -67,28 +67,34 @@ def check_export(
     kind: Kind, date_from: date | None = None, date_to: date | None = None,
     ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
 ):
+    """Validación del formato con los registros del período: qué entra al TXT y qué falta corregir."""
     start, end = _period(date_from, date_to)
-    result = dgii.build_export(db, ctx.client_id, kind, start, end)
-    result.pop("_transactions")
+    result = dgii.build_export(db, ctx.client, kind, start, end)
+    result.pop("_records")
     return jsonify(result)
 
 
 @router.get("/taxes/{kind}/download")
 def download_export(
-    kind: Kind, request: Request, date_from: date | None = None, date_to: date | None = None,
-    ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
+    kind: Kind, request: Request, format: Literal["txt", "xlsx"] = "txt", date_from: date | None = None,
+    date_to: date | None = None, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
 ):
+    """TXT oficial para la Oficina Virtual de la DGII (mensual) o plantilla Excel de control (cualquier período)."""
     start, end = _period(date_from, date_to)
-    result = dgii.build_export(db, ctx.client_id, kind, start, end)
-    content = dgii.to_csv_bytes(result["_transactions"])
+    result = dgii.build_export(db, ctx.client, kind, start, end)
+    records = result["_records"]
+    if format == "txt":
+        content = dgii.to_txt_bytes(kind, ctx.client.rnc, result["period"], records)
+        name, media = dgii.txt_filename(kind, ctx.client.rnc, result["period"]), "text/plain; charset=us-ascii"
+    else:
+        content = dgii.to_xlsx_bytes(kind, ctx.client, result["period"], records)
+        name = dgii.xlsx_filename(kind, ctx.client.rnc, result["period"], start, end)
+        media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     audit.record(
-        db, action="export", entity_type="tax_export", entity_id=kind, admin_user_id=ctx.auth.user.id,
+        db, action="export", entity_type="tax_export", entity_id=f"{kind}.{format}", admin_user_id=ctx.auth.user.id,
         client_id=ctx.client_id, after={"rows": result["rows_included"], "omitted": result["rows_omitted"],
                                          "date_from": str(start) if start else None, "date_to": str(end)},
         ip_address=actor_from(request, ctx.auth).ip_address,
     )
     db.commit()
-    name = f"{kind}_PRELIMINAR_{ctx.client.rnc}_{start or 'inicio'}_{end}.csv"
-    return Response(content, media_type="text/csv; charset=utf-8", headers={
-        "Content-Disposition": f'attachment; filename="{name}"', "X-Export-Status": "preliminary",
-    })
+    return Response(content, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})

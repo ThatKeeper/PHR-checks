@@ -1,7 +1,7 @@
 ﻿<#
- PHR Contable - comandos del día a día (los accesos del menú Inicio llaman a este archivo).
+ PHR Consultas - comandos del día a día (los accesos del menú Inicio llaman a este archivo).
 
-   phr.ps1 menu           Panel con todas las opciones (lo abre PHR-Contable.bat)
+   phr.ps1 menu           Panel con todas las opciones (lo abre PHR-Consultas.bat)
    phr.ps1 abrir          Arranca todo si hace falta y abre la aplicación en el navegador
    phr.ps1 actualizar     Tras copiar una versión nueva o un parche: reconstruye y reinicia (los datos se conservan)
    phr.ps1 iniciar        Arranca Docker y la aplicación
@@ -62,7 +62,7 @@ function Update-LanAddresses {
     if (-not (Wait-DockerReady 300)) { Write-Err 'Docker no está listo; vuelve a ejecutar "phr.ps1 ip" cuando arranque.'; return }
     Invoke-Compose @('up', '-d')
     if ($mode -eq 'https') {
-        $root = Join-Path $script:AppDir 'certificado\PHR-Contable-CA.crt'
+        $root = Join-Path $script:AppDir 'certificado\PHR-Consultas-CA.crt'
         if (Test-Path $root) { [void](Update-CertificatePage $root $net.PrimaryUrl) }   # la raíz no cambia con la IP: solo se actualiza el enlace de la página
     }
     Write-Ok 'Certificado y direcciones actualizados.'
@@ -74,16 +74,20 @@ function Open-App {
     Confirm-Env
     $e = Read-EnvFile
     if (Test-AppHealthy) { Start-Process $e['LAN_PRIMARY_URL']; return }   # ya está en marcha: se abre al instante
-    Show-Notice 'PHR Contable' 'Iniciando el servidor... se abrirá solo en cuanto esté listo (la primera vez tras encender el PC puede tardar 1-2 minutos).'
+    Show-Notice 'PHR Consultas' 'Iniciando el servidor... se abrirá solo en cuanto esté listo (la primera vez tras encender el PC puede tardar 1-2 minutos).'
     Ensure-Running
     Start-Process $e['LAN_PRIMARY_URL']
 }
 
 function Update-App {
     Confirm-Env
-    Write-Step "Actualizando PHR Contable a la versión $(Get-AppVersion) (tus datos, claves y copias se conservan)"
+    Write-Step "Actualizando PHR Consultas a la versión $(Get-AppVersion) (tus datos, claves y copias se conservan)"
     Start-DockerDesktop
     if (-not (Wait-DockerReady 600)) { Write-Err 'Docker no arrancó.'; return }
+    Remove-LegacyNames      # v1.6: «PHR Contable» pasó a llamarse «PHR Consultas»
+    if ((Test-IsAdmin) -and -not (Get-ScheduledTask -TaskName $script:TaskBackup -ErrorAction SilentlyContinue)) {
+        Write-Warn2 'Tras el cambio de nombre, vuelve a ejecutar INSTALAR.bat (como administrador) para recrear la copia diaria y la revisión de IP.'
+    }
     Invoke-ComposeLive @('up', '-d', '--build', '--remove-orphans')
     if ($LASTEXITCODE -ne 0) { Write-Err 'No se pudo reconstruir. Revisa los mensajes de arriba.'; return }
     Write-Host '    Esperando a que la aplicación responda (aplica sola las migraciones de la base de datos)...'
@@ -93,9 +97,68 @@ function Update-App {
     Show-Urls
 }
 
+function Find-Tailscale {
+    $cmd = Get-Command tailscale.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    foreach ($p in @("$env:ProgramFiles\Tailscale\tailscale.exe", "${env:ProgramFiles(x86)}\Tailscale\tailscale.exe")) { if (Test-Path $p) { return $p } }
+    return $null
+}
+
+function Enable-Gateway {
+    # Pasarela Vercel (v1.6): la app y los datos se quedan en ESTE equipo; Vercel solo da la dirección pública HTTPS y
+    # reenvía cada petición por un túnel cifrado (Tailscale Funnel) hasta aquí. Ver docs\pasarela-vercel.md
+    Confirm-Env
+    Write-Step 'Pasarela Vercel: túnel seguro hacia este equipo'
+    $ts = Find-Tailscale
+    if (-not $ts) {
+        Write-Err 'Tailscale no está instalado. Instálalo desde https://tailscale.com/download, inicia sesión y vuelve a elegir esta opción.'
+        Start-Process 'https://tailscale.com/download/windows'
+        return
+    }
+    $status = & $ts status --json 2>$null | Out-String | ConvertFrom-Json -ErrorAction SilentlyContinue
+    if (-not $status -or $status.BackendState -ne 'Running') {
+        Write-Err 'Tailscale no tiene la sesión iniciada. Ábrelo desde la bandeja (junto al reloj), inicia sesión y repite.'
+        return
+    }
+    $tunnelHost = ([string]$status.Self.DNSName).TrimEnd('.').ToLower()
+    if (-not $tunnelHost) { Write-Err 'No se pudo leer el nombre de este equipo en Tailscale.'; return }
+
+    $e = Read-EnvFile
+    $port = if ($e['GATEWAY_PORT'] -match '^\d+$') { $e['GATEWAY_PORT'] } else { '8099' }
+    Write-Host "    Activando Funnel: https://$tunnelHost  ->  http://127.0.0.1:$port"
+    & $ts funnel --bg $port
+    if ($LASTEXITCODE -ne 0) {
+        Write-Err 'Tailscale no pudo activar Funnel. En https://login.tailscale.com/admin/dns activa «HTTPS Certificates» y, en Access controls, permite «funnel» para este equipo (la primera vez Tailscale abre la página para aprobarlo). Luego repite.'
+        return
+    }
+
+    $secret = if ($e['GATEWAY_SECRET'] -and $e['GATEWAY_SECRET'].Length -ge 32) { $e['GATEWAY_SECRET'] } else { New-RandomString 48 }
+    $current = if ($e['APP_PUBLIC_URL']) { $e['APP_PUBLIC_URL'] } else { 'https://phr-consultas.vercel.app' }
+    $answer = (Read-Host "    Dirección de Vercel (Enter = $current)").Trim()
+    $public = $(if ($answer) { $answer } else { $current }).TrimEnd('/')
+    if (-not $public.StartsWith('https://')) { Write-Err 'La dirección de Vercel debe empezar por https://'; return }
+    $origins = @(([string]$e['ALLOWED_ORIGINS']).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($origins -notcontains $public) { $origins += $public }
+    Set-EnvValues @{
+        GATEWAY_SECRET = $secret; GATEWAY_ONLY_HOSTS = $tunnelHost; GATEWAY_PORT = $port
+        APP_PUBLIC_URL = $public; ALLOWED_ORIGINS = ($origins -join ',')
+    }
+    Protect-EnvFile
+    Invoke-Compose @('up', '-d')
+    Write-Ok 'Pasarela activada en este equipo.'
+    Write-Host ''
+    Write-Host '    Copia estos dos valores en Vercel (proyecto -> Settings -> Environment Variables) y vuelve a desplegar:' -ForegroundColor White
+    Write-Host "      PHR_ORIGIN          = https://$tunnelHost" -ForegroundColor Yellow
+    Write-Host "      PHR_GATEWAY_SECRET  = $secret" -ForegroundColor Yellow
+    Write-Host ''
+    Write-Host '    La clave es secreta: no la compartas ni la envíes por correo. Si se filtra, borra GATEWAY_SECRET del .env y repite esta opción.'
+    Set-Clipboard -Value $secret -ErrorAction SilentlyContinue
+    Write-Host '    (La clave quedó copiada en el portapapeles.)'
+}
+
 function Show-Menu {
     $items = [ordered]@{
-        '1' = @('Abrir PHR Contable en el navegador', 'abrir')
+        '1' = @('Abrir PHR Consultas en el navegador', 'abrir')
         '2' = @('Ver estado y direcciones de acceso', 'estado')
         '3' = @('Hacer una copia de seguridad ahora', 'respaldo')
         '4' = @('Comprobar que la última copia se puede restaurar', 'verificar')
@@ -104,6 +167,8 @@ function Show-Menu {
         '7' = @('Cambió la IP del servidor: actualizar direcciones', 'ip')
         '8' = @('Restablecer la contraseña del administrador', 'clave')
         '9' = @('Reiniciar la aplicación', 'reiniciar')
+        'P' = @('Pasarela Vercel: acceso por Internet sin guardar datos en la nube', 'pasarela')
+        'O' = @('Cambiar la cuenta propietaria (p. ej. a phrconsultas@gmail.com)', 'propietario')
         'R' = @('Ver registros (para diagnosticar problemas)', 'logs')
         'D' = @('Detener la aplicación (los datos se conservan)', 'detener')
         'S' = @('Salir', $null)
@@ -112,7 +177,7 @@ function Show-Menu {
         if ($Host.Name -eq 'ConsoleHost') { Clear-Host }
         Write-Host ''
         Write-Host '   ╔══════════════════════════════════════════════╗' -ForegroundColor Cyan
-        Write-Host ("   ║   PHR Contable  ·  panel del servidor  v{0,-5} ║" -f (Get-AppVersion)) -ForegroundColor Cyan
+        Write-Host ("   ║   PHR Consultas  ·  panel del servidor  v{0,-5} ║" -f (Get-AppVersion)) -ForegroundColor Cyan
         Write-Host '   ╚══════════════════════════════════════════════╝' -ForegroundColor Cyan
         $running = Test-AppHealthy
         if ($running) { $url = (Read-EnvFile)['LAN_PRIMARY_URL']; Write-Host '    ● En marcha  ' -ForegroundColor Green -NoNewline; Write-Host $url }
@@ -141,7 +206,7 @@ switch ($Comando.ToLower()) {
     'menu'       { Show-Menu }
     'abrir'      { Open-App }
     'actualizar' { Update-App }
-    'iniciar'    { Ensure-Running; Write-Ok 'PHR Contable está en marcha.'; Show-Urls }
+    'iniciar'    { Ensure-Running; Write-Ok 'PHR Consultas está en marcha.'; Show-Urls }
     'detener'    { Confirm-Env; if (Wait-DockerReady 60) { Invoke-Compose @('stop'); Write-Ok 'Detenido. Los datos se conservan.' } else { Write-Warn2 'Docker no está en marcha.' } }
     'reiniciar'  { Confirm-Env; Invoke-Compose @('restart'); Show-Urls }
     'estado'     {
@@ -192,6 +257,14 @@ switch ($Comando.ToLower()) {
         Invoke-Compose @('exec', 'app', 'python', '-m', 'scripts.create_admin', '--email', $email, '--reset-password')
     }
     'logs'       { Confirm-Env; Invoke-Compose @('logs', '--tail=80', 'app', 'caddy') }
+    'pasarela'   { Ensure-Running; Enable-Gateway }
+    'propietario' {
+        # Deja una cuenta como ÚNICA propietaria (la crea si no existe); las demás pasan a usuario normal.
+        Ensure-Running
+        $email = (Read-Host 'Correo de la nueva cuenta propietaria (Enter = phrconsultas@gmail.com)').Trim()
+        if (-not $email) { $email = 'phrconsultas@gmail.com' }
+        Invoke-Compose @('exec', 'app', 'python', '-m', 'scripts.create_admin', '--email', $email, '--sole-owner')
+    }
     'desinstalar' {
         if (-not (Test-IsAdmin)) { Write-Err 'Ejecuta este comando como administrador.'; exit 1 }
         foreach ($t in $script:TaskBackup, $script:TaskIp, $script:TaskResume) { Remove-ScheduledTaskSafe $t }

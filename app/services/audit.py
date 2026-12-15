@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.audit_log import AuditLog
 
-VALID_ACTIONS = {"create", "update", "archive", "delete", "login", "logout", "export", "download"}
+VALID_ACTIONS = {"create", "update", "archive", "delete", "login", "logout", "export", "download", "import"}
 _SENSITIVE = ("password", "token", "secret", "hash")
 
 

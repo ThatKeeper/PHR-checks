@@ -51,7 +51,7 @@ done < "$TMP/row_counts.txt"
 [ "$mismatch" -eq 0 ] || log "AVISO: algún conteo difiere. Si la aplicación estaba en uso mientras se copiaba, es normal (se registraron datos entre el volcado y el conteo)."
 
 REV=$(psql -X -At -d "$SCRATCH" -c "SELECT version_num FROM alembic_version" 2>/dev/null || true)
-[ -n "$REV" ] || die "La base restaurada no tiene alembic_version: no parece una base de PHR Contable."
+[ -n "$REV" ] || die "La base restaurada no tiene alembic_version: no parece una base de PHR Consultas."
 log "Revisión de migraciones restaurada: $REV"
 
 check_storage_integrity "$TMP/storage" "$SCRATCH" || die "Los documentos no coinciden con la base."

@@ -10,7 +10,15 @@ from app.core.errors import ValidationFailed
 from app.models import DocumentTransaction, Transaction
 from app.repositories import TransactionRepository
 from app.services.accounting.money import D, date_filters, q2
+from app.services.exports import dgii_catalogs as cat
 from app.services.validators import blank_to_none, normalize_ncf, normalize_rnc
+
+DGII_AMOUNTS = (
+    "services_amount", "itbis_withheld", "itbis_proportional", "itbis_to_cost", "itbis_perceived", "isr_withheld",
+    "isr_perceived", "selective_tax", "other_taxes", "legal_tip", *cat.COLLECTION_COLUMNS,
+)
+DGII_CODES = ("purchase_class", "income_type", "payment_method", "isr_withholding_type")
+EXTRA_TAXES = ("selective_tax", "other_taxes", "legal_tip")
 
 
 def derive_amounts(
@@ -45,10 +53,19 @@ def treatment_of(tx: Transaction) -> str:
     return "manual" if D(tx.itbis_amount) != 0 else "exempt"
 
 
-def normalize_fields(data: dict) -> dict:
+def normalize_fields(data: dict, *, creating: bool = False) -> dict:
     out = dict(data)
     if "ncf" in out:
         out["ncf"] = normalize_ncf(out["ncf"])
+    if "modified_ncf" in out:
+        out["modified_ncf"] = normalize_ncf(out["modified_ncf"], "modified_ncf")
+    for code in DGII_CODES:
+        if code in out:
+            out[code] = blank_to_none(out[code])
+    if creating:  # en el alta, un importe DGII no indicado vale 0
+        for name in DGII_AMOUNTS:
+            if out.get(name) is None:
+                out[name] = Decimal("0.00")
     if "third_party_rnc" in out:
         value = blank_to_none(out["third_party_rnc"])
         out["third_party_rnc"] = normalize_rnc(value, "third_party_rnc") if value else None
@@ -57,23 +74,67 @@ def normalize_fields(data: dict) -> dict:
     return out
 
 
+def _check_codes(type_: str, merged: dict) -> None:
+    """Códigos de los catálogos oficiales según el tipo de registro."""
+    sale = type_ == "sale"
+    rules = {
+        "purchase_class": None if sale else cat.PURCHASE_CLASSES,
+        "income_type": cat.INCOME_TYPES if sale else None,
+        "payment_method": cat.SALE_PAYMENT_METHODS if sale else cat.PURCHASE_PAYMENT_METHODS,
+        "isr_withholding_type": None if sale else cat.ISR_WITHHOLDING_TYPES,
+    }
+    for field, catalog in rules.items():
+        value = merged.get(field)
+        if value is None:
+            continue
+        if catalog is None:
+            raise ValidationFailed(field, "Este dato no aplica a este tipo de registro.")
+        if value not in catalog:
+            raise ValidationFailed(field, "Código no válido según el catálogo de la DGII.")
+
+
 def build_stored_fields(*, data: dict, default_rate: Decimal, current: Transaction | None = None) -> dict:
-    """Combina lo recibido con el registro actual (si existe) y devuelve los campos a guardar."""
+    """Combina lo recibido con el registro actual (si existe) y devuelve los campos a guardar.
+
+    Además del ITBIS y el total (base + exento + ITBIS + ISC + otros impuestos + propina) deriva:
+    - Monto retenido = ITBIS retenido + ISR retenido, cuando se indica alguno de los dos (los registros anteriores a la
+      v1.6 conservan su monto retenido sin clasificar hasta que se edite).
+    - Ventas: si la forma de cobro no es «Mixto», todo el total va a esa forma de cobro (campos 17-23 del 607).
+    """
+    type_ = data.get("type") or (current.type if current else None)
     merged = {
         "taxable_amount": current.taxable_amount if current else None,
         "itbis_treatment": treatment_of(current) if current else "rate",
         "itbis_rate": current.itbis_rate if current else None,
         "itbis_amount": current.itbis_amount if current else None,
         "exempt_amount": current.exempt_amount if current else Decimal("0.00"),
+        **{name: getattr(current, name) if current else Decimal("0.00") for name in DGII_AMOUNTS},
+        **{name: getattr(current, name) if current else None for name in DGII_CODES},
     }
     merged.update({k: v for k, v in data.items() if k in merged})
+    _check_codes(type_, merged)
     derived = derive_amounts(
         taxable=merged["taxable_amount"], treatment=merged["itbis_treatment"], rate=merged["itbis_rate"],
         manual_itbis=merged["itbis_amount"] if merged["itbis_treatment"] == "manual" else None,
         exempt=merged["exempt_amount"], default_rate=default_rate,
     )
+    extras = sum((D(merged[name]) for name in EXTRA_TAXES), Decimal("0.00"))
+    derived["total_amount"] = q2(derived["total_amount"] + extras)
+    billed = q2(D(merged["taxable_amount"]) + D(merged["exempt_amount"]))
+    if D(merged["services_amount"]) > max(billed, Decimal("0.00")):
+        raise ValidationFailed("services_amount", "La parte de servicios no puede superar el monto facturado sin ITBIS.")
+    if D(merged["itbis_to_cost"]) > max(derived["itbis_amount"], Decimal("0.00")):
+        raise ValidationFailed("itbis_to_cost", "El ITBIS llevado al costo no puede superar el ITBIS facturado.")
+
     stored = {k: v for k, v in data.items() if k != "itbis_treatment"}
     stored.update({"taxable_amount": merged["taxable_amount"], "exempt_amount": merged["exempt_amount"], **derived})
+    if "itbis_withheld" in data or "isr_withheld" in data:
+        stored["withheld_amount"] = q2(D(merged["itbis_withheld"]) + D(merged["isr_withheld"]))
+
+    if type_ == "sale" and merged["payment_method"] and merged["payment_method"] != "08":
+        column = cat.SALE_COLLECTION_FIELDS[merged["payment_method"]][0]
+        for name in cat.COLLECTION_COLUMNS:
+            stored[name] = derived["total_amount"] if name == column else Decimal("0.00")
     return stored
 
 

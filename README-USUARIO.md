@@ -1,4 +1,4 @@
-# PHR Contable — Guía de uso
+# PHR Consultas — Guía de uso
 
 Esta guía es para quien **usa** la aplicación día a día. Si necesitas instalarla o administrar el servidor, mira `docs/servidor-local.md`.
 
@@ -15,14 +15,14 @@ Esta guía es para quien **usa** la aplicación día a día. Si necesitas instal
 
 ## 1. Cómo entrar
 
-PHR Contable funciona en un **PC servidor** (el equipo donde se instaló) y se usa desde el navegador, ya sea en ese mismo PC o desde un celular, tablet u otro computador **conectado a la misma red wifi**.
+PHR Consultas funciona en un **PC servidor** (el equipo donde se instaló) y se usa desde el navegador, ya sea en ese mismo PC o desde un celular, tablet u otro computador **conectado a la misma red wifi**.
 
 | Desde dónde | Qué escribir en el navegador |
 |---|---|
-| El PC servidor | Doble clic en el acceso **PHR Contable** del escritorio |
+| El PC servidor | Doble clic en el acceso **PHR Consultas** del escritorio |
 | Celular u otro equipo | La dirección que mostró el instalador, por ejemplo `https://192.168.1.50` |
 
-Si no recuerdas la dirección: en el PC servidor, **Inicio → PHR Contable → Estado del servidor**.
+Si no recuerdas la dirección: en el PC servidor, **Inicio → PHR Consultas → Estado del servidor**.
 
 > **Importante:** el PC servidor debe estar **encendido y con la sesión de Windows iniciada**. Si está apagado, nadie puede entrar.
 
@@ -49,7 +49,7 @@ Escribe tu **correo** y **contraseña** y pulsa **Iniciar sesión**.
 - Si pasas **3 horas sin usar** la aplicación, la sesión se cierra sola.
 - Puedes entrar desde varios dispositivos a la vez (por ejemplo PC y celular).
 
-¿Olvidaste la contraseña? En el PC servidor: **Inicio → PHR Contable → Cambiar contraseña del administrador**.
+¿Olvidaste la contraseña? En el PC servidor: **Inicio → PHR Consultas → Cambiar contraseña del administrador**.
 
 ---
 
@@ -208,13 +208,13 @@ Buenas costumbres:
 
 ## 6. Copias de seguridad
 
-El servidor hace **una copia cifrada cada día a las 3:00 a. m.** (si el PC estaba apagado, la hace al encenderse). Incluye la base de datos y todos los documentos. Las copias quedan en `C:\PHR-Contable\backups`.
+El servidor hace **una copia cifrada cada día a las 3:00 a. m.** (si el PC estaba apagado, la hace al encenderse). Incluye la base de datos y todos los documentos. Las copias quedan en `C:\PHR-Consultas\backups`.
 
 **Lo que debes hacer tú:**
 
 1. **Copia esa carpeta `backups` a un lugar fuera del PC** (disco USB externo, otro computador, nube) al menos una vez por semana. *Una copia que está solo en el mismo PC no te protege si el PC se daña.*
-2. **Guarda bien la «clave de las copias»** (el archivo `CLAVE-DE-COPIAS-PHR-Contable.txt` que apareció en el escritorio al instalar). Muévela a un USB o gestor de contraseñas y bórrala del escritorio. **Sin esa clave, las copias no se pueden abrir.**
-3. Para una copia inmediata (por ejemplo, antes de un cambio grande): **Inicio → PHR Contable → Hacer copia de seguridad ahora**.
+2. **Guarda bien la «clave de las copias»** (el archivo `CLAVE-DE-COPIAS-PHR-Consultas.txt` que apareció en el escritorio al instalar). Muévela a un USB o gestor de contraseñas y bórrala del escritorio. **Sin esa clave, las copias no se pueden abrir.**
+3. Para una copia inmediata (por ejemplo, antes de un cambio grande): **Inicio → PHR Consultas → Hacer copia de seguridad ahora**.
 
 Restaurar una copia es un proceso de administrador (guía en `docs/recuperacion.md`).
 
@@ -224,10 +224,10 @@ Restaurar una copia es un proceso de administrador (guía en `docs/recuperacion.
 
 | Qué pasa | Qué hacer |
 |---|---|
-| **No abre desde el celular** | Verifica que esté en el **mismo wifi** que el PC servidor, que el PC esté encendido, y que uses la dirección correcta (**Inicio → PHR Contable → Estado del servidor**). |
+| **No abre desde el celular** | Verifica que esté en el **mismo wifi** que el PC servidor, que el PC esté encendido, y que uses la dirección correcta (**Inicio → PHR Consultas → Estado del servidor**). |
 | **El navegador dice «conexión no privada» / «no es seguro»** | Falta instalar el certificado en ese dispositivo: sección 1, «Primera vez en un celular». En iPhone, revisa el paso de «Ajustes de confianza de certificados». |
-| **Antes funcionaba y hoy no** | Probablemente el router le cambió la IP al PC servidor. Reinicia sesión en el PC servidor y espera 2 minutos (se corrige solo); si no, **Inicio → PHR Contable → Estado del servidor** y usa la IP nueva. Quien administra puede reservar la IP en el router para que no vuelva a cambiar. |
-| **«Cargando…» eterno o error de conexión** | El servidor puede estar iniciando (tarda hasta 2–3 minutos tras encender el PC). Si persiste: **Inicio → PHR Contable → Abrir PHR Contable**. |
+| **Antes funcionaba y hoy no** | Probablemente el router le cambió la IP al PC servidor. Reinicia sesión en el PC servidor y espera 2 minutos (se corrige solo); si no, **Inicio → PHR Consultas → Estado del servidor** y usa la IP nueva. Quien administra puede reservar la IP en el router para que no vuelva a cambiar. |
+| **«Cargando…» eterno o error de conexión** | El servidor puede estar iniciando (tarda hasta 2–3 minutos tras encender el PC). Si persiste: **Inicio → PHR Consultas → Abrir PHR Consultas**. |
 | **«Demasiadas solicitudes»** | Espera el tiempo que indica el mensaje y reintenta. |
 | **Cuenta bloqueada** | Son 15 minutos tras 5 intentos fallidos. Espera o pide el cambio de contraseña. |
 | **Se cerró la sesión sola** | Normal tras 3 horas sin actividad. Inicia sesión de nuevo. |
@@ -252,4 +252,4 @@ Para que no haya sorpresas:
 
 ## 9. Ayuda
 
-Ante cualquier duda técnica, en el PC servidor abre **Inicio → PHR Contable → Estado del servidor** y toma una captura de pantalla; es lo primero que pedirá quien te dé soporte. El registro de instalación está en `C:\PHR-Contable\logs`.
+Ante cualquier duda técnica, en el PC servidor abre **Inicio → PHR Consultas → Estado del servidor** y toma una captura de pantalla; es lo primero que pedirá quien te dé soporte. El registro de instalación está en `C:\PHR-Consultas\logs`.

@@ -1,12 +1,14 @@
-"""Punto de entrada de PHR Contable."""
+"""Punto de entrada de PHR Consultas."""
+import asyncio
 import logging
 import time
+from contextlib import asynccontextmanager
 import uuid
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -30,6 +32,32 @@ CSP = (
     "form-action 'self'; frame-ancestors 'none'"
 )
 DOCS_PATHS = ("/api/docs", "/api/openapi.json")
+GATEWAY_MAX_UPLOAD = 4_194_304    # 4 MiB por archivo cuando se entra por la pasarela de Vercel
+GATEWAY_MAX_REQUEST = 4_500_000
+CLOUD_REFUSED = (
+    "<!DOCTYPE html><html lang=es><meta charset=utf-8><title>PHR Consultas</title>"
+    "<body style='font:16px system-ui;max-width:40rem;margin:4rem auto;padding:0 1rem'>"
+    "<h1 style='color:#1E5290'>Esta versión no guarda datos en Vercel</h1>"
+    "<p>Los datos de PHR Consultas viven en la computadora de la oficina. En Vercel solo se despliega la pasarela: "
+    "en el proyecto, <b>Settings → Build and Deployment → Root Directory</b> = <code>vercel-gateway</code>, y vuelve a desplegar.</p>"
+    "<p>Guía: docs/pasarela-vercel.md</p></body></html>"
+)
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """En el servidor local (no en Vercel ni en pruebas) programa la copia diaria en Google Drive."""
+    settings = get_settings()
+    task = None
+    if not settings.serverless and settings.app_env != "test" and settings.drive_backup_hour >= 0:
+        from app.services.gdrive.scheduler import daily_backup_loop
+
+        task = asyncio.create_task(daily_backup_loop(settings.drive_backup_hour))
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
 
 
 def create_app() -> FastAPI:
@@ -38,7 +66,8 @@ def create_app() -> FastAPI:
     prod = settings.is_production
 
     app = FastAPI(
-        title="PHR Contable",
+        lifespan=_lifespan,
+        title="PHR Consultas",
         version=__version__,
         docs_url=None if prod else "/api/docs",
         redoc_url=None,
@@ -61,7 +90,12 @@ def create_app() -> FastAPI:
         return JSONResponse({"error": {"code": code, "message": message, "details": None}}, status_code=status_code, headers=headers)
 
     def guard(request: Request) -> JSONResponse | None:
-        """Rechaza antes de procesar: cuerpo declarado demasiado grande o demasiadas peticiones desde la misma IP."""
+        """Rechaza antes de procesar: entrada directa al túnel sin pasar por la pasarela, cuerpo declarado demasiado
+        grande o demasiadas peticiones desde la misma IP."""
+        from app.core.gateway import blocked_direct_access
+
+        if blocked_direct_access(request):
+            return _early_error(403, "gateway_only", "Entra por la dirección oficial de PHR Consultas.")
         path = request.url.path
         if not path.startswith("/api/"):
             return None
@@ -85,6 +119,9 @@ def create_app() -> FastAPI:
         started = time.perf_counter()
         status = 500
         try:
+            if settings.serverless and not settings.allow_cloud_database:
+                status = 503
+                return HTMLResponse(CLOUD_REFUSED, status_code=503, headers={"Cache-Control": "no-store"})
             if settings.should_auto_migrate:
                 from app.core.bootstrap import ensure_ready
 
@@ -120,7 +157,9 @@ def create_app() -> FastAPI:
         else:
             # JS/CSS: el navegador guarda la copia pero la revalida (ETag -> 304). Tras actualizar, nunca queda código viejo.
             response.headers["Cache-Control"] = "no-cache"
-        if settings.session_cookie_secure:
+        from app.core.gateway import via_gateway
+
+        if settings.session_cookie_secure or via_gateway(request):   # por Vercel el navegador siempre usa HTTPS
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
@@ -128,7 +167,7 @@ def create_app() -> FastAPI:
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
     page_context = {
-        "app_name": "PHR Contable", "version": __version__, "serverless": settings.serverless,
+        "app_name": "PHR Consultas", "version": __version__, "serverless": settings.serverless,
         # Límites reales del servidor: el navegador avisa ANTES de subir (en Vercel son menores que en el servidor local)
         "limits": {"upload": settings.max_upload_size, "request": settings.max_request_size, "scan_pages": settings.max_scan_pages},
     }
@@ -140,6 +179,12 @@ def create_app() -> FastAPI:
     def index(request: Request, db: Session = Depends(get_db)):
         if not has_session(request, db):
             return RedirectResponse("/login", status_code=303)
+        from app.core.gateway import via_gateway
+
+        if via_gateway(request):  # por Vercel cada petición admite ~4.5 MB: se avisa antes de subir algo más grande
+            limits = page_context["limits"]
+            return templates.TemplateResponse(request, "app.html", {**page_context, "limits": {
+                **limits, "upload": min(limits["upload"], GATEWAY_MAX_UPLOAD), "request": min(limits["request"], GATEWAY_MAX_REQUEST)}})
         return templates.TemplateResponse(request, "app.html", page_context)
 
     def registration_open(db: Session) -> bool:

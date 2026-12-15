@@ -1,26 +1,44 @@
-# Exportaciones 606 / 607 — estado y validación
+# Formatos de envío de datos 606, 607 y 608 (v1.6)
 
-**Estado actual: PRELIMINAR. No son archivos oficiales ni están listos para presentar ante la DGII.**
+**Estado:** archivos TXT con la estructura de los instructivos oficiales de la DGII y Excel de control.
+Fuentes (dgii.gov.do → Publicaciones → Formatos de envío de datos): *Llenado y Remisión del Formato 606* (feb. 2026),
+*Instructivo de Llenado y Envío del Formato 607*, *Instructivo de llenado y envío del Formato 608*.
+Recomendación: pasar el primer TXT de cada formato por la **Herramienta de Pre-validación** de la DGII.
 
-La aplicación genera un CSV (UTF-8 con BOM, separador coma, fin de línea CRLF) con 7 columnas: RNC/Cédula, NCF, fecha del comprobante (AAAAMMDD), monto facturado sin ITBIS, ITBIS facturado, monto retenido y monto total. Cada archivo lleva «PRELIMINAR» en el nombre y la cabecera `X-Export-Status: preliminary`; la pantalla muestra una advertencia y la lista de comprobantes omitidos (sin NCF, sin RNC…).
+## Archivo TXT
+- Nombre: `DGII_F_<606|607|608>_<RNC informante>_<AAAAMM>.TXT` (como la herramienta oficial). ASCII, fin de línea CRLF.
+- Primera línea: `<formato>|<RNC informante>|<AAAAMM>|<cantidad de registros>`.
+- Una línea por comprobante, campos separados por `|`, importes con punto decimal y dos decimales, fechas `AAAAMMDD`.
+  Los campos opcionales sin valor quedan vacíos; los obligatorios de monto se escriben aunque sean `0.00`.
+- Es mensual: solo se genera con un período de un mes. Límites: 606 = 10 000, 607 = 65 000, 608 = 4 999 registros.
 
-## Por qué sigue siendo preliminar
+### 606 (23 campos)
+RNC/cédula · tipo id (1 RNC, 2 cédula) · tipo de bienes y servicios (01-11) · NCF · NCF modificado · fecha comprobante ·
+fecha pago · monto servicios · monto bienes · total facturado · ITBIS facturado · ITBIS retenido · ITBIS sujeto a
+proporcionalidad (Art. 349) · ITBIS llevado al costo · ITBIS por adelantar (= facturado − al costo) · ITBIS percibido ·
+tipo de retención ISR (01-09) · monto retención renta · ISR percibido · ISC · otros impuestos/tasas · propina legal ·
+forma de pago (01-07).
 
-No se ha recibido ni se ha podido consultar (este proyecto no inventa formatos) la especificación vigente de la DGII. Faltan, como mínimo, estos campos que el formato oficial exige y que hoy no se capturan o no se mapean:
+Reglas que se validan: NCF de 11, 13 (e-CF) o 19 posiciones; RNC/cédula obligatorio (en B13/B17/E43/E47 se usa el del
+informante); tipo de bienes y forma de pago obligatorios; con ITBIS o ISR retenido, fecha de pago obligatoria; tipo y
+monto de retención ISR van juntos; notas de crédito/débito (B03/B04/E33/E34) con NCF modificado y montos en positivo;
+NCF + RNC repetidos en el mes.
 
-- **606:** tipo de identificación, tipo de bienes y servicios comprados, NCF modificado, fecha de pago, forma de pago, retenciones de ITBIS/ISR por tipo.
-- **607:** tipo de identificación, tipo de ingreso, NCF modificado, retenciones por tipo, montos por forma de cobro.
+### 607 (23 campos)
+RNC/cédula · tipo id · NCF · NCF modificado · tipo de ingreso (01-06) · fecha comprobante · fecha de retención ·
+monto facturado · ITBIS facturado · ITBIS retenido por terceros · ITBIS percibido · retención renta por terceros ·
+ISR percibido · ISC · otros impuestos/tasas · propina legal · efectivo · cheque/transferencia/depósito ·
+tarjeta · venta a crédito · bonos o certificados de regalo · permuta · otras formas de ventas.
 
-## Qué se endureció en la Fase 6
+Reglas: tipo de ingreso obligatorio; B01/E31 con RNC del cliente; con retenciones, fecha de retención; las formas de
+cobro deben sumar el total de la factura (con impuestos).
 
-- Neutralización de «inyección de fórmulas» (valores que empiezan por `= + - @` se prefijan con `'`).
-- La comprobación (`/taxes/{606|607}/check`) devuelve ahora **totales de lo incluido y de lo omitido**, para conciliar con el resumen de impuestos: lo omitido nunca desaparece sin aviso.
-- Pruebas de columnas, codificación, totales y conciliación (`tests/integration/test_phase6_exports.py`).
+### 608 (3 campos)
+NCF anulado · fecha del comprobante · tipo de anulación (01-10).
 
-## Cómo pasar de preliminar a oficial (pendiente de ti)
-
-1. Obtén de la DGII la **norma y el formato técnico vigentes** de los formatos 606 y 607 (Formato de Envío de Datos) y entrégalos al proyecto.
-2. Definir qué campos nuevos se capturan en ventas/compras/gastos (p. ej. tipo de bienes y servicios) y su migración; ninguno se inventará.
-3. Reemplazar `HEADERS`/`MISSING_OFFICIAL_FIELDS` en `app/services/exports/dgii.py` por la especificación y añadir pruebas con el archivo de ejemplo/validador de la DGII.
-4. Validar con un archivo real en la Oficina Virtual (o con un contador) **antes** de quitar la etiqueta preliminar.
-5. Hasta entonces, el contador debe revisar y completar los datos antes de cualquier presentación. Esta aplicación no presenta declaraciones.
+## Dónde vive en el código
+- Catálogos: `app/services/exports/dgii_catalogs.py` (y su copia para la interfaz `app/static/js/core/dgii.js`; una
+  prueba comprueba que coinciden).
+- Validación y TXT: `app/services/exports/dgii.py`. Excel: `dgii_excel.py`. Importación: `dgii_import.py`.
+- Pruebas: `tests/integration/test_dgii_formats.py` (incluye una prueba opcional con el control real de la oficina:
+  `PHR_REAL_606_XLSM=<ruta> PHR_REAL_606_PASSWORD=<clave> pytest -k real`).

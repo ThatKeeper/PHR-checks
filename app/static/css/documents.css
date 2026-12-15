@@ -61,7 +61,7 @@ dialog.dialog--preview[open] { display: flex; }
 .chip { padding: 4px 10px; border-radius: 999px; background: var(--surface-raised); border: 1px solid var(--rule); font-size: var(--fs-sm); }
 .crop { position: relative; display: inline-block; max-width: 100%; margin: 4px auto 12px; line-height: 0; }
 .crop__img { max-width: 100%; max-height: 52vh; display: block; }
-.crop__shade { position: absolute; background: rgba(24, 34, 29, 0.6); pointer-events: none; }
+.crop__shade { position: absolute; background: rgba(14, 24, 41, 0.6); pointer-events: none; }
 .crop__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
 .crop__field { display: grid; grid-template-columns: 80px 1fr 44px; align-items: center; gap: 8px; font-size: 13.5px; }
 .crop__field input[type='range'] { width: 100%; accent-color: var(--primary-hover); min-height: var(--tap); }

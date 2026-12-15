@@ -1,9 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Instalador de PHR Contable
+title Instalador de PHR Consultas
 echo ============================================================
-echo   PHR Contable - instalacion del servidor local
+echo   PHR Consultas - instalacion del servidor local
 echo ============================================================
 echo.
 echo Como se conectaran los dispositivos a este servidor?

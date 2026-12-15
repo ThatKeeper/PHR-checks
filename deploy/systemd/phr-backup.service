@@ -1,5 +1,5 @@
 [Unit]
-Description=PHR Contable - copia de seguridad cifrada
+Description=PHR Consultas - copia de seguridad cifrada
 Requires=docker.service
 After=docker.service
 

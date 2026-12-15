@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, computed_field
 
@@ -9,6 +9,7 @@ from app.schemas.common import In, Money, NonNegMoney, Out, Rate, Warning_
 
 Treatment = Literal["rate", "exempt", "manual"]
 TxType = Literal["sale", "purchase", "expense"]
+Code = Annotated[str | None, Field(pattern=r"^\d{2}$")]
 
 
 class TransactionIn(In):
@@ -24,6 +25,30 @@ class TransactionIn(In):
     exempt_amount: NonNegMoney = Decimal("0.00")
     withheld_amount: NonNegMoney = Decimal("0.00")
     notes: str | None = Field(None, max_length=2000)
+    # Formatos DGII (v1.6). Los códigos se validan contra los catálogos oficiales en el servidor.
+    purchase_class: Code = None
+    income_type: Code = None
+    payment_method: Code = None
+    modified_ncf: str | None = Field(None, max_length=30)
+    payment_date: date | None = None
+    services_amount: NonNegMoney | None = None
+    itbis_withheld: NonNegMoney | None = None
+    itbis_proportional: NonNegMoney | None = None
+    itbis_to_cost: NonNegMoney | None = None
+    itbis_perceived: NonNegMoney | None = None
+    isr_withholding_type: Code = None
+    isr_withheld: NonNegMoney | None = None
+    isr_perceived: NonNegMoney | None = None
+    selective_tax: NonNegMoney | None = None
+    other_taxes: NonNegMoney | None = None
+    legal_tip: NonNegMoney | None = None
+    paid_cash: NonNegMoney | None = None
+    paid_bank: NonNegMoney | None = None
+    paid_card: NonNegMoney | None = None
+    paid_credit: NonNegMoney | None = None
+    paid_gift: NonNegMoney | None = None
+    paid_barter: NonNegMoney | None = None
+    paid_other: NonNegMoney | None = None
 
 
 class TransactionUpdate(In):
@@ -38,6 +63,30 @@ class TransactionUpdate(In):
     exempt_amount: NonNegMoney | None = None
     withheld_amount: NonNegMoney | None = None
     notes: str | None = Field(None, max_length=2000)
+    # Formatos DGII (v1.6). Los códigos se validan contra los catálogos oficiales en el servidor.
+    purchase_class: Code = None
+    income_type: Code = None
+    payment_method: Code = None
+    modified_ncf: str | None = Field(None, max_length=30)
+    payment_date: date | None = None
+    services_amount: NonNegMoney | None = None
+    itbis_withheld: NonNegMoney | None = None
+    itbis_proportional: NonNegMoney | None = None
+    itbis_to_cost: NonNegMoney | None = None
+    itbis_perceived: NonNegMoney | None = None
+    isr_withholding_type: Code = None
+    isr_withheld: NonNegMoney | None = None
+    isr_perceived: NonNegMoney | None = None
+    selective_tax: NonNegMoney | None = None
+    other_taxes: NonNegMoney | None = None
+    legal_tip: NonNegMoney | None = None
+    paid_cash: NonNegMoney | None = None
+    paid_bank: NonNegMoney | None = None
+    paid_card: NonNegMoney | None = None
+    paid_credit: NonNegMoney | None = None
+    paid_gift: NonNegMoney | None = None
+    paid_barter: NonNegMoney | None = None
+    paid_other: NonNegMoney | None = None
 
 
 class TransactionOut(Out):
@@ -54,6 +103,29 @@ class TransactionOut(Out):
     withheld_amount: Decimal
     total_amount: Decimal
     notes: str | None
+    purchase_class: str | None
+    income_type: str | None
+    payment_method: str | None
+    modified_ncf: str | None
+    payment_date: date | None
+    services_amount: Decimal
+    itbis_withheld: Decimal
+    itbis_proportional: Decimal
+    itbis_to_cost: Decimal
+    itbis_perceived: Decimal
+    isr_withholding_type: str | None
+    isr_withheld: Decimal
+    isr_perceived: Decimal
+    selective_tax: Decimal
+    other_taxes: Decimal
+    legal_tip: Decimal
+    paid_cash: Decimal
+    paid_bank: Decimal
+    paid_card: Decimal
+    paid_credit: Decimal
+    paid_gift: Decimal
+    paid_barter: Decimal
+    paid_other: Decimal
     created_at: datetime
     updated_at: datetime
 

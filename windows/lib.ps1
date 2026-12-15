@@ -1,4 +1,4 @@
-﻿# PHR Contable - funciones compartidas (instalador y comandos del dia a dia).
+﻿# PHR Consultas - funciones compartidas (instalador y comandos del dia a dia).
 # Este archivo se guarda como UTF-8 CON BOM para que Windows PowerShell 5.1 lea bien los acentos.
 
 $ErrorActionPreference = 'Continue'   # los comandos nativos (docker) escriben a stderr; se comprueba $LASTEXITCODE a mano
@@ -6,10 +6,25 @@ $script:AppDir  = Split-Path -Parent $PSScriptRoot        # carpeta de instalaci
 $script:EnvPath = Join-Path $script:AppDir '.env'
 $script:StatePath = Join-Path $script:AppDir '.install-state.json'
 $script:LogDir  = Join-Path $script:AppDir 'logs'
-$script:TaskResume = 'PHR-Contable-Continuar-Instalacion'
-$script:TaskBackup = 'PHR-Contable-Respaldo-Diario'
-$script:TaskIp     = 'PHR-Contable-Revisar-IP'
-$script:FirewallRule = 'PHR Contable (HTTP/HTTPS)'
+$script:TaskResume = 'PHR-Consultas-Continuar-Instalacion'
+$script:TaskBackup = 'PHR-Consultas-Respaldo-Diario'
+$script:TaskIp     = 'PHR-Consultas-Revisar-IP'
+$script:FirewallRule = 'PHR Consultas (HTTP/HTTPS)'
+# Nombres de la v1.5 y anteriores («PHR Contable»): se quitan al instalar o actualizar para no duplicar tareas ni accesos.
+$script:LegacyTasks = @('PHR-Contable-Continuar-Instalacion', 'PHR-Contable-Respaldo-Diario', 'PHR-Contable-Revisar-IP')
+$script:LegacyFirewallRule = 'PHR Contable (HTTP/HTTPS)'
+
+function Remove-LegacyNames {
+    # Tareas programadas, regla del cortafuegos y accesos directos con el nombre anterior. Sin permisos de
+    # administrador solo se quitan los accesos directos del usuario (el resto lo limpia el instalador).
+    foreach ($t in $script:LegacyTasks) { Remove-ScheduledTaskSafe $t }
+    Remove-NetFirewallRule -DisplayName $script:LegacyFirewallRule -ErrorAction SilentlyContinue
+    $desk = [Environment]::GetFolderPath('Desktop'); $menu = Join-Path ([Environment]::GetFolderPath('Programs')) ''
+    foreach ($dir in @($desk, $menu, [Environment]::GetFolderPath('CommonDesktopDirectory'), [Environment]::GetFolderPath('CommonPrograms'))) {
+        if (-not $dir) { continue }
+        Get-ChildItem -Path $dir -Filter 'PHR Contable*.lnk' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+}
 
 # ----------------------------------------------------------------------------------------------- mensajes
 # Modo "ventana" (setup.exe): todo lo que se escribe con Write-Host se copia, en ANSI, a $script:GuiLog para que el asistente
@@ -243,19 +258,19 @@ function Get-AppVersion {
 }
 
 function New-AppShortcuts {
-    # "PHR Contable" (escritorio): abre la aplicación, arrancando todo si hace falta, sin ventanas.
-    # "PHR Contable - Panel" (menú Inicio): todas las opciones del día a día (copias, actualizar, celulares...).
+    # "PHR Consultas" (escritorio): abre la aplicación, arrancando todo si hace falta, sin ventanas.
+    # "PHR Consultas - Panel" (menú Inicio): todas las opciones del día a día (copias, actualizar, celulares...).
     try {
         $sh = New-Object -ComObject WScript.Shell
         $ico = Join-Path $script:AppDir 'windows\phr.ico'
         $phr = Join-Path $script:AppDir 'windows\phr.ps1'
         $desk = [Environment]::GetFolderPath('Desktop')
-        $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'PHR Contable'
+        $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'PHR Consultas'
         New-Item -ItemType Directory -Path $menu -Force | Out-Null
         foreach ($target in @(
-                @{ Path = (Join-Path $desk 'PHR Contable.lnk'); Args = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$phr`" abrir"; Style = 7 },
-                @{ Path = (Join-Path $menu 'PHR Contable.lnk'); Args = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$phr`" abrir"; Style = 7 },
-                @{ Path = (Join-Path $menu 'PHR Contable - Panel.lnk'); Args = "-NoProfile -ExecutionPolicy Bypass -File `"$phr`" menu"; Style = 1 })) {
+                @{ Path = (Join-Path $desk 'PHR Consultas.lnk'); Args = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$phr`" abrir"; Style = 7 },
+                @{ Path = (Join-Path $menu 'PHR Consultas.lnk'); Args = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$phr`" abrir"; Style = 7 },
+                @{ Path = (Join-Path $menu 'PHR Consultas - Panel.lnk'); Args = "-NoProfile -ExecutionPolicy Bypass -File `"$phr`" menu"; Style = 1 })) {
             $lnk = $sh.CreateShortcut($target.Path)
             $lnk.TargetPath = 'powershell.exe'
             $lnk.Arguments = $target.Args
@@ -515,21 +530,21 @@ function New-MobileConfig([string]$CertFile, [string]$OutFile) {
   <key>PayloadContent</key>
   <array>
     <dict>
-      <key>PayloadCertificateFileName</key><string>PHR-Contable-CA.cer</string>
+      <key>PayloadCertificateFileName</key><string>PHR-Consultas-CA.cer</string>
       <key>PayloadContent</key>
       <data>
 $b64
       </data>
-      <key>PayloadDescription</key><string>Certificado raiz de PHR Contable (servidor local)</string>
-      <key>PayloadDisplayName</key><string>PHR Contable - Autoridad local</string>
+      <key>PayloadDescription</key><string>Certificado raiz de PHR Consultas (servidor local)</string>
+      <key>PayloadDisplayName</key><string>PHR Consultas - Autoridad local</string>
       <key>PayloadIdentifier</key><string>com.phrcontable.local.ca</string>
       <key>PayloadType</key><string>com.apple.security.root</string>
       <key>PayloadUUID</key><string>$u1</string>
       <key>PayloadVersion</key><integer>1</integer>
     </dict>
   </array>
-  <key>PayloadDescription</key><string>Permite que este dispositivo confie en el servidor local de PHR Contable.</string>
-  <key>PayloadDisplayName</key><string>PHR Contable</string>
+  <key>PayloadDescription</key><string>Permite que este dispositivo confie en el servidor local de PHR Consultas.</string>
+  <key>PayloadDisplayName</key><string>PHR Consultas</string>
   <key>PayloadIdentifier</key><string>com.phrcontable.local</string>
   <key>PayloadRemovalDisallowed</key><false/>
   <key>PayloadType</key><string>Configuration</string>
@@ -545,7 +560,7 @@ function Sync-Certificate([string]$AppUrl) {
     # Vuelve a tomar el certificado raíz que Caddy usa AHORA, lo instala en este PC y regenera la página y el perfil del celular.
     $dir = Join-Path $script:AppDir 'certificado'
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
-    $root = Join-Path $dir 'PHR-Contable-CA.crt'
+    $root = Join-Path $dir 'PHR-Consultas-CA.crt'
     $tmp = Join-Path $dir 'nuevo.crt'
     Remove-Item -Path $tmp -Force -ErrorAction SilentlyContinue
     if (-not (Export-CaddyRoot $tmp 120)) { return $null }
@@ -556,7 +571,7 @@ function Sync-Certificate([string]$AppUrl) {
     try { $thumb = (Import-Certificate -FilePath $root -CertStoreLocation 'Cert:\LocalMachine\Root' -ErrorAction Stop).Thumbprint }
     catch { Write-Warn2 'No se pudo instalar el certificado en este PC (ejecuta como administrador).' }
     $fp = Update-CertificatePage $root $AppUrl
-    New-MobileConfig $root (Join-Path $script:AppDir 'deploy\lan\PHR-Contable.mobileconfig')
+    New-MobileConfig $root (Join-Path $script:AppDir 'deploy\lan\PHR-Consultas.mobileconfig')
     return @{ Fingerprint = $fp; Changed = $changed; Thumbprint = $thumb; RootFile = $root }
 }
 

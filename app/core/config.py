@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     registration_enabled: bool = True
     registration_approver_email: str = ""   # vacío = el correo del propietario
     registration_token_days: int = 7        # validez del enlace de aprobación
-    # Dirección pública para los enlaces de los correos (p. ej. https://phr-contable.vercel.app). Vacía = la de la petición.
+    # Dirección pública para los enlaces de los correos (p. ej. https://phr-consultas.vercel.app). Vacía = la de la petición.
     app_public_url: str = ""
 
     # ---------------------------------------------------------------- Google Drive (documentos y copias de seguridad)
@@ -77,6 +77,20 @@ class Settings(BaseSettings):
     backup_keep: int = 14            # copias que se conservan en Drive (las más antiguas se borran)
     # Vercel Cron envía «Authorization: Bearer CRON_SECRET» a la copia diaria (vercel.json)
     cron_secret: str = ""
+
+    # ---------------------------------------------------------------- pasarela Vercel (v1.6)
+    # La app y la base de datos viven en TU PC. Vercel solo da la dirección pública con HTTPS y reenvía cada petición
+    # (por un túnel de Tailscale Funnel) a esta PC. Vercel no guarda datos. Ver docs/pasarela-vercel.md
+    # La app completa NO debe correr en Vercel con una base de datos en la nube (los datos de los clientes se quedan en
+    # la PC). Si aun así se despliega allí, solo funciona con ALLOW_CLOUD_DATABASE=true; si no, muestra cómo arreglarlo.
+    allow_cloud_database: bool = False
+    # Misma clave que PHR_GATEWAY_SECRET en el proyecto de Vercel (mín. 32 caracteres). Vacía = sin pasarela.
+    gateway_secret: str = ""
+    # Direcciones del túnel (p. ej. "mi-pc.tail1234.ts.net") por las que SOLO se entra a través de Vercel:
+    # si alguien abre el túnel directamente, sin la clave de la pasarela, recibe 403.
+    gateway_only_hosts: str = ""
+    # Copia diaria en Google Drive hecha por esta PC (hora local, 0-23). -1 la desactiva.
+    drive_backup_hour: int = 2
 
     # ---------------------------------------------------------------- correo saliente (SMTP)
     # Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_USER=tu@gmail.com, SMTP_PASSWORD=<contraseña de aplicación>
@@ -125,6 +139,10 @@ class Settings(BaseSettings):
         return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
 
     @property
+    def gateway_only_hosts_list(self) -> list[str]:
+        return [h.strip().lower() for h in self.gateway_only_hosts.replace(",", " ").split() if h.strip()]
+
+    @property
     def is_production(self) -> bool:
         return self.app_env == "production"
 
@@ -145,6 +163,12 @@ class Settings(BaseSettings):
             raise ValueError("En producción ALLOWED_ORIGINS solo puede contener orígenes https://.")
         if self.storage_backend not in ("auto", "file", "database"):
             raise ValueError('STORAGE_BACKEND debe ser "auto", "file" o "database".')
+        if self.gateway_secret and len(self.gateway_secret) < MIN_SECRET_LENGTH:
+            raise ValueError("GATEWAY_SECRET debe tener al menos 32 caracteres (la misma clave que PHR_GATEWAY_SECRET en Vercel).")
+        if self.gateway_only_hosts_list and not self.gateway_secret:
+            raise ValueError("GATEWAY_ONLY_HOSTS necesita GATEWAY_SECRET.")
+        if not -1 <= self.drive_backup_hour <= 23:
+            raise ValueError("DRIVE_BACKUP_HOUR debe estar entre 0 y 23 (o -1 para desactivarla).")
         if self.session_idle_minutes < 1 or self.session_max_days < 1:
             raise ValueError("Los tiempos de sesión deben ser mayores que cero.")
         return self

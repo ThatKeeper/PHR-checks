@@ -3,7 +3,7 @@
 const KEY = 'phr.theme';
 const DENSITY_KEY = 'phr.density';
 const media = window.matchMedia('(prefers-color-scheme: dark)');
-export const THEME_LABELS = { system: 'Igual que el sistema', light: 'Claro (papel)', dark: 'Oscuro (noche)' };
+export const THEME_LABELS = { system: 'Igual que el sistema', light: 'Claro (día)', dark: 'Oscuro (noche)' };
 export const DENSITY_LABELS = { comfortable: 'Cómoda', compact: 'Compacta' };
 
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; } };
@@ -17,7 +17,7 @@ function apply(pref) {
   const root = document.documentElement;
   root.classList.add('theme-switching');
   root.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0A0E16' : '#EEF2EC');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0A0F18' : '#F3F5F8');
   setTimeout(() => root.classList.remove('theme-switching'), 350);
   window.dispatchEvent(new CustomEvent('phr:theme', { detail: { pref, dark } }));
 }

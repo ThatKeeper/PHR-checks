@@ -29,7 +29,11 @@ class AuthContext:
 
 def get_client_ip(request: Request) -> str | None:
     from app.core.config import get_settings
+    from app.core.gateway import gateway_client_ip
 
+    forwarded = gateway_client_ip(request)   # solo si la petición trae la clave de la pasarela
+    if forwarded:
+        return forwarded
     if get_settings().serverless:
         # En Vercel la conexión llega desde su proxy; Vercel reescribe X-Real-IP con la IP real (el navegador no la controla).
         real = request.headers.get("x-real-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
@@ -48,6 +52,11 @@ def verify_origin(request: Request) -> None:
     origin = origin.rstrip("/")
     host = request.headers.get("host", "")
     own_origins = {f"http://{host}", f"https://{host}"}
+    from app.core.gateway import public_host
+
+    gateway_host = public_host(request)
+    if gateway_host:
+        own_origins.add(f"https://{gateway_host}")
     if origin in get_settings().allowed_origins_list or origin in own_origins:
         return
     raise Forbidden("Origen no permitido.")

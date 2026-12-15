@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#EEF2EC">
+  <meta name="theme-color" content="#F3F5F8">
   <meta name="referrer" content="no-referrer">
   <title>Revisar solicitud · {{ app_name }}</title>
   {% include "_head.html" %}
@@ -16,7 +16,7 @@
       <div class="login__card">
         <div class="login__brand-compact login__brand-compact--always">
           <span class="brand-mark">{% include "_logo.svg" %}</span>
-          <span class="ledger__brand">{{ app_name }}</span>
+          <span class="login__brand-name">{{ app_name }}</span>
         </div>
         <div class="login__head">
           <h1 id="apr-title" class="login__title">Solicitud de acceso</h1>
@@ -33,7 +33,7 @@
           <button class="btn btn--secondary btn--lg" id="apr-reject" type="button"><span>Rechazar</span></button>
           <button class="btn btn--primary btn--lg" id="apr-approve" type="button"><span>Aprobar acceso</span></button>
         </div>
-        <div class="login__meta"><a href="/login">Ir a PHR Contable</a><span>Versión {{ version }}</span></div>
+        <div class="login__meta"><a href="/login">Ir a PHR Consultas</a><span>Versión {{ version }}</span></div>
       </div>
     </section>
   </main>

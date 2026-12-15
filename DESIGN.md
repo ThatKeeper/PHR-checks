@@ -1,27 +1,34 @@
-# PHR Contable — sistema de diseño "Libro mayor" (v1.4)
+# PHR Consultas — sistema de diseño "Acero y tinta" (v1.6)
 
 ## Para quién y para qué
-Un contador que lleva la contabilidad de varias empresas dominicanas (RD$, ITBIS, NCF, formatos 606/607 de la DGII),
-en su propio servidor local. Trabaja casi todo el día en el PC y usa el celular sobre todo para escanear comprobantes.
-Modo de la interfaz: **operar** (completar tareas). Por eso la ambición está en la precisión y la legibilidad de las
-cifras, no en la decoración.
+Un contador que lleva la contabilidad de varias empresas dominicanas (RD$, ITBIS, NCF, formatos 606/607/608 de la DGII).
+Los datos viven en la computadora de la oficina; se entra desde ahí, desde la red local o por la dirección de Vercel.
+Trabaja casi todo el día en el PC y usa el celular sobre todo para escanear comprobantes.
+Modo de la interfaz: **operar** (completar tareas). La ambición está en la precisión y la legibilidad de las cifras.
 
 ## Idea
-El mundo visual de la papelería contable, llevado a una herramienta moderna:
-papel verde de libro mayor, reglas verdes, tinta azul-negra y **tinta roja para los negativos** ("números rojos").
+La identidad sale de dos piezas reales de la oficina: el **monograma PHR** (azul `#1E5290`) y la **fachada**
+(vidrio, acero, letras de metal sobre gris frío). Superficies neutras frías, una sola tinta azul para la acción,
+rojo solo para negativos y peligro. Sustituye al sistema «Libro mayor» (papel verde) de la v1.2–1.5.
+
+## Marca
+- Monograma vectorizado del logotipo oficial: `app/templates/_logo.svg` (toma `currentColor`), `app/static/images/logo.svg`
+  (azul), `logo-white.svg`, y para la web `logo.png` / `logo.webp` (1024 px, fondo transparente).
+- Ícono de la app y favicon: monograma blanco sobre el cuadro azul (`favicon.svg`, `icon-*.png`).
+- En la interfaz, `.brand-mark` es el monograma blanco sobre `--primary-solid`; sobre la foto, `.brand-mark--glass`.
 
 ## Color (tokens en `app/static/css/tokens.css`)
-| Nombre | Claro (papel) | Oscuro (noche) | Uso |
+| Nombre | Claro (día) | Oscuro (noche) | Uso |
 |---|---|---|---|
-| Papel | `#EEF2EC` | `#0A0E16` (negro azulado) | fondo |
-| Hoja | `#FBFCFA` | `#111724` | paneles, campos |
-| Regla | `#C9D6CB` / `#DDE6DE` | `#2A3348` / `#1E2638` | bordes y divisiones |
-| Tinta | `#18221D` | `#E6EAF3` | texto |
-| Tinta azul | `#1F3D8C` | `#9DB4F2` | acciones, enlaces, selección |
-| Tinta roja | `#B3261E` | `#F08A80` | negativos, peligro, margen del papel |
+| Fondo | `#F3F5F8` | `#0A0F18` | fondo |
+| Hoja | `#FFFFFF` | `#111826` | paneles, campos |
+| Regla | `#CDD5E0` / `#E1E6ED` | `#2A3449` / `#1E273A` | bordes y divisiones |
+| Tinta | `#14233C` | `#E6EBF4` | texto |
+| Azul PHR | `#1E5290` | `#8FB2E8` (sólido `#2F67B8`) | acciones, enlaces, selección, regla de marca |
+| Rojo | `#B3261E` | `#F08A80` | negativos y peligro |
 
-Todos los pares de texto/fondo cumplen WCAG AA (mínimo 4.6:1). El color nunca es la única señal:
-los negativos llevan siempre el signo «−» y los estados llevan texto e icono.
+Todos los pares de texto/fondo cumplen WCAG AA (texto atenuado 5.0:1 en el peor caso; azul sobre blanco 7.9:1).
+El color nunca es la única señal: los negativos llevan siempre el signo «−» y los estados llevan texto e icono.
 
 ## Tipografía
 - **Source Serif 4** (variable, eje óptico): títulos de página y **cifras de dinero** importantes (indicadores, totales,
@@ -34,14 +41,20 @@ los negativos llevan siempre el signo «−» y los estados llevan texto e icono
 ## Forma y estructura
 - El radio crece con la jerarquía: controles 5–7 px, paneles 10 px, diálogos 14 px.
 - Elevación con reglas, no con sombras; solo diálogos, menús y avisos flotantes llevan sombra.
-- **Indicadores del dashboard**: una sola hoja con ocho casillas separadas por reglas y el margen rojo del papel.
-- **Tablas**: columnas de libro mayor; importes a la derecha; negativos en tinta roja.
+- **Indicadores del dashboard**: una sola hoja con ocho casillas separadas por reglas y la regla azul de la marca.
+- **Tablas**: columnas contables; importes a la derecha; negativos en rojo.
 - **Estados financieros**: regla simple sobre el total y **doble regla** debajo, como en contabilidad.
-- **Inicio de sesión**: el texto se asienta sobre las reglas reales de una hoja rayada con doble margen rojo.
+- **Inicio de sesión**: pantalla partida. Una mitad es la foto de la fachada (WebP 960/1600 con respaldo JPG) con la
+  marca arriba y la frase en la franja inferior libre (el letrero queda limpio); la otra mitad, el formulario.
+  Un enlace discreto al pie, «Intercambiar lados», cambia la foto de lado (se recuerda en el navegador,
+  `html[data-login-side]`, aplicado antes de pintar). En el celular la foto es una franja arriba (o abajo) solo con la marca.
+- **Formularios largos** (compras, gastos, ventas): secciones con título en versalitas pequeñas
+  (Comprobante · Montos · Formato 606/607 · Retenciones · Otros impuestos).
 
 ## Movimiento
 - Un único momento orquestado: al llegar al dashboard las cifras cuentan y los gráficos se trazan (una vez).
-- En el inicio de sesión, los renglones se "escriben" de izquierda a derecha.
+- En el inicio de sesión, la foto se asienta (aparece con un leve acercamiento inverso) y la frase sube; al
+  intercambiar los lados, View Transition de 320 ms.
 - El resto del movimiento solo responde a acciones (abrir diálogos, menús, cajón lateral, avisos).
 - Cambio de sección: la vista anterior se desvanece y la nueva se asienta con un leve ascenso (View Transitions; sin
   soporte, solo la entrada). El menú lateral y el encabezado no se mueven.
@@ -54,6 +67,8 @@ los negativos llevan siempre el signo «−» y los estados llevan texto e icono
 - `?`: atajos · `g` + letra: ir a una sección · `n`: nuevo registro · `Ctrl Enter`: guardar un formulario.
 - Campos de importe: debajo se repite la cifra formateada (RD$) para detectar un cero de más.
 - Sin conexión: franja visible con texto y botón de reintento; aviso al recuperarla.
+- RNC/cédula: al escribir uno conocido se completa el nombre desde el directorio de contribuyentes; al escribir el
+  nombre se sugieren contribuyentes y se completa su RNC.
 - Celular: barra inferior (Inicio, Escanear, Ventas, Archivo, Más).
 - Preferencias del usuario: tema (sistema, claro, oscuro) y filas cómodas o compactas.
 - Listas desplegables propias (`js/components/select.js`) en lugar de las del navegador: mismo aspecto en todos los
