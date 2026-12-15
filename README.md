@@ -20,8 +20,8 @@ Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detallad
   **Excel de control** con el diseño de la RELACIÓN 606; validación con el motivo de cada comprobante incompleto.
 - **Importar el control en Excel** (`.xlsm`, también con contraseña) y su hoja BD; **directorio de contribuyentes**
   que completa el nombre al escribir el RNC (y acepta el listado de RNC de la DGII).
-- **Tus datos en tu PC:** Vercel pasa a ser solo una **pasarela** (dirección pública con HTTPS) que reenvía por un
-  túnel cifrado a la computadora de la oficina. Vercel no guarda datos. Ver [`docs/pasarela-vercel.md`](docs/pasarela-vercel.md).
+- **Opcional, tus datos en tu PC:** Vercel puede pasar a ser solo una **pasarela** que reenvía por un túnel cifrado a
+  la computadora de la oficina. Por ahora la app sigue completa en Vercel. Ver [`docs/pasarela-vercel.md`](docs/pasarela-vercel.md).
 - **Aprobaciones delegables:** el propietario elige qué miembros pueden aprobar solicitudes de acceso; cuenta
   principal phrconsultas@gmail.com (panel → [O]).
 - Copia diaria en Google Drive hecha por la propia PC; las copias de la v1.5 se pueden restaurar en la v1.6.

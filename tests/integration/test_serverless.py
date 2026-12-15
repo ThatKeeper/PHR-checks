@@ -154,19 +154,19 @@ def test_pending_only_database_promotes_bootstrap_account(monkeypatch, client, d
     assert r.status_code == 200 and r.json()["user"]["role"] == "owner"
 
 
-def test_full_app_refuses_to_run_on_vercel_with_a_cloud_database(monkeypatch):
-    """v1.6: los datos de los clientes se quedan en la PC. Si alguien despliega la app completa en Vercel, no arranca."""
+def test_full_app_refuses_to_run_on_vercel_only_when_cloud_database_is_disabled(monkeypatch):
+    """Por defecto la app corre en Vercel como siempre. Con ALLOW_CLOUD_DATABASE=false (modo pasarela) no arranca allí."""
     from fastapi.testclient import TestClient
 
     from app.core.config import get_settings
     from app.main import create_app
 
-    monkeypatch.setenv("VERCEL", "1"); get_settings.cache_clear()
+    monkeypatch.setenv("VERCEL", "1"); monkeypatch.setenv("AUTO_MIGRATE", "false"); get_settings.cache_clear()
     try:
+        assert TestClient(create_app()).get("/api/v1/health").status_code != 503
+        monkeypatch.setenv("ALLOW_CLOUD_DATABASE", "false"); get_settings.cache_clear()
         r = TestClient(create_app()).get("/login")
         assert r.status_code == 503 and "vercel-gateway" in r.text
-        monkeypatch.setenv("ALLOW_CLOUD_DATABASE", "true"); monkeypatch.setenv("AUTO_MIGRATE", "false"); get_settings.cache_clear()
-        assert TestClient(create_app()).get("/api/v1/health").status_code != 503
     finally:
         monkeypatch.delenv("VERCEL"); monkeypatch.delenv("ALLOW_CLOUD_DATABASE", raising=False)
         monkeypatch.delenv("AUTO_MIGRATE", raising=False); get_settings.cache_clear()

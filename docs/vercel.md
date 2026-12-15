@@ -1,8 +1,8 @@
-# PHR Consultas en Vercel (modo anterior, v1.3–1.5)
+# PHR Consultas en Vercel
 
-> **Desde la v1.6 este modo está desactivado:** los datos se quedan en la PC de la oficina y Vercel solo es una
-> pasarela. Sigue [`pasarela-vercel.md`](pasarela-vercel.md) y la guía [`../GUIA-v1.6.md`](../GUIA-v1.6.md).
-> Esta página se conserva como referencia; la app completa solo arranca en Vercel con `ALLOW_CLOUD_DATABASE=true`.
+> **Modo activo.** La app completa corre en Vercel con su base de datos (Neon), igual que en la v1.5.
+> Opcional, para más adelante: llevar los datos a la PC y dejar Vercel solo como pasarela
+> ([`pasarela-vercel.md`](pasarela-vercel.md)).
 
 La aplicación está pensada para un **servidor local** (Docker, ver `README.md`). También puede funcionar en **Vercel**,
 accesible desde Internet con HTTPS. Esta guía explica qué cambia y cómo se despliega.

@@ -1,4 +1,7 @@
-# Pasarela Vercel: dirección pública con HTTPS, datos en la PC de la oficina (v1.6)
+# Pasarela Vercel: dirección pública con HTTPS, datos en la PC de la oficina (v1.6, opcional)
+
+> **Todavía no está activa.** Hoy la app corre completa en Vercel con Neon (ver `vercel.md`). Esta guía es para cuando
+> decidas llevar los datos a la PC. Al hacerlo, además de los pasos de abajo, añade en Vercel `ALLOW_CLOUD_DATABASE=false`.
 
 ## La idea en una línea
 **La aplicación y la base de datos corren en la computadora de la oficina. Vercel solo pone la dirección pública con
@@ -34,7 +37,7 @@ PC de la oficina · Caddy :8099 (solo 127.0.0.1) → app FastAPI → PostgreSQL 
   sigue funcionando como siempre.
 - **Caddy publica la pasarela solo en `127.0.0.1:8099`**: nadie de la red llega a ese puerto; solo Tailscale, en la
   misma PC.
-- **La app completa se niega a arrancar en Vercel** con base de datos en la nube (salvo `ALLOW_CLOUD_DATABASE=true`):
+- **Con `ALLOW_CLOUD_DATABASE=false` la app completa se niega a arrancar en Vercel** con base de datos en la nube:
   si alguien despliega la raíz del repositorio por error, verá cómo arreglarlo en lugar de crear una base en Neon.
 - Los datos sí **pasan** por Vercel en tránsito (cifrados con HTTPS en ambos tramos), pero no se guardan allí.
 

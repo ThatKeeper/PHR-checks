@@ -81,9 +81,10 @@ class Settings(BaseSettings):
     # ---------------------------------------------------------------- pasarela Vercel (v1.6)
     # La app y la base de datos viven en TU PC. Vercel solo da la dirección pública con HTTPS y reenvía cada petición
     # (por un túnel de Tailscale Funnel) a esta PC. Vercel no guarda datos. Ver docs/pasarela-vercel.md
-    # La app completa NO debe correr en Vercel con una base de datos en la nube (los datos de los clientes se quedan en
-    # la PC). Si aun así se despliega allí, solo funciona con ALLOW_CLOUD_DATABASE=true; si no, muestra cómo arreglarlo.
-    allow_cloud_database: bool = False
+    # La app completa puede correr en Vercel con su base de datos en la nube (modo de siempre). Para llevar los datos a
+    # la PC y usar Vercel solo como pasarela (docs/pasarela-vercel.md), pon ALLOW_CLOUD_DATABASE=false en Vercel:
+    # así, si se despliega la app completa por error, se niega a arrancar en lugar de usar la base de la nube.
+    allow_cloud_database: bool = True
     # Misma clave que PHR_GATEWAY_SECRET en el proyecto de Vercel (mín. 32 caracteres). Vacía = sin pasarela.
     gateway_secret: str = ""
     # Direcciones del túnel (p. ej. "mi-pc.tail1234.ts.net") por las que SOLO se entra a través de Vercel:
