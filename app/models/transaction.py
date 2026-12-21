@@ -19,7 +19,8 @@ class Transaction(ClientScopedMixin, TimestampMixin, ArchivableMixin, Base):
     """Ventas, compras y gastos en una sola tabla (`type`).
 
     No se imponen restricciones de signo a los importes base (pueden existir notas de crédito).
-    El NCF NO es único a nivel de base de datos: la detección de duplicados es una validación de servicio.
+    El NCF no se repite con el RNC de quien lo emite: lo exige `check_duplicate_ncf` (no un índice, porque puede haber
+    repetidos anteriores a la v1.7.1 que la persona debe revisar).
     """
 
     __tablename__ = "transactions"

@@ -117,3 +117,24 @@ def test_recent_activity_lists_this_clients_audit(api):
     tx(api, cid, "sale", "2026-01-15", "1000.00", ncf="B0100000001")
     acts = api.get("/dashboard", client_id=cid, **PERIOD).json()["recent_activity"]
     assert {"action": "create", "entity_type": "transaction"}.items() <= {k: acts[0][k] for k in ("action", "entity_type")}.items()
+
+
+def test_top_ten_customers(api):
+    cid = mk_client(api)
+
+    def sell(name, amount, rnc=None, day="2026-02-01", ncf=None):
+        r = api.post("/transactions", json=dict(type="sale", transaction_date=day, third_party_name=name, third_party_rnc=rnc, taxable_amount=amount, ncf=ncf), client_id=cid)
+        assert r.status_code == 201, r.text
+
+    for i in range(11):
+        sell(f"Cliente {i:02}", f"{100 + i}.00")
+    sell("Colmado Uno", "1000.00", "131313131")
+    sell("COLMADO UNO SRL", "500.00", "131313131", day="2026-02-10")                       # mismo RNC, otro nombre
+    sell("colmado  uno", "100.00")                                                          # sin RNC, nombre conocido
+    sell("Colmado Uno", "-300.00", "131313131", ncf="B0400000001", day="2026-02-05")       # nota de crédito: resta
+    sell("Consumidor Final", "9000.00")
+    sell("Fuera", "8000.00", day="2025-12-31")
+    top = api.get("/dashboard", client_id=cid, **PERIOD).json()["top_customers"]
+    assert len(top) == 10 and [c["name"] for c in top[:2]] == ["COLMADO UNO SRL", "Cliente 10"]
+    eq(top[0]["amount"], "1300.00"); assert top[0]["invoices"] == 3 and top[0]["rnc"] == "131313131"
+    assert not {"Consumidor Final", "Fuera", "Cliente 00", "Cliente 01"} & {c["name"] for c in top}

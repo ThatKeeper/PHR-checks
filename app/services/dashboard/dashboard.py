@@ -17,6 +17,8 @@ from app.services.settings import get_tax_settings
 from app.services.stock import result_effects
 
 TOP_EXPENSE_PARTIES = 6
+TOP_CUSTOMERS = 10
+ANONYMOUS = {"consumidor final", "consumidores finales", "cliente final", "cliente contado", "contado"}
 
 
 def _active_assets(db, client_id):
@@ -132,6 +134,34 @@ def _expense_distribution(db, client_id, start, end) -> list[dict]:
     return out
 
 
+def _top_customers(db, client_id, start, end) -> list[dict]:
+    """Los que más compraron en el período: ventas sin ITBIS menos sus notas de crédito. Se agrupan por RNC; sin RNC,
+    por nombre (y se unen al RNC si ese nombre solo tiene uno). «Consumidor final» no es un cliente: no compite."""
+    rows = db.execute(select(Transaction.third_party_rnc, Transaction.third_party_name, Transaction.taxable_amount, Transaction.exempt_amount).where(
+        Transaction.client_id == client_id, Transaction.archived_at.is_(None), Transaction.type == "sale",
+        Transaction.transaction_date >= start, Transaction.transaction_date <= end).order_by(Transaction.transaction_date, Transaction.created_at)).all()
+    fold = lambda name: " ".join(name.split()).casefold()      # noqa: E731
+    known = defaultdict(set)
+    for rnc, name, *_ in rows:
+        if rnc:
+            known[fold(name)].add(rnc)
+    groups: dict[str, dict] = {}
+    total = ZERO
+    for rnc, name, taxable, exempt in rows:
+        amount = D(taxable) + D(exempt)
+        total += amount
+        key = fold(name)
+        if not rnc and key in ANONYMOUS:
+            continue
+        rnc = rnc or (next(iter(known[key])) if len(known[key]) == 1 else None)
+        group = groups.setdefault(rnc or key, {"rnc": rnc, "amount": ZERO, "invoices": 0})
+        group["name"] = name      # el nombre más reciente
+        group["amount"] += amount
+        group["invoices"] += amount > 0
+    ranked = sorted((g for g in groups.values() if g["amount"] > 0), key=lambda g: (-g["amount"], g["name"]))[:TOP_CUSTOMERS]
+    return [{**g, "share_pct": (g["amount"] / total * 100).quantize(Decimal("0.1")) if total > 0 else None} for g in ranked]
+
+
 def _year_comparison(db, client_id, year: int) -> dict:
     rows = db.execute(select(Transaction.transaction_date, Transaction.type, Transaction.taxable_amount, Transaction.exempt_amount).where(
         Transaction.client_id == client_id, Transaction.archived_at.is_(None),
@@ -206,6 +236,7 @@ def build_dashboard(db: Session, client_id: uuid.UUID, date_from: date | None, d
         "monthly": _monthly_series(db, client_id, start, end, granularity, cells),
         "cash": _cash_series(db, client_id, start, end, granularity, cells),
         "expense_distribution": _expense_distribution(db, client_id, start, end),
+        "top_customers": _top_customers(db, client_id, start, end),
         "year_comparison": _year_comparison(db, client_id, end.year),
         "alerts": _alerts(db, client_id, start, end, kpis["kpis"]["profit"]["value"]),
         "recent_documents": recent_documents,

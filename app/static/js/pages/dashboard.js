@@ -154,6 +154,23 @@ function expenseDonut(d) {
   });
 }
 
+function topCustomers(d) {
+  const top = Math.max(...d.top_customers.map((c) => Number(c.amount)), 1);
+  return chartCard({
+    title: 'Los 10 clientes que más compran', subtitle: `${periodText(d)} · ventas sin ITBIS, menos notas de crédito`, wide: true,
+    empty: !d.top_customers.length, emptyText: 'No hay ventas a clientes identificados en este período.',
+    body: h('ol', { class: 'ranking' }, d.top_customers.map((c, i) => {
+      const bar = h('span', { class: 'ranking__bar', 'aria-hidden': 'true' });
+      bar.style.width = `${Math.max(1, (Number(c.amount) / top) * 100)}%`;
+      return h('li', { class: 'ranking__row' }, h('span', { class: 'ranking__n tabular', 'aria-hidden': 'true' }, String(i + 1)),
+        h('div', { class: 'ranking__who' }, h('span', { class: 'ranking__name' }, c.name),
+          h('small', { class: 'cell-sub' }, [c.rnc ? `RNC ${c.rnc}` : 'Sin RNC', `${c.invoices} ${c.invoices === 1 ? 'factura' : 'facturas'}`, c.share_pct === null ? null : `${pct(c.share_pct)} de las ventas`].filter(Boolean).join(' · ')),
+          h('span', { class: 'ranking__track' }, bar)),
+        h('strong', { class: 'ranking__amount tabular' }, money(c.amount)));
+    })),
+  });
+}
+
 function yearComparison(d) {
   const yc = d.year_comparison;
   const metrics = { sales: 'Ventas', purchases: 'Compras', expenses: 'Gastos' };
@@ -264,6 +281,7 @@ export const dashboardPage = withClient((view, { signal }) => {
         h('div', { class: 'dash-main' },
           h('div', { class: 'dash-grid' }, salesPurchasesExpenses(d), profitChart(d), cashChart(d), expenseDonut(d)),
           sidePanels(d)),
+        topCustomers(d),
         comparisonTable(d),
         h('details', { class: 'more-charts' }, h('summary', {}, 'Más gráficos: ITBIS y comparación anual'),
           h('div', { class: 'dash-grid' }, itbisChart(d), yearComparison(d))),

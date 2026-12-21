@@ -62,17 +62,45 @@ def test_update_recomputes_and_changes_treatment(api, cid):
     assert api.patch(f"/transactions/{tx['id']}", json={"third_party_name": None}, client_id=cid).status_code == 422
 
 
-def test_duplicate_ncf_is_a_warning_not_a_block(api, cid):
-    api.post("/transactions", json=SALE, client_id=cid)
-    r = api.post("/transactions", json=SALE, client_id=cid)
-    assert r.status_code == 201
-    assert [w["code"] for w in r.json()["warnings"]] == ["duplicate_ncf"]
-    # En compras el NCF lo emite el proveedor: mismo NCF con otro RNC NO es duplicado
+def test_ncf_cannot_be_repeated_with_the_rnc_of_its_issuer(api, cid):
+    def post(body):
+        return api.post("/transactions", json=body, client_id=cid)
+
+    sale = post(SALE).json()["item"]
+    r = post({**SALE, "third_party_name": "Otro comprador", "third_party_rnc": "141414141"})     # en ventas lo emite el cliente
+    assert r.status_code == 422 and r.json()["error"]["details"][0]["field"] == "ncf"
+    assert api.get("/transactions", type="sale", client_id=cid).json()["total"] == 1
+    # En compras y gastos el NCF lo emite el proveedor: con otro RNC no es repetido
     buy = {**SALE, "type": "purchase", "third_party_rnc": "131313131"}
-    api.post("/transactions", json=buy, client_id=cid)
-    other = api.post("/transactions", json={**buy, "third_party_rnc": "141414141"}, client_id=cid).json()
-    assert other["warnings"] == []
-    assert api.post("/transactions", json=buy, client_id=cid).json()["warnings"]
+    first = post(buy).json()["item"]
+    other = post({**buy, "third_party_rnc": "141414141"})
+    assert other.status_code == 201 and other.json()["warnings"] == []
+    assert post(buy).status_code == 422 and post({**buy, "type": "expense"}).status_code == 422
+    # Sin RNC no se sabe de quién es: avisa, pero dos sin RNC sí son el mismo
+    unknown = post({**buy, "third_party_rnc": None})
+    assert unknown.status_code == 201 and unknown.json()["warnings"][0]["code"] == "duplicate_ncf"
+    assert post({**buy, "third_party_rnc": None}).status_code == 422
+    # Al editar: no se puede convertir en repetido, pero sí cambiar otros datos
+    url = f"/transactions/{other.json()['item']['id']}"
+    assert api.patch(url, json={"third_party_rnc": "131313131"}, client_id=cid).status_code == 422
+    assert api.patch(url, json={"notes": "ok"}, client_id=cid).status_code == 200
+    assert api.patch(f"/transactions/{sale['id']}", json={"ncf": SALE["ncf"], "notes": "ok"}, client_id=cid).status_code == 200
+    # Eliminado el original, el NCF queda libre
+    api.delete(f"/transactions/{first['id']}", client_id=cid)
+    assert post(buy).status_code == 201
+
+
+def test_old_duplicates_can_still_be_edited(api, cid):
+    from app.core.database import SessionLocal
+    from app.models import Transaction
+
+    a = api.post("/transactions", json=SALE, client_id=cid).json()["item"]
+    b = api.post("/transactions", json={**SALE, "ncf": "B0100000777"}, client_id=cid).json()["item"]
+    with SessionLocal() as db:      # repetido guardado antes de esta regla
+        db.query(Transaction).filter(Transaction.ncf == "B0100000777").update({"ncf": a["ncf"]})
+        db.commit()
+    r = api.patch(f"/transactions/{b['id']}", json={"notes": "revisado", "ncf": a["ncf"]}, client_id=cid)
+    assert r.status_code == 200 and r.json()["warnings"][0]["code"] == "duplicate_ncf"
 
 
 def test_list_filters_totals_and_validation(api, cid):

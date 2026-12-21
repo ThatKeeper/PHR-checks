@@ -439,12 +439,12 @@ dialog.dialog--wide { width: min(780px, calc(100vw - 24px)); }
 .form-section__toggle:hover { color: var(--primary-text); }
 .form__summary { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-right: auto; align-items: center; font-size: var(--fs-sm); color: var(--text-secondary); }
 .form__summary strong { color: var(--text-primary); }
-.quick { display: grid; gap: 6px; padding: 16px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--rule-soft); border-radius: var(--radius-lg); }
-.quick__label { font-weight: 600; }
-.quick__row { display: flex; gap: 8px; }
-.quick__input { flex: 1; min-width: 0; }
+.quickadd { display: grid; gap: 6px; padding: 16px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--rule-soft); border-radius: var(--radius-lg); }
+.quickadd__label { font-weight: 600; }
+.quickadd__row { display: flex; gap: 8px; }
+.quickadd__input { flex: 1; min-width: 0; }
 @media (max-width: 599px) {
-  .quick__row { flex-direction: column; }
+  .quickadd__row { flex-direction: column; }
   .form__summary { flex-basis: 100%; }
   .dialog__actions--flush { gap: 8px; }
   .dialog__actions--flush .btn { flex: 1 1 auto; padding-inline: 10px; }

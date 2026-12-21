@@ -81,8 +81,8 @@ def _stock_warnings(messages: list[str]) -> list[Warning_]:
     return [Warning_(code="stock", message=m) for m in messages]
 
 
-def _warnings(db, client_id, *, type_, ncf, rnc, exclude_id=None) -> list[Warning_]:
-    dup = svc.find_duplicate_ncf(db, client_id, type_=type_, ncf=ncf, third_party_rnc=rnc, exclude_id=exclude_id)
+def _warnings(db, client_id, *, type_, ncf, rnc, exclude_id=None, block=True) -> list[Warning_]:
+    dup = svc.check_duplicate_ncf(db, client_id, type_=type_, ncf=ncf, third_party_rnc=rnc, exclude_id=exclude_id, block=block)
     if not dup:
         return []
     return [Warning_(code="duplicate_ncf", existing_id=dup.id,
@@ -137,6 +137,7 @@ def update_transaction(
     warnings = _warnings(
         db, ctx.client_id, type_=current.type, ncf=stored.get("ncf", current.ncf),
         rnc=stored.get("third_party_rnc", current.third_party_rnc), exclude_id=current.id,
+        block=any(k in stored and stored[k] != getattr(current, k) for k in ("ncf", "third_party_rnc")),
     )
     notes: list[str] = []
     # El kardex se rehace si cambian las líneas, la fecha, el NCF (una nota de crédito invierte el movimiento) o el tercero

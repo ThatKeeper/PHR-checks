@@ -114,6 +114,8 @@ El **ITBIS y el total los calcula la aplicación al guardar** (no se escriben a 
 
 Cada tabla muestra abajo los totales del período y tiene búsqueda por NCF o nombre. Los tres botones de cada fila permiten **editar**, **archivar** o **eliminar**.
 
+> **NCF sin repetir:** no se puede guardar dos veces el mismo NCF con el RNC de quien lo emite. En ventas lo emites tú, así que no se repite nunca; en compras y gastos, el mismo NCF de otro proveedor sí se admite.
+
 ### 3.3 Inventario
 
 **Contabilidad → Inventario → Nuevo artículo.** Código (único entre los artículos activos del cliente), nombre, existencia, costo unitario y precio de venta. El valor de cada artículo es **existencia × costo**.

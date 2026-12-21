@@ -139,3 +139,14 @@
 .plain-list__meta { color: var(--text-muted); font-size: var(--fs-xs); width: 100%; font-variant-numeric: tabular-nums; }
 
 @media print { .dash-main, .dash-grid { display: block; } .kpis { break-inside: avoid; } .chart__tip, .welcome__quick { display: none; } }
+
+/* ---------- Clientes que más compran ---------- */
+.ranking { display: grid; margin: 0; padding: 0; list-style: none; }
+.ranking__row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule-soft); }
+.ranking__row:last-child { border-bottom: 0; }
+.ranking__n { color: var(--text-muted); text-align: right; }
+.ranking__who { min-width: 0; }
+.ranking__name { font-weight: 550; overflow-wrap: anywhere; }
+.ranking__amount { min-width: 118px; text-align: right; }
+.ranking__track { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: var(--surface-hover); overflow: hidden; }
+.ranking__bar { display: block; height: 100%; border-radius: 3px; background: var(--c-1); }

@@ -98,10 +98,10 @@ function fieldsFor(type, t) {
 
 /** Barra de gasto rápido: una frase libre se convierte en un gasto prellenado. */
 function quickExpense({ open }) {
-  const input = h('input', { class: 'input quick__input', type: 'text', id: 'quick-expense', maxlength: '500', autocomplete: 'off', placeholder: 'Combustible del camión 2,500 con tarjeta ayer' });
+  const input = h('input', { class: 'input quickadd__input', type: 'text', id: 'quick-expense', maxlength: '500', autocomplete: 'off', placeholder: 'Combustible del camión 2,500 con tarjeta ayer' });
   const button = h('button', { class: 'btn btn--primary', type: 'submit' }, icon('plus', { size: 18 }), 'Añadir gasto');
-  const form = h('form', { class: 'quick', novalidate: true }, h('label', { class: 'quick__label', for: 'quick-expense' }, 'Escribe el gasto'),
-    h('div', { class: 'quick__row' }, input, button),
+  const form = h('form', { class: 'quickadd', novalidate: true }, h('label', { class: 'quickadd__label', for: 'quick-expense' }, 'Escribe el gasto'),
+    h('div', { class: 'quickadd__row' }, input, button),
     h('p', { class: 'field__help' }, 'Con tus palabras. Se detectan el importe, la fecha, la forma de pago y la cuenta; lo revisas antes de guardar.'));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

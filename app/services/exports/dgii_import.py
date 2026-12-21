@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ValidationFailed
-from app.models import Transaction, VoidedNcf
+from app.models import Client, Transaction, VoidedNcf
 from app.services import audit
 from app.services import taxpayers as taxpayer_svc
 from app.services.accounting.money import q2
@@ -366,6 +366,8 @@ def import_workbook(
     finally:
         wb.close()
 
+    if not dry_run:      # nadie guarda el mismo NCF mientras se importa
+        db.execute(select(Client.id).where(Client.id == client_id).with_for_update(key_share=True))
     existing = _existing_keys(db, client_id, kind)
     seen: set = set()
     for row in rows:

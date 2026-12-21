@@ -7,7 +7,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ValidationFailed
-from app.models import DocumentTransaction, Transaction
+from app.models import Client, DocumentTransaction, Transaction
 from app.repositories import TransactionRepository
 from app.services.accounting.money import D, date_filters, q2
 from app.services.exports import dgii_catalogs as cat
@@ -147,20 +147,33 @@ def build_stored_fields(*, data: dict, default_rate: Decimal, current: Transacti
     return stored
 
 
-def find_duplicate_ncf(
+def check_duplicate_ncf(
     db: Session, client_id: uuid.UUID, *, type_: str, ncf: str | None, third_party_rnc: str | None,
-    exclude_id: uuid.UUID | None = None,
+    exclude_id: uuid.UUID | None = None, block: bool = True,
 ) -> Transaction | None:
-    """Mismo cliente, mismo tipo y mismo NCF. En compras y gastos el NCF lo emite el proveedor, así que
-    además debe coincidir su RNC (si se conoce). Es una ADVERTENCIA: no bloquea el guardado."""
+    """Un NCF no se puede repetir con el RNC de quien lo emite.
+
+    - Ventas: lo emite el propio cliente contable, así que no se repite aunque cambie el comprador.
+    - Compras y gastos (juntos): lo emite el proveedor; el mismo NCF con OTRO RNC sí es válido.
+    Si a uno de los dos registros le falta el RNC no se puede saber: se devuelve para avisar, sin impedir el guardado.
+    `block=False` (editar otros datos de un repetido anterior a esta regla) también se limita a avisar."""
     if not ncf:
         return None
-    stmt = TransactionRepository(db, client_id).query().where(Transaction.type == type_, Transaction.ncf == ncf)
-    if type_ != "sale" and third_party_rnc:
-        stmt = stmt.where(Transaction.third_party_rnc == third_party_rnc)
+    # Una operación a la vez por cliente: dos guardados simultáneos no pueden colar el mismo NCF
+    db.execute(select(Client.id).where(Client.id == client_id).with_for_update(key_share=True))
+    sale = type_ == "sale"
+    stmt = TransactionRepository(db, client_id).query().where(
+        Transaction.ncf == ncf, Transaction.type == "sale" if sale else Transaction.type.in_(("purchase", "expense")))
     if exclude_id:
         stmt = stmt.where(Transaction.id != exclude_id)
-    return db.scalar(stmt.limit(1))
+    rows = list(db.scalars(stmt.order_by(Transaction.created_at)))
+    same = next((t for t in rows if sale or t.third_party_rnc == third_party_rnc), None)
+    if same and block:
+        kind = {"sale": "una venta", "purchase": "una compra", "expense": "un gasto"}[same.type]
+        issuer = f" del RNC {third_party_rnc}" if third_party_rnc and not sale else ""
+        raise ValidationFailed("ncf", f"El NCF {ncf}{issuer} ya está registrado en {kind} de {same.third_party_name} "
+                                      f"del {same.transaction_date:%d/%m/%Y}. No se puede repetir.")
+    return same or next((t for t in rows if not third_party_rnc or not t.third_party_rnc), None)
 
 
 def list_transactions(
