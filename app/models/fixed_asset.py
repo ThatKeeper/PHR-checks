@@ -31,3 +31,4 @@ class FixedAsset(ClientScopedMixin, TimestampMixin, ArchivableMixin, Base):
         String(32), nullable=False, default="straight_line", server_default="straight_line"
     )
     residual_value: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0, server_default=text("0"))
+    account_code: Mapped[str | None] = mapped_column(String(20), nullable=True)

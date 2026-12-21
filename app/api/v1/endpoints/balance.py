@@ -6,12 +6,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import ClientContext, require_client
-from app.api.helpers import Page, jsonify, record_service, reject_nulls
+from app.api.helpers import Page, get_or_404, jsonify, record_service, reject_nulls
 from app.core.database import get_db
 from app.models import EquityEntry, Liability
 from app.repositories import EquityRepository, LiabilityRepository
 from app.schemas.modules import ConceptIn, ConceptOut, ConceptUpdate
 from app.services.accounting.money import D
+from app.services.ledger.accounts import validate_account
 
 
 def _build(prefix: str, tag: str, model, repo_cls, entity_type: str) -> APIRouter:
@@ -33,12 +34,16 @@ def _build(prefix: str, tag: str, model, repo_cls, entity_type: str) -> APIRoute
 
     @router.post("", response_model=ConceptOut, status_code=201)
     def create(payload: ConceptIn, request: Request, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db)):
-        return record_service(db, ctx, request, repo_cls, entity_type).create(payload.model_dump())
+        data = payload.model_dump()
+        data["account_code"] = validate_account(db, ctx.client_id, data["account_code"])
+        return record_service(db, ctx, request, repo_cls, entity_type).create(data)
 
     @router.patch("/{item_id}", response_model=ConceptOut)
     def update(item_id: uuid.UUID, payload: ConceptUpdate, request: Request, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db)):
         changes = payload.model_dump(exclude_unset=True)
-        reject_nulls(changes, {"effective_date", "notes"})
+        reject_nulls(changes, {"effective_date", "notes", "account_code"})
+        if "account_code" in changes and changes["account_code"] != get_or_404(repo_cls(db, ctx.client_id), item_id).account_code:
+            changes["account_code"] = validate_account(db, ctx.client_id, changes["account_code"])
         return record_service(db, ctx, request, repo_cls, entity_type).update(item_id, changes)
 
     @router.delete("/{item_id}", status_code=204)

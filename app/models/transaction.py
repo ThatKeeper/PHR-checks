@@ -46,6 +46,8 @@ class Transaction(ClientScopedMixin, TimestampMixin, ArchivableMixin, Base):
     withheld_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0, server_default=text("0"))
     total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    concept: Mapped[str | None] = mapped_column(String(300), nullable=True)           # texto libre: en qué se gastó
+    account_code: Mapped[str | None] = mapped_column(String(20), nullable=True)       # cuenta del catálogo del cliente
 
     # ---------------------------------------------------------------- Formatos DGII 606 / 607 (v1.6)
     # Códigos de dos dígitos según los catálogos de app/services/exports/dgii_catalogs.py

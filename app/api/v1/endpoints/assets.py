@@ -15,6 +15,7 @@ from app.repositories import FixedAssetRepository
 from app.schemas.modules import AssetIn, AssetOut, AssetUpdate
 from app.services.accounting.depreciation import depreciation
 from app.services.accounting.money import ZERO
+from app.services.ledger.accounts import validate_account
 
 router = APIRouter(prefix="/assets", tags=["assets"])
 
@@ -57,7 +58,9 @@ def _validate_residual(cost, residual) -> None:
 
 @router.post("", status_code=201)
 def create_asset(payload: AssetIn, request: Request, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db)):
-    asset = record_service(db, ctx, request, FixedAssetRepository, "fixed_asset").create(payload.model_dump())
+    data = payload.model_dump()
+    data["account_code"] = validate_account(db, ctx.client_id, data["account_code"])
+    asset = record_service(db, ctx, request, FixedAssetRepository, "fixed_asset").create(data)
     return asset_out(asset, date.today())
 
 
@@ -65,7 +68,9 @@ def create_asset(payload: AssetIn, request: Request, ctx: ClientContext = Depend
 def update_asset(asset_id: uuid.UUID, payload: AssetUpdate, request: Request, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db)):
     current = get_or_404(FixedAssetRepository(db, ctx.client_id), asset_id)
     changes = payload.model_dump(exclude_unset=True)
-    reject_nulls(changes, set())
+    reject_nulls(changes, {"account_code"})
+    if changes.get("account_code") != current.account_code and "account_code" in changes:
+        changes["account_code"] = validate_account(db, ctx.client_id, changes["account_code"])
     _validate_residual(changes.get("cost", current.cost), changes.get("residual_value", current.residual_value))
     asset = record_service(db, ctx, request, FixedAssetRepository, "fixed_asset").update(asset_id, changes)
     return asset_out(asset, date.today())

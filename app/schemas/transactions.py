@@ -3,23 +3,51 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import Field, computed_field
+from pydantic import Field, computed_field, field_serializer
 
-from app.schemas.common import In, Money, NonNegMoney, Out, Rate, Warning_
+from app.schemas.common import In, Money, NonNegMoney, Out, Rate, Warning_, trim_cost
 
 Treatment = Literal["rate", "exempt", "manual"]
 TxType = Literal["sale", "purchase", "expense"]
 Code = Annotated[str | None, Field(pattern=r"^\d{2}$")]
+UnitPrice = Annotated[Decimal, Field(max_digits=18, decimal_places=6, ge=0)]
+LineQuantity = Annotated[Decimal, Field(max_digits=14, decimal_places=3, gt=0)]
+
+
+class LineIn(In):
+    """Artículo o servicio. `track`: moverlo en el inventario (si no existe, la compra lo crea)."""
+    description: str = Field(min_length=1, max_length=300)
+    quantity: LineQuantity = Decimal("1")
+    unit_price: UnitPrice
+    item_id: uuid.UUID | None = None
+    track: bool = True
+    category: Literal["merchandise", "raw_material", "packaging", "in_process", "finished", "in_transit"] = "merchandise"
+
+
+class LineOut(Out):
+    id: uuid.UUID
+    item_id: uuid.UUID | None
+    description: str
+    quantity: Decimal
+    unit_price: Decimal
+    amount: Decimal
+
+    @field_serializer("unit_price")
+    def _price(self, v: Decimal) -> str:
+        return trim_cost(v)
 
 
 class TransactionIn(In):
     type: TxType
     transaction_date: date
     ncf: str | None = Field(None, max_length=30)
-    third_party_name: str = Field(min_length=1, max_length=200)
+    third_party_name: str | None = Field(None, max_length=200)      # obligatorio en ventas y compras (lo exige el servicio)
     third_party_rnc: str | None = Field(None, max_length=30)
     taxable_amount: Money
     itbis_treatment: Treatment = "rate"
+    concept: str | None = Field(None, max_length=300)
+    account_code: str | None = Field(None, max_length=20)
+    lines: list[LineIn] | None = Field(None, max_length=200)
     itbis_rate: Rate | None = None  # solo con tratamiento "rate"; si falta se usa la tasa predeterminada
     itbis_amount: Money | None = None  # solo con tratamiento "manual"
     exempt_amount: NonNegMoney = Decimal("0.00")
@@ -58,6 +86,9 @@ class TransactionUpdate(In):
     third_party_rnc: str | None = Field(None, max_length=30)
     taxable_amount: Money | None = None
     itbis_treatment: Treatment | None = None
+    concept: str | None = Field(None, max_length=300)
+    account_code: str | None = Field(None, max_length=20)
+    lines: list[LineIn] | None = Field(None, max_length=200)   # ausente = no tocar las líneas
     itbis_rate: Rate | None = None
     itbis_amount: Money | None = None
     exempt_amount: NonNegMoney | None = None
@@ -103,6 +134,9 @@ class TransactionOut(Out):
     withheld_amount: Decimal
     total_amount: Decimal
     notes: str | None
+    concept: str | None
+    account_code: str | None
+    lines: list[LineOut] = []
     purchase_class: str | None
     income_type: str | None
     payment_method: str | None

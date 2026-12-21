@@ -4,10 +4,10 @@ import base64
 import datetime as dt
 import re
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from app.api.deps import ClientContext, actor_from, require_client
@@ -16,16 +16,21 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import ValidationFailed
 from app.schemas.common import In
-from app.services import audit
+from app.services import audit, stock
 from app.services import taxpayers as taxpayer_svc
 from app.services.documents.file_types import InvalidFile, clean_filename, validate_content
 from app.services.documents.service import read_limited
+from app.services.ledger import accounts
+from app.services.ledger.suggest import classify
 from app.services.scanner import export as exporter
 from app.services.scanner.extract import MAX_TEXT, extract
+from app.services.scanner.layout import rows_from_words
 
 router = APIRouter(prefix="/scanner", tags=["scanner"])
 
 MAX_PDF_TEXT_PAGES = 20
+MAX_QR_PAGES = 3                 # páginas con texto de las que también se manda la imagen para buscar el QR del e-CF
+MAX_IMAGES_BYTES = 3_000_000     # la respuesta completa debe caber en el límite de Vercel (4.5 MB)
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -35,7 +40,44 @@ def _clean_text(value: str) -> str:
 
 
 class ExtractIn(In):
-    text: str = Field(min_length=1, max_length=MAX_TEXT)
+    text: str = Field("", max_length=MAX_TEXT)
+    alternates: list[Annotated[str, Field(max_length=MAX_TEXT)]] = Field(default_factory=list, max_length=3)   # otras lecturas del OCR
+    qr: list[Annotated[str, Field(max_length=2000)]] = Field(default_factory=list, max_length=20)              # texto de los códigos QR
+
+    @model_validator(mode="after")
+    def _something(self):
+        if not self.text and not self.qr:
+            raise ValueError("No hay texto que analizar.")
+        return self
+
+
+def _suggest(db: Session, client_id, out: dict) -> dict:
+    """Propone cómo registrar el documento: venta, compra o gasto, con la cuenta y la forma de pago habituales."""
+    fields, items = out["fields"], out["items"]
+    for item in items:
+        found = stock.match_item(db, client_id, item["description"])
+        item["item_id"] = found.id if found else None
+        item["category"] = {"5.1.01": "raw_material", "5.1.02": "packaging"}.get(classify(item["description"])["account_code"], "merchandise")
+    rnc = fields["rnc"]["value"]
+    history = {t: accounts.party_defaults(db, client_id, t, rnc) for t in ("purchase", "expense")} if rnc else {}
+    known = [t for t, h in history.items() if h["found"]]
+    guess = classify(" ".join([fields["name"]["value"] or "", *(i["description"] for i in items)]))
+    if out["direction"] == "sale":
+        kind = "sale"
+    elif known:
+        kind = max(known, key=lambda t: history[t]["transaction_date"])      # como se registró la última vez
+    elif items and (guess["purchase_class"] == "09" or any(i["item_id"] for i in items)):      # materia prima o algo que ya está en inventario
+        kind = "purchase"
+    else:
+        kind = "expense" if out["document_kind"] == "minor_expense" or not items or guess["account_code"] else "purchase"
+    last = history.get(kind) or {}
+    account = last.get("account_code") or (guess["account_code"] if kind == "expense" else None)
+    try:
+        account = accounts.validate_account(db, client_id, account)
+    except ValidationFailed:
+        account = None
+    return {"type": kind, "account_code": account, "purchase_class": last.get("purchase_class") or (guess["purchase_class"] if kind == "expense" else None),
+            "payment_method": fields["payment_method"]["value"] or last.get("payment_method"), "concept": last.get("concept"), "learned": bool(last.get("found"))}
 
 
 @router.post("/extract")
@@ -45,7 +87,22 @@ def extract_fields(payload: ExtractIn, ctx: ClientContext = Depends(require_clie
         row = taxpayer_svc.get(db, rnc)
         return row.name if row else None
 
-    return jsonify(extract(_clean_text(payload.text), client_rnc=ctx.client.rnc, lookup=lookup))
+    out = extract(_clean_text(payload.text), client_rnc=ctx.client.rnc, lookup=lookup,
+                  alternates=[_clean_text(t) for t in payload.alternates], qr=[_clean_text(q) for q in payload.qr])
+    out["suggestion"] = _suggest(db, ctx.client_id, out)
+    return jsonify(out)
+
+
+def _page_jpeg(fitz, page, dpi: int, budget: int) -> bytes | None:
+    """Página en gris, con la mayor resolución que quepa en lo que queda de la respuesta."""
+    side = max(page.rect.width, page.rect.height) / 72
+    while dpi >= 100:
+        scale = min(dpi, 4000 / side) / 72      # una página gigante no puede agotar la memoria
+        data = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False).tobytes("jpeg", jpg_quality=75)
+        if len(data) <= budget:
+            return data
+        dpi = int(dpi * 0.75)
+    return None
 
 
 @router.post("/pdf-text")
@@ -67,15 +124,20 @@ def pdf_text(file: UploadFile = File(...), ctx: ClientContext = Depends(require_
     try:
         if doc.page_count > MAX_PDF_TEXT_PAGES:
             raise ValidationFailed("file", f"El PDF tiene {doc.page_count} páginas; el máximo es {MAX_PDF_TEXT_PAGES}.")
-        pages = []
+        pages, budget = [], MAX_IMAGES_BYTES
         for i in range(doc.page_count):
             page = doc.load_page(i)
-            text = _clean_text(page.get_text("text"))[:MAX_TEXT]
-            if len(text.strip()) >= 20:
-                pages.append({"page": i + 1, "text": text})
-            else:
-                jpeg = page.get_pixmap(matrix=fitz.Matrix(200 / 72, 200 / 72), alpha=False).tobytes("jpeg", jpg_quality=85)
-                pages.append({"page": i + 1, "image": base64.b64encode(jpeg).decode()})
+            text = _clean_text(rows_from_words(page.get_text("words")))[:MAX_TEXT]
+            has_text = len(text.strip()) >= 20
+            entry = {"page": i + 1, **({"text": text} if has_text else {})}
+            if not has_text or i < MAX_QR_PAGES:
+                jpeg = _page_jpeg(fitz, page, 130 if has_text else 250, budget)
+                if jpeg:
+                    budget -= len(jpeg)
+                    entry["qr_image" if has_text else "image"] = base64.b64encode(jpeg).decode()
+                elif not has_text:
+                    raise ValidationFailed("file", f"El PDF es demasiado pesado para leerlo completo: divídelo (se leyeron {i} páginas).")
+            pages.append(entry)
     finally:
         doc.close()
     return {"pages": pages}

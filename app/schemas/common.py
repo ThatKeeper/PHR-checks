@@ -12,6 +12,13 @@ Quantity = Annotated[Decimal, Field(max_digits=14, decimal_places=3, ge=0)]
 Rate = Annotated[Decimal, Field(max_digits=5, decimal_places=2, ge=0, le=100)]
 
 
+def trim_cost(value: Decimal) -> str:
+    """Costo unitario: al menos 2 decimales y hasta 6 si hacen falta (12.50, 0.035)."""
+    text = f"{Decimal(value):.6f}".rstrip("0")
+    head, _, tail = text.partition(".")
+    return f"{head}.{tail.ljust(2, '0')}"
+
+
 class In(BaseModel):
     """Base de las entradas: recorta espacios y rechaza campos desconocidos."""
 
@@ -28,4 +35,4 @@ class Warning_(BaseModel):
     existing_id: uuid.UUID | None = None
 
 
-__all__ = ["Money", "NonNegMoney", "PositiveMoney", "Quantity", "Rate", "In", "Out", "Warning_", "date", "datetime"]
+__all__ = ["Money", "NonNegMoney", "PositiveMoney", "Quantity", "Rate", "In", "Out", "Warning_", "trim_cost", "date", "datetime"]

@@ -21,6 +21,7 @@ class Liability(ClientScopedMixin, TimestampMixin, ArchivableMixin, Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     effective_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    account_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
 class EquityEntry(ClientScopedMixin, TimestampMixin, ArchivableMixin, Base):
@@ -35,3 +36,4 @@ class EquityEntry(ClientScopedMixin, TimestampMixin, ArchivableMixin, Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     effective_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    account_code: Mapped[str | None] = mapped_column(String(20), nullable=True)

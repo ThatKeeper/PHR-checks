@@ -34,8 +34,9 @@ export function crudPage(cfg) {
       searchBox({ placeholder: cfg.searchPlaceholder ?? 'Buscar…', onSearch: (q) => { ui.q = q; ui.offset = 0; load(); } }),
       toolbarFilters,
       cfg.archivable ? h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { ui.archived = e.target.checked; ui.offset = 0; load(); } }), 'Ver archivados') : null,
-      h('div', { class: 'toolbar__spacer' }), canWrite() ? cfg.toolbarExtra?.() : null, canWrite() ? addBtn : null);
+      h('div', { class: 'toolbar__spacer' }), canWrite() ? cfg.toolbarExtra?.({ reload: load }) : null, canWrite() ? addBtn : null);
 
+    if (cfg.top && canWrite()) extra.append(cfg.top({ open: (preset) => openEditor(null, preset), reload: load, signal }));
     view.append(...[pageHeader(cfg.title, cfg.subtitle), cfg.usesPeriod ? periodControl() : null, extra, header, toolbar, totalsBox, list].filter(Boolean));
 
     function renderFilters(data) {
@@ -101,23 +102,26 @@ export function crudPage(cfg) {
         actions.push({ label: 'Editar', onClick: () => openEditor(row) });
         if (cfg.archivable) actions.push({ label: 'Archivar', onClick: () => archive(row) });
       }
+      if (cfg.editable === false) actions.splice(0, actions.length, ...actions.filter((a) => a.label !== 'Editar'));
       actions.push({ label: 'Eliminar', danger: true, onClick: () => remove(row) });
       return actions;
     }
     const itemPath = (row, suffix = '') => path(`/${row.id}${suffix}`);
 
-    async function openEditor(row) {
+    async function openEditor(row, preset = null) {
       if (cfg.editor) return cfg.editor(row, { reload: load, signal });
       const editing = row !== null;
+      let last = null;
       const saved = await openForm({
         title: editing ? cfg.editTitle(row) : cfg.addLabel,
         description: cfg.formHelp,
         fields: cfg.fields,
-        values: editing ? cfg.fromRow(row) : (cfg.defaults?.() ?? {}),
+        values: editing ? cfg.fromRow(row) : { ...(cfg.defaults?.() ?? {}), ...(preset ?? {}) },
         submitLabel: editing ? 'Guardar cambios' : cfg.addLabel,
-        wide: cfg.wide,
-        prepare: cfg.prepare ? (controls) => cfg.prepare(controls, { editing, row }) : null,
+        wide: cfg.wide, summary: cfg.summary ?? null, againLabel: editing ? null : (cfg.againLabel ?? null),
+        prepare: cfg.prepare ? (controls) => cfg.prepare(controls, { editing, row, preset }) : null,
         onSubmit: async (values) => {
+          last = values;
           const body = buildBody(values, editing);
           const res = editing
             ? await api(itemPath(row), { method: 'PATCH', body })
@@ -128,6 +132,7 @@ export function crudPage(cfg) {
         },
       });
       if (saved) { cfg.onChanged?.(); load(); }
+      if (saved === 'again') openEditor(null, cfg.keepForNext?.(last) ?? null);
     }
 
     function buildBody(values, editing) {

@@ -181,7 +181,7 @@ def download_backup(db: Session, file_id: str) -> tuple[str, bytes]:
 # ------------------------------------------------------------------ restaurar
 # Migraciones que solo AÑADEN tablas o columnas con valor por defecto: una copia de la revisión anterior se puede
 # restaurar en la nueva (lo que falta toma su valor por defecto). Así los datos de la v1.5 entran en la v1.6.
-ADDITIVE_UPGRADES = {"0006": {"0007"}}
+ADDITIVE_UPGRADES = {"0006": {"0007", "0008", "0009"}, "0007": {"0008", "0009"}, "0008": {"0009"}}
 
 
 def revision_compatible(backup_rev: str | None, current_rev: str | None) -> bool:

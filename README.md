@@ -28,6 +28,13 @@ Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detallad
   principal phrconsultas@gmail.com (panel → [O]).
 - Copia diaria en Google Drive hecha por la propia PC; las copias de la v1.5 se pueden restaurar en la v1.6.
 
+### Novedades de la v1.7: inventario conectado, cuentas y escáner nuevo
+- Compras y ventas con artículos que mueven el inventario (kardex, costo promedio, mermas) y costo de ventas en los estados.
+- Autocompletado de RNC/cédula mientras se escribe; el listado de la DGII se importa por partes (cabe en Vercel).
+- Gastos en texto libre, catálogo de cuentas de manufactura de alimentos, producción por lotes y cuentas por cobrar y pagar.
+- Escáner: filas reconstruidas por posición, corrección de sombras, varias lecturas contrastadas, QR de los e-CF y artículos.
+- Migración `0009` (solo añade tablas y columnas; se aplica sola al desplegar).
+
 ### Novedades de la v1.3
 - **Registro con aprobación:** «Solicitar acceso» en la pantalla de inicio; el propietario aprueba o rechaza desde el
   correo (Gmail u otro SMTP) o en Configuración → Usuarios y registro. Las cuentas aprobadas trabajan con los mismos clientes.

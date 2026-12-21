@@ -118,7 +118,16 @@ Cada tabla muestra abajo los totales del período y tiene búsqueda por NCF o no
 
 **Contabilidad → Inventario → Nuevo artículo.** Código (único entre los artículos activos del cliente), nombre, existencia, costo unitario y precio de venta. El valor de cada artículo es **existencia × costo**.
 
-> El inventario **no se descuenta solo** cuando registras una venta: actualiza la existencia manualmente.
+> El inventario **se mueve solo**: los artículos de una compra suman existencia (los nuevos se crean) y los de una venta la descuentan, a costo promedio. Si editas o eliminas la compra o la venta, la existencia se corrige. No se puede vender más de lo que hay: registra antes la compra o usa **Ajustar**. **Kardex** muestra cada entrada y salida; las mermas cuentan como pérdida del período.
+
+### 3.3.1 Gastos en texto libre, producción, créditos y cuentas (v1.7)
+
+- **Gasto rápido:** en Gastos, escribe «Combustible del camión 2,500 con tarjeta ayer» y pulsa ↵. Se prellena el formulario; revísalo y guarda. El importe entra como exento: si tienes comprobante con ITBIS, corrige los montos.
+- **RNC mientras escribes:** el nombre aparece antes de terminar el número; Tab lo completa. Para que reconozca cualquier RNC, importa una vez el listado de la DGII (`DGII_RNC.zip`) en **Impuestos → Contribuyentes → Importar**.
+- **Producción:** registra un lote con sus materiales, mano de obra y costos indirectos; descuenta los materiales y da entrada al producto con su costo.
+- **Por cobrar y por pagar:** ventas y compras a crédito, su antigüedad y sus abonos (que pueden ir al flujo de caja).
+- **Catálogo de cuentas:** carga la plantilla de manufactura de alimentos (54 cuentas) y asígnalas a los registros. Lo que pongas en 7.1.04 (no deducibles) se suma a la base del ISR estimado.
+- **Escáner:** la lectura empieza sola. Lee artículos, distingue venta de compra y usa el código QR de los e-CF. Revisa siempre lo marcado «Revisar» o «Dudoso».
 
 ### 3.4 Activos fijos
 
@@ -245,7 +254,7 @@ Para que no haya sorpresas:
 - El **ISR es una estimación** y solo si defines la tasa.
 - Las **cotizaciones** usan una estructura provisional.
 - No hay **OCR** (lectura automática del texto de las facturas) ni **empleados / varios usuarios**: existe un único administrador.
-- El inventario **no se descuenta** automáticamente con las ventas.
+- El inventario valora la existencia a costo promedio y no admite existencias negativas.
 - Los gráficos del dashboard son propios de la aplicación; la personalización de widgets queda para una versión posterior.
 
 ---

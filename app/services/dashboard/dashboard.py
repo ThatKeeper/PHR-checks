@@ -7,13 +7,14 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog, CashMovement, Document, DocumentTransaction, FixedAsset, InventoryItem, Transaction
+from app.models import AuditLog, CashMovement, Document, DocumentTransaction, FixedAsset, InventoryItem, InventoryMovement, Transaction
 from app.services.accounting.cashflow import cash_position
 from app.services.accounting.depreciation import period_depreciation
 from app.services.accounting.money import ZERO, D, q2
 from app.services.accounting.statements import balance_sheet, income_statement, net_amount
 from app.services.dashboard.periods import bucket_key, buckets, previous_period
 from app.services.settings import get_tax_settings
+from app.services.stock import result_effects
 
 TOP_EXPENSE_PARTIES = 6
 
@@ -84,11 +85,12 @@ def _monthly_series(db, client_id, start, end, granularity, cells) -> list[dict]
         acc[key][type_] += D(taxable) + D(exempt)
         acc[key]["itbis_billed" if type_ == "sale" else "itbis_advanced"] += D(itbis)
     assets = _active_assets(db, client_id)
+    has_stock = db.scalar(select(InventoryMovement.id).where(InventoryMovement.client_id == client_id).limit(1)) is not None
     out = []
     for cell in cells:
         a = acc[cell["key"]]
         depreciation = sum((period_depreciation(x, cell["from"], cell["to"]) for x in assets if x.acquisition_date <= cell["to"]), ZERO)
-        profit = a["sale"] - a["purchase"] - a["expense"] - depreciation
+        profit = a["sale"] - a["purchase"] - a["expense"] - depreciation + (result_effects(db, client_id, cell["from"], cell["to"])["net"] if has_stock else ZERO)
         out.append({
             "key": cell["key"], "sales": a["sale"], "purchases": a["purchase"], "expenses": a["expense"],
             "depreciation": depreciation, "profit": profit,
@@ -156,6 +158,12 @@ def _alerts(db, client_id, start, end, profit) -> list[dict]:
     if profit > 0 and get_tax_settings(db)["isr_rate"] is None:
         alerts.append({"code": "isr_rate_missing", "level": "info", "link": "#/configuracion",
                        "message": "Hay utilidad en el período, pero no has configurado la tasa de ISR estimado."})
+    low = db.scalar(select(func.count()).select_from(InventoryItem).where(
+        InventoryItem.client_id == client_id, InventoryItem.archived_at.is_(None), InventoryItem.min_stock > 0,
+        InventoryItem.quantity <= InventoryItem.min_stock)) or 0
+    if low:
+        alerts.append({"code": "low_stock", "level": "warning", "count": int(low), "link": "#/contabilidad/inventario",
+                       "message": f"{low} artículo(s) en o por debajo de su existencia mínima."})
     pending = db.scalar(select(func.count()).select_from(Document).where(
         Document.client_id == client_id, Document.archived_at.is_(None), Document.classification_status != "classified")) or 0
     unlinked = db.scalar(select(func.count()).select_from(Document).where(

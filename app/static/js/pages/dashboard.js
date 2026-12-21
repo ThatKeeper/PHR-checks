@@ -17,10 +17,11 @@ const pct = (v) => {
 };
 const MONTHS_LONG = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-const VERBS = { create: 'Creó', update: 'Modificó', archive: 'Archivó', delete: 'Eliminó', export: 'Exportó', login: 'Inició sesión', logout: 'Cerró sesión', download: 'Descargó' };
+const VERBS = { create: 'Creó', update: 'Modificó', archive: 'Archivó', delete: 'Eliminó', export: 'Exportó', login: 'Inició sesión', logout: 'Cerró sesión', download: 'Descargó', import: 'Importó' };
 const NOUNS = {
   transaction: 'una transacción', inventory_item: 'un artículo de inventario', fixed_asset: 'un activo fijo', liability: 'un pasivo',
   equity_entry: 'una partida de patrimonio', cash_movement: 'un movimiento de caja', quotation: 'una cotización', client: 'el cliente',
+  production_order: 'un lote de producción', settlement: 'un abono', account: 'el catálogo de cuentas', transaction_lines: 'los artículos de una factura',
   tax_export: 'un archivo 606/607', document: 'un documento',
 };
 const DOC_STATUS = { pending: 'Pendiente', classified: 'Clasificado', needs_review: 'Requiere revisión' };

@@ -1,6 +1,7 @@
 """Formatos DGII: catálogos, directorio de contribuyentes, comprobantes anulados (608) e importación desde Excel."""
 import uuid
 from datetime import date, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from pydantic import Field
@@ -54,6 +55,23 @@ def list_taxpayers(q: str | None = None, page: Page = Depends(),
                    auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
     items, total = taxpayer_svc.search_page(db, q, page.limit, page.offset)
     return jsonify({"items": [_taxpayer(t) for t in items], "total": total, "directory_size": taxpayer_svc.count(db)})
+
+
+@router.get("/taxpayers/suggest")
+def suggest_taxpayers(q: str = Query(min_length=1, max_length=100), auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
+    """Autocompletado mientras se escribe el RNC, la cédula o el nombre."""
+    return {"items": [{"rnc": t.rnc, "name": t.name} for t in taxpayer_svc.suggest(db, q)]}
+
+
+class TaxpayerBatch(In):
+    rows: list[tuple[Annotated[str, Field(max_length=20)], Annotated[str, Field(max_length=300)]]] = Field(min_length=1, max_length=5000)
+
+
+@router.post("/taxpayers/batch")
+def import_taxpayer_batch(payload: TaxpayerBatch, auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
+    """Un lote del listado de RNC de la DGII. El navegador abre el archivo y lo manda por partes: así cabe en el
+    límite por petición de Vercel, que no admite el archivo completo."""
+    return taxpayer_svc.bulk_upsert(db, payload.rows, "dgii")
 
 
 @router.get("/taxpayers/{rnc}")

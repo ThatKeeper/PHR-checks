@@ -29,6 +29,9 @@ import { taxesPage } from '../pages/taxes.js';
 import { dgiiFormatsPage } from '../pages/dgii_formats.js';
 import { voidedPage } from '../pages/voided.js';
 import { taxpayersPage } from '../pages/taxpayers.js';
+import { accountsPage } from '../pages/accounts.js';
+import { creditPage } from '../pages/credit.js';
+import { productionPage } from '../pages/production.js';
 import { quotationsPage } from '../pages/quotations.js';
 import { dashboardPage } from '../pages/dashboard.js';
 import { documentsPage } from '../pages/documents.js';
@@ -43,6 +46,9 @@ const PAGES = {
   '/contabilidad/compras': transactionsPage('purchase'),
   '/contabilidad/gastos': transactionsPage('expense'),
   '/contabilidad/inventario': inventoryPage,
+  '/contabilidad/produccion': productionPage,
+  '/contabilidad/creditos': creditPage,
+  '/contabilidad/cuentas': accountsPage,
   '/contabilidad/activos-fijos': assetsPage,
   '/contabilidad/pasivos': liabilitiesPage,
   '/contabilidad/patrimonio': equityPage,

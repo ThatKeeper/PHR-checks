@@ -10,6 +10,8 @@ export const GO_KEYS = {
   v: ['/contabilidad/ventas', 'Ventas'],
   c: ['/contabilidad/compras', 'Compras'],
   g: ['/contabilidad/gastos', 'Gastos'],
+  n: ['/contabilidad/inventario', 'Inventario'],
+  p: ['/contabilidad/creditos', 'Por cobrar y por pagar'],
   f: ['/finanzas/flujo-de-caja', 'Flujo de caja'],
   r: ['/finanzas/estados-financieros', 'Estados financieros'],
   i: ['/impuestos', 'Impuestos DGII'],

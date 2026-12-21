@@ -28,6 +28,7 @@ export const taxesPage = withClient((view, { signal }) => {
         h('section', { class: 'card' }, h('div', { class: 'card__header' }, h('h2', {}, 'Impuesto sobre la renta (estimado)')),
           h('div', { class: 'card__body' }, totalsView([
             { label: 'Utilidad antes de impuesto', value: money(s.profit_before_tax) },
+            ...(Number(s.non_deductible) ? [{ label: 'Gastos no deducibles (se suman)', value: money(s.non_deductible) }] : []),
             { label: 'Tasa configurada', value: s.isr_rate === null ? 'No configurada' : `${Number(s.isr_rate)} %` },
             { label: 'ISR estimado', value: s.isr_estimated === null ? '—' : money(s.isr_estimated) },
           ]), s.isr_rate === null ? h('p', { class: 'note' }, 'Define la tasa según el régimen del cliente en ', h('a', { href: '#/configuracion' }, 'Configuración'), '. No se asume ninguna tasa.') : null)),

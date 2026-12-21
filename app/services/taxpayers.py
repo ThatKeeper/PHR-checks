@@ -65,6 +65,33 @@ def search_page(db: Session, q: str | None, limit: int = 25, offset: int = 0) ->
     return list(rows), total
 
 
+def suggest(db: Session, q: str, limit: int = 8) -> list[Taxpayer]:
+    """Sugerencias mientras se escribe. Sin contar totales y usando los índices: responde rápido aunque el directorio
+    tenga el listado completo de la DGII. Con dígitos busca por el comienzo del RNC; con letras, por nombre."""
+    text = " ".join(q.split())
+    digits = re.sub(r"[\s\-]", "", text)
+    if digits.isdigit():
+        if len(digits) > 11:
+            return []
+        upper = str(int(digits) + 1).zfill(len(digits))      # rango sobre la clave primaria: 1015 → [1015, 1016)
+        stmt = select(Taxpayer).where(Taxpayer.rnc >= digits)
+        if len(upper) == len(digits):
+            stmt = stmt.where(Taxpayer.rnc < upper)
+        return list(db.scalars(stmt.order_by(Taxpayer.rnc).limit(limit)))
+    if len(text) < 2:
+        return []
+    safe = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    rows = list(db.scalars(select(Taxpayer).where(Taxpayer.name.ilike(f"{safe}%", escape="\\")).order_by(Taxpayer.name).limit(limit)))
+    if len(rows) < limit:      # completa con quienes tienen todas las palabras, en cualquier orden
+        words = [w for w in safe.split() if len(w) > 1]
+        if words:
+            more = select(Taxpayer).where(*(Taxpayer.name.ilike(f"%{w}%", escape="\\") for w in words))
+            if rows:
+                more = more.where(Taxpayer.rnc.not_in([r.rnc for r in rows]))
+            rows += db.scalars(more.order_by(Taxpayer.name).limit(limit - len(rows)))
+    return rows
+
+
 def get(db: Session, rnc: str) -> Taxpayer | None:
     value = clean_rnc(rnc)
     return db.get(Taxpayer, value) if value else None

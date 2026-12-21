@@ -1,3 +1,4 @@
+from app.models.accounting import Account, InventoryMovement, ProductionOrder, Settlement, TransactionLine
 from app.models.admin_user import AdminUser
 from app.models.app_setting import AppSetting
 from app.models.audit_log import AuditLog
@@ -16,6 +17,7 @@ from app.models.session import UserSession
 from app.models.transaction import Transaction
 
 __all__ = [
+    "Account", "InventoryMovement", "ProductionOrder", "Settlement", "TransactionLine",
     "AdminUser", "AppSetting", "AuditLog", "CashMovement", "Client", "Document", "DocumentCategory", "DocumentFile",
     "DocumentTransaction", "DriveFile", "EquityEntry", "FixedAsset", "InventoryItem", "Liability", "LoginAttempt",
     "Quotation", "QuotationItem", "Taxpayer", "Transaction", "UserSession", "VoidedNcf",

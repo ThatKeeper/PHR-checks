@@ -5,14 +5,18 @@ import { api, upload, fetchBlob } from '../core/api.js';
 import { scoped } from '../core/scope.js';
 import { state } from '../core/state.js';
 import { formatBytes } from '../core/format.js';
-import { fileToJpeg, frameToJpeg, rotate, crop } from '../core/imaging.js';
+import { filePage, framePage, rotate, crop } from '../core/imaging.js';
 import { pageHeader } from '../components/page.js';
 import { withClient } from '../components/guard.js';
 import { toast } from '../components/toast.js';
 import { confirmDialog } from '../components/dialog.js';
 import { pickTransaction } from '../components/pickTransaction.js';
 import { loadCategories, downloadHref } from '../components/docPreview.js';
-import { recognize, base64ToBlob } from '../core/ocr.js';
+import { looksElectronic, pageReader, readQr, base64ToBlob } from '../core/ocr.js';
+import { linesEditor } from '../components/lines.js';
+import { attachLookup } from '../components/taxpayerLookup.js';
+import { accountControl } from '../components/accountPicker.js';
+import { PURCHASE_PAYMENT_METHODS, SALE_PAYMENT_METHODS, options } from '../core/dgii.js';
 import { downloadPost } from '../core/download.js';
 import { money } from '../core/format.js';
 
@@ -73,7 +77,7 @@ export const scannerPage = withClient((view, { signal }) => {
   cameraBox.replaceChildren(video, h('div', { class: 'camera__bar' },
     h('button', { class: 'btn btn--primary', type: 'button', id: 'btn-snap', onclick: snap }, icon('camera', { size: 18 }), 'Capturar página'),
     h('button', { class: 'btn btn--secondary', type: 'button', onclick: switchCamera }, 'Cambiar cámara'),
-    h('button', { class: 'btn btn--ghost', type: 'button', onclick: stopCamera }, 'Cerrar cámara')));
+    h('button', { class: 'btn btn--ghost', type: 'button', onclick: closeCamera }, 'Listo: leer los datos')));
 
   async function startCamera() {
     sourceMessage(null);
@@ -101,6 +105,7 @@ export const scannerPage = withClient((view, { signal }) => {
     cameraBox.hidden = false;
     document.getElementById('btn-snap')?.focus();
   }
+  function closeCamera() { stopCamera(); if (S.pages.length && !S.ocr) readPages(); }
   function stopCamera(hide = true) {
     S.stream?.getTracks().forEach((t) => t.stop());
     S.stream = null;
@@ -111,11 +116,11 @@ export const scannerPage = withClient((view, { signal }) => {
   async function snap() {
     if (!video.videoWidth) { toast.info('La cámara todavía se está iniciando.'); return; }
     if (S.pages.length >= MAX_PAGES) { toast.error(`Máximo ${MAX_PAGES} páginas por escaneo.`); return; }
-    try { addImage(await frameToJpeg(video), `Captura ${S.pages.length + 1}`); toast.success(`Página ${S.pages.length} capturada.`); } catch (err) { toast.error(err.message); }
+    try { addImage(await framePage(video), `Captura ${S.pages.length + 1}`); toast.success(`Página ${S.pages.length} capturada.`); } catch (err) { toast.error(err.message); }
   }
 
   // ------------------------------------------------------------------ páginas
-  function addImage(blob, name) { S.pages.push({ id: ++seq, kind: 'image', blob, url: URL.createObjectURL(blob), name }); renderPages(); }
+  function addImage({ blob, source }, name) { S.pages.push({ id: ++seq, kind: 'image', blob, source, url: URL.createObjectURL(blob), name }); renderPages(); }
 
   async function addFiles(files) {
     sourceMessage(null);
@@ -123,9 +128,10 @@ export const scannerPage = withClient((view, { signal }) => {
       if (S.pages.length >= MAX_PAGES) { toast.error(`Máximo ${MAX_PAGES} páginas por escaneo. Se omitieron los archivos restantes.`); break; }
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
       if (isPdf) { S.pages.push({ id: ++seq, kind: 'pdf', file, name: file.name }); continue; }
-      try { addImage(await fileToJpeg(file), file.name); } catch (err) { toast.error(`«${file.name}»: ${err.message}`); }
+      try { addImage(await filePage(file), file.name); } catch (err) { toast.error(`«${file.name}»: ${err.message}`); }
     }
     renderPages();
+    if (S.pages.length && !S.ocr) readPages();      // la lectura empieza sola
   }
 
   function renderPages() {
@@ -136,8 +142,8 @@ export const scannerPage = withClient((view, { signal }) => {
       h('span', { class: 'thumb__n' }, `Página ${i + 1}`),
       h('div', { class: 'thumb__tools', role: 'group', 'aria-label': `Acciones de la página ${i + 1}` },
         p.kind === 'image' ? [
-          tool('rotate-ccw', 'Girar a la izquierda', () => mutate(p, () => rotate(p.blob, -90))),
-          tool('rotate-cw', 'Girar a la derecha', () => mutate(p, () => rotate(p.blob, 90))),
+          tool('rotate-ccw', 'Girar a la izquierda', () => mutate(p, (b) => rotate(b, -90))),
+          tool('rotate-cw', 'Girar a la derecha', () => mutate(p, (b) => rotate(b, 90))),
           tool('crop', 'Recortar', () => openCrop(p)),
         ] : null,
         tool('arrow-up', 'Mover antes', () => move(i, -1), i === 0),
@@ -153,9 +159,9 @@ export const scannerPage = withClient((view, { signal }) => {
   }
   async function mutate(page, op) {
     try {
-      const blob = await op();
+      const [blob, source] = [await op(page.blob), await op(page.source)];
       URL.revokeObjectURL(page.url);
-      page.blob = blob; page.url = URL.createObjectURL(blob);
+      page.source = source; page.blob = blob; page.read = null; page.url = URL.createObjectURL(blob);
       renderPages();
     } catch (err) { toast.error(err.message); }
   }
@@ -192,7 +198,7 @@ export const scannerPage = withClient((view, { signal }) => {
     apply.addEventListener('click', async () => {
       if (!Object.values(m).some(Boolean)) { dialog.close(); return; }
       apply.disabled = true;
-      await mutate(page, () => crop(page.blob, { left: m.left / 100, top: m.top / 100, right: m.right / 100, bottom: m.bottom / 100 }));
+      await mutate(page, (b) => crop(b, { left: m.left / 100, top: m.top / 100, right: m.right / 100, bottom: m.bottom / 100 }));
       dialog.close();
     });
     dialog.addEventListener('close', () => dialog.remove());
@@ -204,9 +210,12 @@ export const scannerPage = withClient((view, { signal }) => {
   // ------------------------------------------------------------------ lectura automática (OCR en el navegador)
   const CONF = { high: ['Seguro', 'badge--success'], medium: ['Revisar', 'badge--warning'], low: ['Dudoso', 'badge--warning'], none: ['No encontrado', 'badge--danger'] };
   const OCR_FIELDS = [
-    ['name', 'Emisor', 'text', true], ['rnc', 'RNC o cédula', 'text'], ['ncf', 'NCF', 'text'], ['date', 'Fecha', 'date'],
-    ['subtotal', 'Subtotal', 'money'], ['itbis', 'ITBIS', 'money'], ['tip', 'Propina legal', 'money'], ['total', 'Total', 'money'],
+    ['rnc', 'RNC o cédula', 'text'], ['name', 'Emisor', 'text'], ['ncf', 'NCF', 'text'], ['date', 'Fecha', 'date'], ['modified_ncf', 'NCF modificado', 'text'],
+    ['subtotal', 'Subtotal sin ITBIS', 'money'], ['exempt', 'De eso, exento', 'money'], ['itbis', 'ITBIS', 'money'], ['tip', 'Propina legal', 'money'],
+    ['other_taxes', 'ISC y otros impuestos', 'money'], ['itbis_withheld', 'ITBIS retenido', 'money'], ['isr_withheld', 'ISR retenido', 'money'], ['total', 'Total', 'money'],
   ];
+  const OPTIONAL = new Set(['modified_ncf', 'exempt', 'tip', 'other_taxes', 'itbis_withheld', 'isr_withheld']);      // solo se muestran si aparecen
+  const EXPORTED = ['name', 'rnc', 'ncf', 'date', 'subtotal', 'itbis', 'tip', 'total'];
   const FORMATS = [['pdf', 'PDF'], ['docx', 'Word (.docx)'], ['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV'], ['json', 'JSON'], ['txt', 'Texto (.txt)']];
   const ocrInputs = {};
   const ocrText = h('textarea', { class: 'input input--area ocr__text', id: 'ocr-text', rows: 8, spellcheck: 'false' });
@@ -217,29 +226,69 @@ export const scannerPage = withClient((view, { signal }) => {
   const readBtn = h('button', { class: 'btn btn--primary', type: 'button', id: 'btn-ocr', disabled: true, onclick: readPages }, icon('scan-line', { size: 18 }), 'Leer datos automáticamente');
   const formatSel = h('select', { class: 'select', id: 'ocr-format', 'aria-label': 'Formato del archivo' }, FORMATS.map(([v, l]) => h('option', { value: v }, l)));
   const txType = h('select', { class: 'select', id: 'ocr-type', 'aria-label': 'Registrar como' },
-    h('option', { value: 'expense' }, 'Gasto'), h('option', { value: 'purchase' }, 'Compra'));
+    h('option', { value: 'expense' }, 'Gasto'), h('option', { value: 'purchase' }, 'Compra (entra al inventario)'), h('option', { value: 'sale' }, 'Venta (sale del inventario)'));
   const registerBtn = h('button', { class: 'btn btn--primary', type: 'button', id: 'btn-register', onclick: registerTx }, icon('plus', { size: 18 }), 'Registrar');
 
   for (const [key, label, type, wide] of OCR_FIELDS) {
     const input = h('input', { class: 'input', id: `ocr-${key}`, type: type === 'date' ? 'date' : 'text', inputmode: type === 'money' ? 'decimal' : undefined, autocomplete: 'off' });
     const badge = h('span', { class: 'badge', hidden: true });
-    ocrInputs[key] = { input, badge, type };
-    ocrResult.append(h('div', { class: `field ${wide ? 'field--wide' : ''}` },
-      h('label', { class: 'field__label', for: `ocr-${key}` }, label, ' ', badge), input));
+    const labelText = h('span', {}, label);
+    const wrap = h('div', { class: `field ${wide ? 'field--wide' : ''}` }, h('label', { class: 'field__label', for: `ocr-${key}` }, labelText, ' ', badge), input);
+    ocrInputs[key] = { input, badge, type, wrap, labelText };
+    input.addEventListener('input', (e) => { if (e.isTrusted) { badge.className = 'badge badge--info'; badge.textContent = 'Editado'; } if (type === 'money') checkSum(); });
+    ocrResult.append(wrap);
   }
+  attachLookup({ rncInput: ocrInputs.rnc.input, nameInput: ocrInputs.name.input, hintHost: ocrInputs.rnc.wrap });
+  const sumCheck = h('p', { class: 'scan-check', 'aria-live': 'polite' });
+  const cents = (key) => Math.round((Number(ocrInputs[key].input.value.replace(/[,\s]/g, '')) || 0) * 100);
+  function checkSum() {
+    const expected = cents('subtotal') + cents('itbis') + cents('tip') + cents('other_taxes'); const total = cents('total');
+    const ok = total > 0 && Math.abs(expected - total) <= 100;
+    sumCheck.dataset.tone = ok ? 'ok' : 'warn';
+    sumCheck.textContent = !total ? '' : ok ? '✓ Los montos cuadran: subtotal + impuestos = total.' : `No cuadra: subtotal + impuestos suman ${money(expected / 100)} y el total es ${money(total / 100)}.`;
+  }
+  // Cómo se registrará: concepto, cuenta, forma de pago y artículos
+  const concept = h('input', { class: 'input', id: 'ocr-concept', type: 'text', maxlength: '300', placeholder: 'En qué se gastó, con tus palabras' });
+  const payment = h('select', { class: 'select', id: 'ocr-payment' });
+  const accountBox = h('div', {}); let account = null;
+  const lines = linesEditor({ kind: () => txType.value });
+  const conceptField = h('div', { class: 'field field--wide' }, h('label', { class: 'field__label', for: 'ocr-concept' }, 'Concepto'), concept);
+  function applyType(keep = {}) {
+    const sale = txType.value === 'sale';
+    ocrInputs.name.labelText.textContent = sale ? 'Cliente' : 'Emisor';
+    conceptField.hidden = txType.value !== 'expense';
+    const wanted = keep.payment ?? payment.value;
+    payment.replaceChildren(...options(sale ? SALE_PAYMENT_METHODS : PURCHASE_PAYMENT_METHODS).filter((o) => !(sale && o.value === '08')).map((o) => h('option', { value: o.value }, o.label)));
+    payment.value = wanted || '';
+    const input = h('input', { class: 'input', id: 'ocr-account', type: 'text', placeholder: 'Opcional' });
+    const code = keep.account ?? '';
+    account = accountControl(input, { groups: sale ? ['income'] : ['expense', 'production', 'cost', 'asset'] });
+    accountBox.replaceChildren(account.node); account.set(code);
+    lines.refresh();
+  }
+  txType.addEventListener('change', () => applyType());
+  const qrNote = h('div', { class: 'alert alert--info', role: 'note', hidden: true }, icon('circle-check', { size: 18 }), h('span', {}, 'RNC, e-NCF, fecha y total tomados del código QR de la DGII impreso en la factura.'));
+  ocrResult.prepend(h('div', { class: 'field field--wide' }, qrNote));
   ocrResult.append(
-    h('div', { class: 'field field--wide' }, ocrWarnings),
+    h('div', { class: 'field field--wide' }, sumCheck, ocrWarnings),
+    h('div', { class: 'field field--wide field--section' }, h('h3', { class: 'form-section__title' }, 'Artículos'), h('p', { class: 'form-section__help' }, 'Los leídos de la factura. Al registrar una compra entran al inventario; en una venta, salen.'), lines.node),
+    h('div', { class: 'field field--wide field--section', 'data-write': '' }, h('h3', { class: 'form-section__title' }, 'Cómo registrarlo')),
+    h('div', { class: 'field', 'data-write': '' }, h('label', { class: 'field__label', for: 'ocr-type' }, 'Registrar como'), txType),
+    h('div', { class: 'field', 'data-write': '' }, h('label', { class: 'field__label', for: 'ocr-payment' }, 'Forma de pago o cobro'), payment),
+    conceptField,
+    h('div', { class: 'field field--wide', 'data-write': '' }, h('label', { class: 'field__label', for: 'ocr-account' }, 'Cuenta contable'), accountBox),
     h('details', { class: 'field field--wide reference' }, h('summary', {}, 'Texto reconocido (puedes corregirlo y volver a analizar)'), ocrText,
-      h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => analyze(ocrText.value).catch((e) => toast.error(e.message)) }, 'Volver a analizar')),
+      h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => analyze([ocrText.value], S.qr).catch((e) => toast.error(e.message)) }, 'Volver a analizar')),
     h('div', { class: 'field field--wide ocr__actions' },
       h('div', { class: 'ocr__group' }, h('span', { class: 'field__label' }, 'Descargar los datos'),
         h('div', { class: 'toolbar' }, formatSel, h('button', { class: 'btn btn--secondary', type: 'button', onclick: downloadData }, icon('download', { size: 18 }), 'Descargar'))),
       h('div', { class: 'ocr__group', 'data-write': '' }, h('span', { class: 'field__label' }, 'Registrar en la contabilidad'),
-        h('div', { class: 'toolbar' }, txType, registerBtn))));
+        h('div', { class: 'toolbar' }, registerBtn))));
+  applyType();
 
   ocrBox.replaceChildren(
     h('div', { class: 'card__header' }, h('div', {}, h('h2', { id: 'ocr-title' }, '3. Lee los datos (opcional)'),
-      h('p', {}, 'El texto se reconoce en este equipo; se detectan emisor, RNC, NCF, fecha y montos para descargarlos o registrarlos como gasto o compra.'))),
+      h('p', {}, 'Empieza sola al importar. Todo se reconoce en este equipo: emisor, RNC, NCF, fecha, montos, artículos y el código QR de los e-CF.'))),
     h('div', { class: 'card__body stack' }, h('div', { class: 'toolbar' }, readBtn), ocrStatus, ocrProgress, ocrResult));
 
   function setOcrStatus(text, pct = null) {
@@ -248,39 +297,76 @@ export const scannerPage = withClient((view, { signal }) => {
   }
 
   async function readPages() {
-    if (!S.pages.length) return;
+    if (!S.pages.length || S.reading) return;
     readBtn.disabled = true; readBtn.classList.add('is-loading');
-    const texts = [];
+    S.reading = true;
+    const texts = []; const alternates = [[], []]; const codes = new Set(); const readers = [];
     try {
       let n = 0;
       const total = S.pages.length;
       for (const p of S.pages) {
         n += 1;
         const images = [];
-        if (p.kind === 'image') images.push(p.blob);
+        if (p.kind === 'image') images.push(p.source);
         else {
           setOcrStatus(`Abriendo «${p.name}»…`, 0);
           const fd = new FormData(); fd.append('file', p.file, p.file.name);
           const res = await upload(scoped('/scanner/pdf-text'), fd, { signal });
-          for (const page of res.pages) { if (page.text) texts.push(page.text); else images.push(base64ToBlob(page.image)); }
+          for (const page of res.pages) {
+            if (page.qr_image) {
+              const picture = base64ToBlob(page.qr_image); const quick = await readQr(picture);
+              for (const c of quick.length || !looksElectronic(page.text) ? quick : await readQr(picture, { deep: true })) codes.add(c);
+            }
+            if (page.text) { texts.push(page.text); alternates.forEach((a) => a.push(page.text)); } else images.push(base64ToBlob(page.image));
+          }
         }
         for (const img of images) {
-          texts.push(await recognize(img, (fraction, stage) => setOcrStatus(`${stage}: página ${n} de ${total}… ${Math.round(fraction * 100)} %`, Math.round(fraction * 100))));
+          setOcrStatus(`Buscando el código QR: página ${n} de ${total}…`, 0);
+          const quick = await readQr(img);
+          quick.forEach((c) => codes.add(c));
+          const reader = pageReader(img, (fraction, stage) => setOcrStatus(`${stage}: página ${n} de ${total}… ${Math.round(fraction * 100)} %`, Math.round(fraction * 100)));
+          const first = await reader.first();
+          if (first.degrees && p.kind === 'image') await mutate(p, (b) => rotate(b, first.degrees));      // la foto estaba de lado
+          if (!quick.length && looksElectronic(first.text)) {
+            setOcrStatus(`Comprobante electrónico: buscando su código QR en la página ${n} de ${total}…`, 100);
+            for (const c of await readQr(img, { deep: true })) codes.add(c);
+          }
+          readers.push({ reader, at: texts.length });
+          texts.push(first.text); alternates.forEach((a) => a.push(''));
         }
       }
-      ocrText.value = texts.join('\n\n----- página siguiente -----\n\n').trim();
+      const join = (list) => list.join('\n\n----- página siguiente -----\n\n').trim();
+      S.qr = [...codes].slice(0, 20);
+      ocrText.value = join(texts);
+      if (ocrText.value || S.qr.length) {
+        // Si algo quedó dudoso, se vuelve a leer con otro tratamiento de la imagen y se contrastan las lecturas
+        let res = await analyze([ocrText.value], S.qr);
+        for (let round = 0; round < 2 && readers.length && readers.length <= 5 && doubtful(res); round += 1) {
+          for (const [i, r] of readers.entries()) {
+            setOcrStatus(`Comprobando los datos dudosos: ${i + 1} de ${readers.length}…`, 0);
+            alternates[round][r.at] = (await r.reader.more(round)).text;
+          }
+          res = await analyze([ocrText.value, ...alternates.slice(0, round + 1).map(join)], S.qr);
+        }
+        finishAnalysis(res);
+        return;
+      }
       if (!ocrText.value) { toast.warning('No se reconoció texto. Prueba con una foto más nítida y bien iluminada.'); return; }
-      await analyze(ocrText.value);
     } catch (err) {
       if (err.name !== 'AbortError') toast.error(err.message);
     } finally {
-      readBtn.disabled = !S.pages.length; readBtn.classList.remove('is-loading'); setOcrStatus(null);
+      S.reading = false; readBtn.disabled = !S.pages.length; readBtn.classList.remove('is-loading'); setOcrStatus(null);
     }
   }
 
-  async function analyze(text) {
-    if (!text.trim()) return;
-    const res = await api(scoped('/scanner/extract'), { method: 'POST', body: { text: text.slice(0, 100000) }, signal });
+  function doubtful(res) {
+    const f = res.fields; const sure = (key) => f[key]?.confidence === 'high';
+    return !res.balanced || !sure('ncf') || !sure('rnc') || !sure('date') || (!res.items.length && res.direction !== 'purchase');
+  }
+
+  async function analyze([text, ...others], qr = []) {
+    if (!text.trim() && !qr?.length) return null;
+    const res = await api(scoped('/scanner/extract'), { method: 'POST', body: { text: text.slice(0, 100000), alternates: others.filter(Boolean).map((t) => t.slice(0, 100000)), qr: qr ?? [] }, signal });
     S.ocr = res;
     for (const [key, , type] of OCR_FIELDS) {
       const f = res.fields[key] ?? { value: null, confidence: 'none' };
@@ -290,9 +376,23 @@ export const scannerPage = withClient((view, { signal }) => {
       badge.hidden = false; badge.className = `badge ${cls}`; badge.textContent = label;
       badge.title = f.source ? `Leído de: ${f.source}` : '';
       if (type === 'money' && f.value) input.title = money(f.value);
+      ocrInputs[key].wrap.hidden = OPTIONAL.has(key) && !f.value;
     }
+    const s = res.suggestion;
+    txType.value = s.type; txType.dispatchEvent(new Event('change'));
+    applyType({ payment: s.payment_method, account: s.account_code });
+    concept.value = s.concept ?? '';
+    S.purchaseClass = s.purchase_class;
+    lines.set(res.items.map((i) => ({ ...i, track: true })));
+    qrNote.hidden = !res.from_qr;
+    checkSum();
     ocrWarnings.replaceChildren(...res.warnings.map((w) => h('div', { class: 'alert alert--warning', role: 'note' }, icon('triangle-alert', { size: 18 }), h('span', {}, w))));
     ocrResult.hidden = false;
+    return res;
+  }
+
+  function finishAnalysis(res) {
+    if (!res) return;
     // Sugerencias para el documento: nombre, fecha y notas con lo leído
     const v = ocrValues();
     if (v.ncf && name.value.startsWith('Escaneo ')) name.value = `Factura ${v.ncf}${v.name ? ` · ${v.name}` : ''}`.slice(0, 120);
@@ -311,33 +411,46 @@ export const scannerPage = withClient((view, { signal }) => {
     return out;
   }
 
+  const exported = () => { const v = ocrValues(); return Object.fromEntries(EXPORTED.map((k) => [k, v[k]])); };
   const apiMessage = (err) => (err.details?.length ? err.details.map((d) => d.message).join(' ') : err.message);
 
   async function downloadData() {
     try {
-      await downloadPost(scoped('/scanner/export'), { format: formatSel.value, filename: name.value.trim() || 'Documento escaneado', fields: ocrValues(), text: ocrText.value.slice(0, 100000) });
+      await downloadPost(scoped('/scanner/export'), { format: formatSel.value, filename: name.value.trim() || 'Documento escaneado', fields: exported(), text: ocrText.value.slice(0, 100000) });
     } catch (err) { toast.error(apiMessage(err)); }
   }
 
   async function registerTx() {
     const v = ocrValues();
-    if (!v.name || !v.date || !v.subtotal) { toast.error('Para registrar hacen falta emisor, fecha y subtotal.'); return; }
-    const type = txType.value;
+    const type = txType.value; const sale = type === 'sale';
+    if (!v.date || !v.subtotal || (!v.name && type !== 'expense')) { toast.error(`Para registrar hacen falta ${sale ? 'cliente' : 'emisor'}, fecha y subtotal.`); return; }
+    const items = lines.get(); const problem = lines.validate(items);
+    if (problem) { toast.error(problem); return; }
+    const credit = ['B04', 'E34'].includes((v.ncf ?? '').slice(0, 3)) ? -1 : 1;
+    const itbis = Number(v.itbis || 0); const exempt = itbis > 0 ? Math.min(Number(v.exempt || 0), Number(v.subtotal)) : Number(v.subtotal);
+    const taxed = Number(v.subtotal) - exempt;
+    // En una nota de crédito los importes van en negativo y el servidor no admite un exento negativo: todo va en la base
+    const amounts = credit < 0 ? { taxable_amount: (-Number(v.subtotal)).toFixed(2), exempt_amount: '0.00' } : { taxable_amount: taxed.toFixed(2), exempt_amount: exempt.toFixed(2) };
     const body = {
       type, transaction_date: v.date, ncf: v.ncf, third_party_name: v.name, third_party_rnc: v.rnc,
-      purchase_class: type === 'purchase' ? '09' : '02', legal_tip: v.tip || '0.00',
-      ...(Number(v.itbis || 0) > 0 ? { taxable_amount: v.subtotal, itbis_treatment: 'manual', itbis_amount: v.itbis }
-        : { taxable_amount: '0.00', itbis_treatment: 'exempt', exempt_amount: v.subtotal }),
-      notes: 'Registrado desde el escáner (lectura automática). Revisa forma de pago y retenciones.',
+      ...(sale ? { income_type: '01' } : { purchase_class: S.purchaseClass || (type === 'purchase' ? '09' : '02') }),
+      ...amounts, ...(itbis > 0 ? { itbis_treatment: 'manual', itbis_amount: (credit * itbis).toFixed(2) } : { itbis_treatment: 'exempt' }),
+      legal_tip: v.tip || '0.00', other_taxes: v.other_taxes || '0.00', modified_ncf: v.modified_ncf, payment_method: payment.value || null, account_code: account.get() || null,
+      ...(type === 'expense' ? { concept: concept.value.trim() || null } : {}), lines: items,
+      ...(v.itbis_withheld || v.isr_withheld ? { itbis_withheld: v.itbis_withheld || '0.00', isr_withheld: v.isr_withheld || '0.00' } : {}),
+      notes: 'Registrado desde el escáner (lectura automática).',
     };
     registerBtn.disabled = true;
+    let registered = false;      // ya guardado: no se puede registrar dos veces
     try {
       const res = await api(scoped('/transactions'), { method: 'POST', body });
       for (const w of res.warnings ?? []) toast.warning(w.message);
       S.transaction = { id: res.item.id, ncf: res.item.ncf, third_party_name: res.item.third_party_name };
       renderTx();
-      toast.success(`${type === 'purchase' ? 'Compra registrada' : 'Gasto registrado'}. Completa la forma de pago en ${type === 'purchase' ? 'Compras' : 'Gastos'}; el PDF quedará vinculado.`);
-    } catch (err) { toast.error(apiMessage(err)); } finally { registerBtn.disabled = false; }
+      registered = true; registerBtn.lastChild.textContent = 'Registrado';
+      const moved = res.item.lines.filter((l) => l.item_id).length;
+      toast.success(`${{ purchase: 'Compra registrada', expense: 'Gasto registrado', sale: 'Venta registrada' }[type]}${moved ? `: ${moved} ${moved === 1 ? 'artículo actualizado' : 'artículos actualizados'} en el inventario` : ''}. El PDF quedará vinculado.`);
+    } catch (err) { toast.error(apiMessage(err)); } finally { registerBtn.disabled = registered; }
   }
 
   // ------------------------------------------------------------------ datos del documento y generación
@@ -444,7 +557,7 @@ export const scannerPage = withClient((view, { signal }) => {
     renderTx();
     resultBox.hidden = true;
     for (const box of [sourceBox, pagesBox, ocrBox, formBox]) box.hidden = false;
-    S.ocr = null; ocrResult.hidden = true; ocrText.value = ''; ocrWarnings.replaceChildren();
+    S.ocr = null; S.qr = []; registerBtn.disabled = false; registerBtn.lastChild.textContent = 'Registrar'; lines.set([]); ocrResult.hidden = true; ocrText.value = ''; ocrWarnings.replaceChildren();
     renderPages();
   }
 

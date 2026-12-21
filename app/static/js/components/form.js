@@ -2,10 +2,13 @@ import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { confirmDialog } from './dialog.js';
 import { money } from '../core/format.js';
+import { accountControl } from './accountPicker.js';
+import { linesEditor } from './lines.js';
 
 let uid = 0;
 const MONEY_RE = /^-?\d+(\.\d{1,2})?$/;
 const DECIMAL_RE = /^-?\d+(\.\d{1,3})?$/;
+const COST_RE = /^\d+(\.\d{1,6})?$/;
 
 function buildItems(field, id) {
   // Repetidor de líneas (descripción, cantidad, precio) para cotizaciones.
@@ -48,13 +51,16 @@ function buildFile(field, id) {
 function buildControl(field, id) {
   if (field.type === 'items') return buildItems(field, id);
   if (field.type === 'file') return buildFile(field, id);
+  if (field.type === 'custom') return field.control;
+  if (field.type === 'lines') return linesEditor({ kind: () => field.kind });
   const common = { id, name: field.name, class: field.type === 'select' ? 'select' : 'input' };
   let input;
   if (field.type === 'textarea') input = h('textarea', { ...common, class: 'input input--area', rows: 3 });
   else if (field.type === 'select') input = h('select', common, field.options.map((o) => h('option', { value: o.value }, o.label)));
   else if (field.type === 'date') input = h('input', { ...common, type: 'date' });
   else if (field.type === 'password') input = h('input', { ...common, type: 'password', autocomplete: field.autocomplete ?? 'off', spellcheck: 'false' });
-  else input = h('input', { ...common, type: 'text', inputmode: field.type === 'money' || field.type === 'number' ? 'decimal' : undefined, autocomplete: 'off' });
+  else input = h('input', { ...common, type: 'text', placeholder: field.placeholder, inputmode: ['money', 'number', 'cost'].includes(field.type) ? 'decimal' : undefined, autocomplete: 'off' });
+  if (field.type === 'account') return accountControl(input, { groups: field.groups });
   return {
     input, node: input,
     get: () => input.value,
@@ -64,10 +70,14 @@ function buildControl(field, id) {
 
 function buildSection(field) {
   // Encabezado que agrupa campos del formulario (no envía ningún valor).
+  // Con `collapsed`, el grupo empieza plegado: los datos poco usados no estorban al registrar.
+  const toggle = field.collapsed ? h('button', { class: 'form-section__toggle', type: 'button', 'aria-expanded': 'false' }, icon('chevron-right', { size: 16 }), field.label) : null;
   const wrap = h('div', { class: 'field field--wide field--section' },
-    h('h3', { class: 'form-section__title' }, field.label), field.help ? h('p', { class: 'form-section__help' }, field.help) : null);
+    h('h3', { class: 'form-section__title' }, toggle ?? field.label), field.help ? h('p', { class: 'form-section__help' }, field.help) : null);
   const control = { input: wrap, node: wrap, get: () => '', set: () => {} };
-  return { field, wrap, control, visible: true, section: true, value: () => '', setError() {} };
+  const section = { field, wrap, control, visible: true, section: true, folded: Boolean(field.collapsed), toggle, value: () => '', setError() {} };
+  section.fold = (value) => { section.folded = value; toggle?.setAttribute('aria-expanded', String(!value)); };
+  return section;
 }
 
 function buildField(field) {
@@ -103,9 +113,9 @@ function buildField(field) {
 }
 
 function normalize(field, raw) {
-  if (field.type === 'items' || field.type === 'file' || field.type === 'password') return raw ?? '';
+  if (field.type === 'items' || field.type === 'lines' || field.type === 'custom' || field.type === 'file' || field.type === 'password') return raw ?? '';
   const text = String(raw ?? '').trim();
-  if (field.type === 'money' || field.type === 'number') return text.replace(/[,\s]/g, '');
+  if (['money', 'number', 'cost'].includes(field.type)) return text.replace(/[,\s]/g, '');
   return text;
 }
 
@@ -125,6 +135,7 @@ function validate(field, value) {
     return null;
   }
   if (!value) return field.required ? 'Este campo es obligatorio.' : null;
+  if (field.type === 'cost' && !COST_RE.test(value)) return 'Escribe un costo válido, con hasta 6 decimales.';
   if (field.type === 'money' && !MONEY_RE.test(value.replace(/^-/, field.allowNegative ? '-' : '#'))) return 'Escribe un importe válido, con hasta 2 decimales.';
   if (field.type === 'number' && !DECIMAL_RE.test(value)) return 'Escribe un número válido.';
   return null;
@@ -132,11 +143,19 @@ function validate(field, value) {
 
 /** Abre un formulario modal. `onSubmit(values)` debe lanzar ApiError si el servidor rechaza los datos.
  *  Devuelve una promesa con true si se guardó. */
-export function openForm({ title, description = null, fields, values = {}, submitLabel = 'Guardar', onSubmit, wide = false, prepare = null }) {
+export function openForm({ title, description = null, fields, values = {}, submitLabel = 'Guardar', onSubmit, wide = false, prepare = null, summary = null, againLabel = null }) {
   return new Promise((resolve) => {
     const titleId = `form-title-${++uid}`;
     const controls = fields.map(buildField);
     controls.forEach((c) => { c.control.set(values[c.field.name] ?? c.field.default ?? ''); c.control.refreshEcho?.(); });
+    // Cada campo pertenece a la sección que lo precede; una sección plegada con datos propios se abre sola
+    let section = null;
+    for (const c of controls) { if (c.section) section = c; else c.group = section; }
+    for (const s of controls.filter((c) => c.section && c.folded)) {
+      const isDefault = (c) => { const v = c.value(); return Array.isArray(v) ? !v.length : [String(c.field.default ?? ''), ''].includes(String(v)) || (c.field.type === 'money' && Number(v) === 0); };
+      if (controls.some((c) => c.group === s && !isDefault(c))) s.fold(false);
+      s.toggle.addEventListener('click', () => { s.fold(!s.folded); applyVisibility(); });
+    }
     prepare?.(controls);
 
     const alertBox = h('div', { class: 'alert alert--danger', role: 'alert', hidden: true });
@@ -151,9 +170,11 @@ export function openForm({ title, description = null, fields, values = {}, submi
     };
     const cancel = h('button', { class: 'btn btn--secondary', type: 'button' }, 'Cancelar');
     const submit = h('button', { class: 'btn btn--primary', type: 'submit', title: 'Ctrl + Enter' }, submitLabel);
+    const again = againLabel ? h('button', { class: 'btn btn--secondary', type: 'button', title: 'Guarda y abre otro formulario en blanco' }, againLabel) : null;
+    const summaryBox = summary ? h('div', { class: 'form__summary', 'aria-live': 'polite' }) : null;
     const form = h('form', { class: 'form', novalidate: true },
       h('div', { class: 'form-grid' }, controls.map((c) => c.wrap)), statusBox, alertBox,
-      h('div', { class: 'dialog__actions dialog__actions--flush' }, cancel, submit));
+      h('div', { class: 'dialog__actions dialog__actions--flush' }, summaryBox, cancel, again, submit));
     const dialog = h('dialog', { class: `dialog dialog--form ${wide ? 'dialog--wide' : ''}`, 'aria-labelledby': titleId },
       h('div', { class: 'dialog__body' }, h('h2', { class: 'dialog__title', id: titleId }, title),
         description ? h('p', { class: 'dialog__text' }, description) : null, form));
@@ -164,12 +185,17 @@ export function openForm({ title, description = null, fields, values = {}, submi
       const current = all();
       for (const c of controls) {
         c.visible = !c.field.showIf || c.field.showIf(current);
-        c.wrap.hidden = !c.visible;
+        c.wrap.hidden = !c.visible || Boolean(c.group?.folded);
       }
+      summaryBox?.replaceChildren(...summary(current).map(([label, value]) => h('span', {}, `${label} `, h('strong', { class: 'tabular' }, value))));
     }
+    let next = false;      // «Guardar y agregar otro»
+    again?.addEventListener('click', () => { next = true; form.requestSubmit(); });
     form.addEventListener('input', () => { dirty = true; applyVisibility(); });
     form.addEventListener('change', () => { dirty = true; applyVisibility(); });
     applyVisibility();
+
+    const reveal = (c) => { if (c.group?.folded) { c.group.fold(false); applyVisibility(); } };
 
     async function requestClose() {
       if (!dirty || await confirmDialog({ title: 'Descartar cambios', message: 'Tienes cambios sin guardar. Si cierras, se perderán.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', danger: true })) dialog.close('cancel');
@@ -178,33 +204,35 @@ export function openForm({ title, description = null, fields, values = {}, submi
     // Ctrl/⌘ + Enter guarda desde cualquier campo (también desde las notas)
     form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
     dialog.addEventListener('cancel', (e) => { e.preventDefault(); requestClose(); });
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'saved'); });
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'again' ? 'again' : dialog.returnValue === 'saved'); });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      const goOn = next; next = false;
+      if (submit.disabled) return;
       alertBox.hidden = true;
       controls.forEach((c) => c.setError(null));
       const current = all();
       let firstInvalid = null;
       for (const c of controls) {
         if (!c.visible || c.section) continue;
-        const message = validate(c.field, current[c.field.name]);
-        if (message) { c.setError(message); firstInvalid ||= c; }
+        const message = c.control.validate ? c.control.validate(current[c.field.name]) : validate(c.field, current[c.field.name]);
+        if (message) { c.setError(message); reveal(c); firstInvalid ||= c; }
       }
       if (firstInvalid) { firstInvalid.control.input.focus(); return; }
 
       const body = {};
       for (const c of controls) if (c.visible && !c.section) body[c.field.name] = current[c.field.name];
-      submit.disabled = true; submit.classList.add('is-loading');
+      submit.disabled = true; if (again) again.disabled = true; submit.classList.add('is-loading');
       try {
         await onSubmit(body, { setStatus });
-        dialog.close('saved');
+        dialog.close(goOn ? 'again' : 'saved');
       } catch (err) {
-        submit.disabled = false; submit.classList.remove('is-loading'); setStatus(null);
+        submit.disabled = false; if (again) again.disabled = false; submit.classList.remove('is-loading'); setStatus(null);
         const unmatched = [];
         for (const d of err.details ?? []) {
           const target = controls.find((c) => !c.section && (d.field === c.field.name || d.field?.startsWith(`${c.field.name}.`)));
-          if (target) { target.setError(d.message); firstInvalid ||= target; } else unmatched.push(d.message);
+          if (target) { target.setError(d.message); reveal(target); firstInvalid ||= target; } else unmatched.push(d.message);
         }
         if (firstInvalid) firstInvalid.control.input.focus();
         if (!firstInvalid || unmatched.length) {

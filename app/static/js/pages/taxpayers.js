@@ -1,6 +1,7 @@
 import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
-import { upload } from '../core/api.js';
+import { api, upload } from '../core/api.js';
+import { eachBatch } from '../core/rncList.js';
 import { formatDate } from '../core/format.js';
 import { crudPage } from '../components/crud.js';
 import { openForm } from '../components/form.js';
@@ -41,8 +42,20 @@ async function importDirectory() {
       { name: 'password', label: 'Contraseña del Excel (si tiene)', type: 'password', autocomplete: 'off' },
     ],
     onSubmit: async (values, { setStatus }) => {
+      const file = values.file[0];
+      if (!/\.xls[xm]$/i.test(file.name)) {      // listado de la DGII: se abre aquí y se envía por partes
+        result = { added: 0, updated: 0, total: 0 };
+        const read = await eachBatch(file, async (rows, done) => {
+          const r = await api('/taxpayers/batch', { method: 'POST', body: { rows } });
+          result.added += r.added; result.updated += r.updated;
+          setStatus(`Importando… ${(result.added + result.updated + r.skipped).toLocaleString('es-DO')} contribuyentes. No cierres esta ventana.`, Math.round(done * 100));
+        });
+        if (!read) throw new Error('No se reconoció el formato del listado de RNC de la DGII.');
+        result.total = (await api('/taxpayers?limit=1')).directory_size;
+        return;
+      }
       const form = new FormData();
-      form.append('file', values.file[0]);
+      form.append('file', file);
       if (values.password) form.append('password', values.password);
       setStatus('Subiendo…', 0);
       result = await upload('/taxpayers/import', form, { onProgress: (p) => setStatus(p < 100 ? `Subiendo… ${p} %` : 'Procesando…', p) });

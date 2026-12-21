@@ -18,6 +18,7 @@ DGII_AMOUNTS = (
     "isr_perceived", "selective_tax", "other_taxes", "legal_tip", *cat.COLLECTION_COLUMNS,
 )
 DGII_CODES = ("purchase_class", "income_type", "payment_method", "isr_withholding_type")
+NO_PARTY = "Sin proveedor"
 EXTRA_TAXES = ("selective_tax", "other_taxes", "legal_tip")
 
 
@@ -53,7 +54,7 @@ def treatment_of(tx: Transaction) -> str:
     return "manual" if D(tx.itbis_amount) != 0 else "exempt"
 
 
-def normalize_fields(data: dict, *, creating: bool = False) -> dict:
+def normalize_fields(data: dict, *, creating: bool = False, type_: str | None = None) -> dict:
     out = dict(data)
     if "ncf" in out:
         out["ncf"] = normalize_ncf(out["ncf"])
@@ -69,8 +70,16 @@ def normalize_fields(data: dict, *, creating: bool = False) -> dict:
     if "third_party_rnc" in out:
         value = blank_to_none(out["third_party_rnc"])
         out["third_party_rnc"] = normalize_rnc(value, "third_party_rnc") if value else None
-    if "notes" in out:
-        out["notes"] = blank_to_none(out["notes"])
+    for name in ("notes", "concept"):
+        if name in out:
+            out[name] = blank_to_none(out[name])
+    if creating or "third_party_name" in out:
+        name = blank_to_none(out.get("third_party_name"))
+        if name is None and out.get("type", type_) == "expense":
+            name = NO_PARTY      # un gasto escrito a mano (peaje, propina…) puede no tener proveedor
+        if name is None:
+            raise ValidationFailed("third_party_name", "Este campo es obligatorio.")
+        out["third_party_name"] = name
     return out
 
 
@@ -162,7 +171,8 @@ def list_transactions(
     filters = [Transaction.type == type_, *date_filters(Transaction.transaction_date, date_from, date_to)]
     if q and q.strip():
         like = f"%{q.strip()}%"
-        filters.append(or_(Transaction.ncf.ilike(like), Transaction.third_party_name.ilike(like), Transaction.third_party_rnc.ilike(like)))
+        filters.append(or_(Transaction.ncf.ilike(like), Transaction.third_party_name.ilike(like), Transaction.third_party_rnc.ilike(like),
+                           Transaction.concept.ilike(like)))
     stmt = repo.query().where(*filters)
     items, total = repo.paginate(stmt, order_by=[Transaction.transaction_date.desc(), Transaction.created_at.desc()], limit=limit, offset=offset)
 

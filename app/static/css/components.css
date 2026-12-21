@@ -251,7 +251,7 @@ dialog.dialog--wide { width: min(780px, calc(100vw - 24px)); }
 .field--wide { grid-column: 1 / -1; }
 .field__req { color: var(--danger); }
 .input--area { padding: 9px 11px; min-height: 84px; resize: vertical; }
-.dialog__actions--flush { padding: 14px 0 0; position: sticky; bottom: -20px; background: var(--surface); border-top: 1px solid var(--rule-soft); margin-top: 4px; }
+.dialog__actions--flush { padding: 12px 0 16px; position: sticky; bottom: 0; z-index: 5; flex-wrap: wrap; background: var(--surface); border-top: 1px solid var(--rule-soft); margin: 4px 0 -20px; }
 .dialog--form .dialog__body { padding-bottom: 20px; gap: 14px; }
 @media (max-width: 599px) { .form-grid { grid-template-columns: 1fr; } }
 
@@ -395,3 +395,71 @@ dialog.dialog--wide { width: min(780px, calc(100vw - 24px)); }
   .users-actions { justify-content: flex-start; }
   .roles-legend__list { grid-template-columns: 1fr; }
 }
+
+/* ---------- Sugerencias mientras se escribe ---------- */
+.suggest { position: relative; }
+.suggest > .input { width: 100%; }
+.suggest__list { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content; max-width: min(520px, 88vw); max-height: 288px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
+.suggest__list[hidden] { display: none; }
+.suggest__item { display: grid; gap: 1px; padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.suggest__item:hover { background: var(--surface-hover); }
+.suggest__item[aria-selected="true"] { background: var(--primary-soft); box-shadow: inset 2px 0 0 var(--primary); }
+.suggest__title { font-size: var(--fs-base); overflow-wrap: anywhere; }
+.suggest__meta { font-size: var(--fs-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lookup-hint:empty { display: none; }
+.lookup-hint[data-tone="info"] { color: var(--text-muted); }
+.lookup-hint[data-tone="warn"] { color: var(--warning); }
+
+/* ---------- Artículos de una factura ---------- */
+.lines { display: grid; gap: 10px; }
+.lines__row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 118px 116px auto; gap: 6px 8px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--rule-soft); }
+.lines__row--material { grid-template-columns: minmax(0, 1fr) 110px auto; }
+.lines__row .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+.lines__amount { text-align: right; font-weight: 600; font-size: var(--fs-sm); white-space: nowrap; }
+.lines__info { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--fs-sm); min-height: 20px; }
+.lines__status { color: var(--text-muted); }
+.lines__status[data-tone="ok"] { color: var(--success); }
+.lines__status[data-tone="warn"] { color: var(--warning); }
+.lines__status[data-tone="new"] { color: var(--primary-text); }
+.lines__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 10px; }
+.lines__sum { font-size: var(--fs-sm); color: var(--text-secondary); }
+.select--native { padding: 4px 8px; min-height: 32px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text-primary); font: inherit; font-size: var(--fs-sm); }
+.select--native[hidden] { display: none; }
+@media (max-width: 599px) {
+  .lines__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; }
+  .lines__row .lines__desc { grid-column: 1 / -1; }
+  .lines__row .lines__amount { grid-column: 1 / 3; grid-row: 3; text-align: left; }
+  .lines__row--material { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+/* ---------- Secciones plegables, resumen y gasto rápido ---------- */
+.form-section__toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.form-section__toggle .icon, .form-section__toggle svg { transition: transform var(--dur-fast) var(--ease); }
+.form-section__toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.form-section__toggle:hover { color: var(--primary-text); }
+.form__summary { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-right: auto; align-items: center; font-size: var(--fs-sm); color: var(--text-secondary); }
+.form__summary strong { color: var(--text-primary); }
+.quick { display: grid; gap: 6px; padding: 16px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--rule-soft); border-radius: var(--radius-lg); }
+.quick__label { font-weight: 600; }
+.quick__row { display: flex; gap: 8px; }
+.quick__input { flex: 1; min-width: 0; }
+@media (max-width: 599px) {
+  .quick__row { flex-direction: column; }
+  .form__summary { flex-basis: 100%; }
+  .dialog__actions--flush { gap: 8px; }
+  .dialog__actions--flush .btn { flex: 1 1 auto; padding-inline: 10px; }
+}
+.cell-sub { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--text-muted); }
+
+/* ---------- Catálogo de cuentas, créditos ---------- */
+.account--l1, .account--l2 { font-weight: 600; }
+.account--l4 { padding-left: 16px; }
+.table .is-group { background: var(--surface-raised); font-weight: 600; }
+.summary-card { margin-bottom: 16px; }
+.summary-card > summary { cursor: pointer; list-style: revert; }
+.segmented { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--radius-md); overflow: hidden; }
+.segmented__btn { min-height: var(--tap); padding: 0 16px; border: 0; background: var(--surface); color: var(--text-secondary); font: inherit; cursor: pointer; }
+.segmented__btn[aria-pressed="true"] { background: var(--primary-solid); color: #fff; }
+.scan-check { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--success); }
+.scan-check[data-tone="warn"] { color: var(--warning); }
+.scan-check:empty { display: none; }

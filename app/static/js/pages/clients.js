@@ -4,10 +4,13 @@ import { state, setClient, emit } from '../core/state.js';
 import { crudPage } from '../components/crud.js';
 import { confirmDialog } from '../components/dialog.js';
 import { toast } from '../components/toast.js';
+import { attachTaxpayerLookup } from '../components/taxpayerLookup.js';
 
 const TABLE_NAMES = {
   transactions: 'ventas, compras y gastos', inventory_items: 'artículos de inventario', fixed_assets: 'activos fijos',
   liabilities: 'pasivos', equity_entries: 'partidas de patrimonio', cash_movements: 'movimientos de caja',
+  accounts: 'cuentas contables', transaction_lines: 'líneas de factura', inventory_movements: 'movimientos de inventario',
+  production_orders: 'órdenes de producción', settlements: 'abonos', voided_ncfs: 'comprobantes anulados',
   quotations: 'cotizaciones', quotation_items: 'líneas de cotización', documents: 'documentos', document_transactions: 'vínculos de documentos',
 };
 const describeUsage = (usage) => Object.entries(usage).filter(([t]) => t !== 'document_transactions' && t !== 'quotation_items')
@@ -21,6 +24,7 @@ export const clientsPage = crudPage({
   itemName: 'Cliente', masculine: true, addLabel: 'Nuevo cliente', searchPlaceholder: 'Buscar por razón social, RNC o teléfono',
   emptyTitle: 'Todavía no hay clientes', emptyText: 'Crea el primer cliente para empezar a registrar su contabilidad.',
   archivable: true,
+  prepare: (controls) => attachTaxpayerLookup(controls, { rncField: 'rnc', nameField: 'legal_name' }),
   editTitle: (r) => `Editar ${r.legal_name}`,
   columns: [
     { label: 'Razón social', cell: (r) => h('span', {}, r.legal_name, r.id === state.clientId ? h('span', { class: 'badge badge--success badge--inline' }, 'Activo') : null) },
@@ -30,8 +34,8 @@ export const clientsPage = crudPage({
     { label: 'Correo', cell: (r) => r.email ?? '—' },
   ],
   fields: [
-    { name: 'legal_name', label: 'Razón social', type: 'text', required: true, wide: true },
-    { name: 'rnc', label: 'RNC o cédula', type: 'text', required: true, help: '9 dígitos (RNC) u 11 (cédula). Se admiten guiones.' },
+    { name: 'rnc', label: 'RNC o cédula', type: 'text', required: true, help: '9 dígitos (RNC) u 11 (cédula). El nombre aparece mientras escribes.' },
+    { name: 'legal_name', label: 'Razón social', type: 'text', required: true },
     { name: 'tax_regime', label: 'Régimen tributario', type: 'text', required: true, help: 'Texto libre.' },
     { name: 'phone', label: 'Teléfono', type: 'text', required: true },
     { name: 'email', label: 'Correo electrónico', type: 'text', nullable: true },
