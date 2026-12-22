@@ -28,6 +28,13 @@ Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detallad
   principal phrconsultas@gmail.com (panel → [O]).
 - Copia diaria en Google Drive hecha por la propia PC; las copias de la v1.5 se pueden restaurar en la v1.6.
 
+### Novedades de la v1.8: los escaneos aparecen con su foto y sus datos
+- El **Archivo documental** muestra la foto de cada escaneo con su emisor, NCF y total. «Ver» enseña la foto junto a los
+  datos leídos y los artículos; «Datos» abre el documento con lo escaneado (también en Word, Excel, CSV, JSON o texto).
+- Los datos se guardan tal como quedaron corregidos en el escáner. El documento de datos se genera al pedirlo.
+- Los escaneos anteriores a la v1.8 siguen en el archivo, sin miniatura ni datos: hay que volver a escanearlos para tenerlos.
+- Migración `0010` (solo añade la tabla `document_scans`; se aplica sola al desplegar).
+
 ### Novedades de la v1.7: inventario conectado, cuentas y escáner nuevo
 - Compras y ventas con artículos que mueven el inventario (kardex, costo promedio, mermas) y costo de ventas en los estados.
 - Autocompletado de RNC/cédula mientras se escribe; el listado de la DGII se importa por partes (cabe en Vercel).

@@ -19,6 +19,7 @@ import { accountControl } from '../components/accountPicker.js';
 import { PURCHASE_PAYMENT_METHODS, SALE_PAYMENT_METHODS, options } from '../core/dgii.js';
 import { downloadPost } from '../core/download.js';
 import { money } from '../core/format.js';
+import { SCAN_FORMATS as FORMATS, scanPanel } from '../components/scanData.js';
 
 const MAX_PAGES = LIMITS.scanPages;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -36,7 +37,7 @@ export const scannerPage = withClient((view, { signal }) => {
   const driveNotice = h('div', { hidden: true });
   const resultBox = h('section', { class: 'card', hidden: true, 'aria-label': 'Resultado' });
   const stack = h('div', { class: 'stack' }, driveNotice, sourceBox, cameraBox, pagesBox, ocrBox, formBox, resultBox);
-  view.append(pageHeader('Escáner', 'Captura o importa páginas, lee sus datos automáticamente, descárgalos en el formato que quieras y guarda el PDF en Google Drive.'), stack);
+  view.append(pageHeader('Escáner', 'Captura o importa páginas, lee sus datos automáticamente y guarda la foto junto con ellos en el archivo documental del cliente.'), stack);
 
   // Los archivos se guardan en Google Drive: sin Drive se puede leer y descargar, pero no guardar el PDF.
   api('/documents/storage', { signal }).then((st) => {
@@ -166,7 +167,7 @@ export const scannerPage = withClient((view, { signal }) => {
     } catch (err) { toast.error(err.message); }
   }
   function move(i, delta) { const j = i + delta; if (j < 0 || j >= S.pages.length) return; [S.pages[i], S.pages[j]] = [S.pages[j], S.pages[i]]; renderPages(); }
-  function removePage(p) { if (p.url) URL.revokeObjectURL(p.url); S.pages = S.pages.filter((x) => x !== p); renderPages(); }
+  function removePage(p) { if (p.url) URL.revokeObjectURL(p.url); S.pages = S.pages.filter((x) => x !== p); if (!S.pages.length) clearRead(); renderPages(); }
 
   // ------------------------------------------------------------------ recorte (por márgenes)
   function openCrop(page) {
@@ -216,7 +217,6 @@ export const scannerPage = withClient((view, { signal }) => {
   ];
   const OPTIONAL = new Set(['modified_ncf', 'exempt', 'tip', 'other_taxes', 'itbis_withheld', 'isr_withheld']);      // solo se muestran si aparecen
   const EXPORTED = ['name', 'rnc', 'ncf', 'date', 'subtotal', 'itbis', 'tip', 'total'];
-  const FORMATS = [['pdf', 'PDF'], ['docx', 'Word (.docx)'], ['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV'], ['json', 'JSON'], ['txt', 'Texto (.txt)']];
   const ocrInputs = {};
   const ocrText = h('textarea', { class: 'input input--area ocr__text', id: 'ocr-text', rows: 8, spellcheck: 'false' });
   const ocrProgress = h('progress', { max: '100', value: '0', hidden: true });
@@ -296,10 +296,15 @@ export const scannerPage = withClient((view, { signal }) => {
     ocrProgress.hidden = pct === null; if (pct !== null) ocrProgress.value = pct;
   }
 
+  // Olvida lo leído: los datos de unas páginas no pueden guardarse con la foto de otras
+  function clearRead() {
+    S.ocr = null; S.qr = []; lines.set([]); ocrResult.hidden = true; ocrText.value = ''; ocrWarnings.replaceChildren();
+  }
+
   async function readPages() {
     if (!S.pages.length || S.reading) return;
     readBtn.disabled = true; readBtn.classList.add('is-loading');
-    S.reading = true;
+    S.reading = true; updateForm();
     const texts = []; const alternates = [[], []]; const codes = new Set(); const readers = [];
     try {
       let n = 0;
@@ -355,7 +360,9 @@ export const scannerPage = withClient((view, { signal }) => {
     } catch (err) {
       if (err.name !== 'AbortError') toast.error(err.message);
     } finally {
-      S.reading = false; readBtn.disabled = !S.pages.length; readBtn.classList.remove('is-loading'); setOcrStatus(null);
+      S.reading = false; readBtn.classList.remove('is-loading'); setOcrStatus(null);
+      if (!S.pages.length) clearRead();      // las quitaron mientras se leían
+      updateForm();
     }
   }
 
@@ -464,14 +471,14 @@ export const scannerPage = withClient((view, { signal }) => {
   const progress = h('progress', { max: '100', value: '0', hidden: true });
   const status = h('p', { class: 'form__status', 'aria-live': 'polite', hidden: true });
   const errorBox = h('div', { class: 'alert alert--danger', role: 'alert', hidden: true });
-  const generate = h('button', { class: 'btn btn--primary', type: 'button', id: 'btn-generate', disabled: true, onclick: generatePdf }, 'Generar PDF');
+  const generate = h('button', { class: 'btn btn--primary', type: 'button', id: 'btn-generate', disabled: true, onclick: generatePdf }, 'Guardar en el archivo');
   const labelled = (id, text, control, wide = false) => h('div', { class: `field ${wide ? 'field--wide' : ''}` }, h('label', { class: 'field__label', for: id }, text), control);
 
   loadCategories().then((cats) => category.append(...cats.map((c) => h('option', { value: c.id }, c.name)))).catch(() => {});
   confirmBox.addEventListener('change', updateForm);
 
   formBox.replaceChildren(
-    h('div', { class: 'card__header' }, h('div', {}, h('h2', { id: 'fm-title' }, '4. Clasifica y guarda'), h('p', {}, 'El PDF se genera en el servidor y se guarda en Google Drive, en la carpeta del cliente.'))),
+    h('div', { class: 'card__header' }, h('div', {}, h('h2', { id: 'fm-title' }, '4. Clasifica y guarda'), h('p', {}, 'Queda en el archivo documental del cliente: la foto en PDF y los datos leídos, tal como estén corregidos en el paso 3.'))),
     h('div', { class: 'card__body form' },
       h('div', { class: 'client-banner' }, icon('users', { size: 18 }), h('span', {}, 'Se guardará en: ', h('strong', {}, clientName()))),
       h('div', { class: 'form-grid' },
@@ -491,8 +498,9 @@ export const scannerPage = withClient((view, { signal }) => {
     formBox.querySelector('#tx-clear').hidden = !t;
   }
   function updateForm() {
-    generate.disabled = S.busy || !S.pages.length || !confirmBox.checked || !S.canUpload;
-    readBtn.disabled = !S.pages.length;
+    generate.disabled = S.busy || !S.pages.length || !confirmBox.checked || !S.canUpload || S.reading;      // sin esperar la lectura se guardaría la foto sin sus datos
+    generate.textContent = S.reading ? 'Leyendo los datos…' : 'Guardar en el archivo';
+    readBtn.disabled = !S.pages.length || S.reading;
   }
 
   async function generatePdf() {
@@ -504,8 +512,13 @@ export const scannerPage = withClient((view, { signal }) => {
     if (docDate.value) fd.append('document_date', docDate.value);
     if (notes.value.trim()) fd.append('notes', notes.value.trim());
     if (S.transaction) fd.append('transaction_id', S.transaction.id);
+    const read = S.ocr ? JSON.stringify({
+      fields: ocrValues(), text: ocrText.value.slice(0, 100000),
+      items: lines.get().slice(0, 300).map(({ description, quantity, unit_price }) => ({ description, quantity, unit_price })),
+    }) : '';
+    if (read) fd.append('scan_data', read);
     // El servidor rechaza peticiones más grandes que su límite (en Vercel, ~4.5 MB): se avisa antes de subir.
-    const total = S.pages.reduce((sum, p) => sum + (p.kind === 'image' ? p.blob.size : p.file.size), 0);
+    const total = S.pages.reduce((sum, p) => sum + (p.kind === 'image' ? p.blob.size : p.file.size), new Blob([read]).size);
     if (total > LIMITS.request - 64 * 1024) {
       toast.error(`Las páginas suman ${mb(total)} y el servidor acepta hasta ${mb(LIMITS.request)} por escaneo. Guarda este documento en dos partes (quita algunas páginas y escanéalas después).`);
       return;
@@ -539,11 +552,11 @@ export const scannerPage = withClient((view, { signal }) => {
     const preview = h('div', { class: 'result__preview' }, h('div', { class: 'skeleton viewer__skeleton' }));
     resultBox.hidden = false;
     resultBox.replaceChildren(
-      h('div', { class: 'card__header' }, h('div', {}, h('h2', {}, 'PDF generado'), h('p', {}, `«${doc.original_filename}»: ${doc.pages} ${doc.pages === 1 ? 'página' : 'páginas'}, ${formatBytes(doc.size_bytes)}, ${doc.category_name ? `categoría ${doc.category_name}` : 'sin categoría'}.`))),
-      h('div', { class: 'card__body result' }, preview,
+      h('div', { class: 'card__header' }, h('div', {}, h('h2', {}, 'Guardado en el archivo documental'), h('p', {}, `«${doc.original_filename}»: ${doc.pages} ${doc.pages === 1 ? 'página' : 'páginas'}, ${formatBytes(doc.size_bytes)}, ${doc.category_name ? `categoría ${doc.category_name}` : 'sin categoría'}.`))),
+      h('div', { class: 'card__body result' }, preview, scanPanel(doc),
         h('div', { class: 'preview__actions' },
-          h('a', { class: 'btn btn--primary', href: downloadHref(doc.id), download: '' }, icon('download', { size: 18 }), 'Descargar'),
-          h('a', { class: 'btn btn--secondary', href: '#/documentos/archivo' }, 'Abrir en documentos'),
+          h('a', { class: 'btn btn--primary', href: downloadHref(doc.id), download: '' }, icon('download', { size: 18 }), 'Descargar foto (PDF)'),
+          h('a', { class: 'btn btn--secondary', href: '#/documentos/archivo' }, 'Ver en el archivo documental'),
           h('button', { class: 'btn btn--secondary', type: 'button', onclick: reset }, 'Escanear otro documento'))));
     try {
       const { blob } = await fetchBlob(scoped(`/documents/${doc.id}/preview`, { page: 1 }));
@@ -557,7 +570,7 @@ export const scannerPage = withClient((view, { signal }) => {
     renderTx();
     resultBox.hidden = true;
     for (const box of [sourceBox, pagesBox, ocrBox, formBox]) box.hidden = false;
-    S.ocr = null; S.qr = []; registerBtn.disabled = false; registerBtn.lastChild.textContent = 'Registrar'; lines.set([]); ocrResult.hidden = true; ocrText.value = ''; ocrWarnings.replaceChildren();
+    clearRead(); registerBtn.disabled = false; registerBtn.lastChild.textContent = 'Registrar';
     renderPages();
   }
 

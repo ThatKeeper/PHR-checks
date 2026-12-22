@@ -1,10 +1,12 @@
 """Archivo documental y escáner. Toda operación valida sesión, CSRF y el cliente activo; el archivo físico
 solo se sirve a través de estas rutas (nunca desde un directorio público) y se verifica su pertenencia."""
+import re
 import uuid
 from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,17 +17,20 @@ from app.core.database import get_db
 from app.core.errors import NotFound, UnsupportedMedia, ValidationFailed
 from app.models import DocumentCategory
 from app.repositories import DocumentRepository
-from app.schemas.documents import CategoryIn, CategoryUpdate, DocumentUpdate, LinkTransaction
+from app.schemas.documents import CategoryIn, CategoryUpdate, DocumentUpdate, LinkTransaction, ScanData
 from app.services import audit
 from app.services.documents import pdf_tools, service
 from app.services.documents.file_types import InvalidFile, clean_filename, slugify, split_ext, validate_content
 from app.services.documents.storage import StorageError, get_storage
-from app.services.scanner.scan_to_pdf import build_pdf
+from app.services.scanner import export as exporter
+from app.services.scanner.scan_to_pdf import build_pdf, thumbnail
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 categories_router = APIRouter(prefix="/document-categories", tags=["documents"])
 Kind = Literal["pdf", "image", "office"]
 Status = Literal["pending", "classified", "needs_review"]
+DataFormat = Literal["pdf", "docx", "xlsx", "csv", "json", "txt"]
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")      # PostgreSQL y Word no admiten caracteres de control
 
 
 def _doc(db: Session, ctx: ClientContext, doc_id: uuid.UUID):
@@ -67,13 +72,32 @@ def upload_document(
     return jsonify({"item": service.document_view(db, doc), "warnings": warnings})
 
 
+def _scan_data(raw: str | None) -> dict:
+    """Lo leído por el escáner (JSON en un campo del formulario). Sin datos, solo se guarda la foto."""
+    if not raw:
+        return {}
+    try:
+        data = ScanData.model_validate_json(raw)
+    except ValidationError as exc:
+        raise ValidationFailed("scan_data", "Los datos leídos no son válidos. Vuelve a leer el documento.") from exc
+
+    def clean(value):
+        return _CONTROL.sub("", value) if isinstance(value, str) else value
+
+    return {"fields": {k: clean(v) or None for k, v in data.fields.model_dump().items()},
+            "items": [{k: clean(v) for k, v in i.model_dump().items()} for i in data.items], "text": clean(data.text)}
+
+
 @router.post("/scan", status_code=201)
 def scan_to_pdf(
     request: Request, pages: list[UploadFile] = File(...), name: str | None = Form(None, max_length=200),
     category_id: uuid.UUID | None = Form(None), document_date: date | None = Form(None), notes: str | None = Form(None, max_length=2000),
-    transaction_id: uuid.UUID | None = Form(None), ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
+    transaction_id: uuid.UUID | None = Form(None), scan_data: str | None = Form(None, max_length=900_000),
+    ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
 ):
-    """Une las páginas recibidas (en el orden enviado) en un PDF. Acepta imágenes y PDF (cada PDF aporta sus páginas)."""
+    """Une las páginas recibidas (en el orden enviado) en un PDF. Acepta imágenes y PDF (cada PDF aporta sus páginas).
+    `scan_data` son los datos leídos: se guardan con la foto de la primera página para verlos en el archivo documental."""
+    read = _scan_data(scan_data)
     settings = get_settings()
     images: list[bytes] = []
     for upload in pages:
@@ -92,6 +116,7 @@ def scan_to_pdf(
             raise ValidationFailed("pages", f"Máximo {settings.max_scan_pages} páginas por escaneo.")
     try:
         pdf = build_pdf(images)
+        photo = thumbnail(images[0])
     except InvalidFile as exc:
         raise ValidationFailed("pages", str(exc)) from exc
     title = clean_filename(name, default=f"Escaneo {datetime.now():%Y-%m-%d %H%M}")
@@ -99,7 +124,8 @@ def scan_to_pdf(
     filename = title if ext == "pdf" else f"{title}.pdf"
     doc, warnings = service.create_document(
         db, get_storage(), actor_from(request, ctx.auth), ctx.client_id, filename=filename, data=pdf, category_id=category_id,
-        document_date=document_date, notes=notes, transaction_id=transaction_id, origin="scan", extra_audit={"pages": len(images)})
+        document_date=document_date, notes=notes, transaction_id=transaction_id, origin="scan", extra_audit={"pages": len(images)},
+        scan={"thumbnail": photo, **read})
     view = service.document_view(db, doc)
     view["pages"] = len(images)
     return jsonify({"item": view, "warnings": warnings})
@@ -188,6 +214,31 @@ def preview_document(
     except InvalidFile as exc:
         raise ValidationFailed("page", str(exc)) from exc
     return Response(png, media_type="image/png", headers={"X-Total-Pages": str(total), "Content-Disposition": "inline"})
+
+
+@router.get("/{doc_id}/thumbnail")
+def scan_thumbnail(doc_id: uuid.UUID, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db)):
+    """Foto en miniatura de un documento escaneado. Sale de la base de datos: no hay que bajar el archivo de Drive."""
+    return Response(service.get_scan(db, ctx.client_id, _doc(db, ctx, doc_id).id).thumbnail, media_type="image/jpeg")
+
+
+@router.get("/{doc_id}/data")
+def scan_data_document(
+    doc_id: uuid.UUID, request: Request, format: DataFormat = "pdf", inline: bool = False,
+    ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
+):
+    """Documento con los datos leídos por el escáner, en el formato elegido (`inline=true` lo abre en el navegador: solo PDF)."""
+    doc = _doc(db, ctx, doc_id)
+    scan = service.get_scan(db, ctx.client_id, doc.id)
+    if scan.fields is None:
+        raise NotFound("Este documento se guardó sin leer sus datos.")
+    name = f"Datos de {split_ext(doc.original_filename)[0]}"
+    content, media, ext = exporter.export(format, name, scan.fields, scan.text or "", scan.items or [])
+    audit.record(db, action="export", entity_type="document", entity_id=str(doc.id), admin_user_id=ctx.auth.user.id,
+                 client_id=ctx.client_id, after={"scan_data": format}, ip_address=actor_from(request, ctx.auth).ip_address)
+    db.commit()
+    return Response(content, media_type=media,
+                    headers={"Content-Disposition": _disposition("inline" if inline and format == "pdf" else "attachment", f"{name}.{ext}")})
 
 
 # ------------------------------------------------------------------ categorías documentales

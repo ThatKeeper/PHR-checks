@@ -2,13 +2,13 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, PrimaryKeyConstraint,
+    BigInteger, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, LargeBinary, PrimaryKeyConstraint,
     String, Text, UniqueConstraint, Uuid, Boolean, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.models.mixins import ArchivableMixin, ClientScopedMixin, utcnow
+from app.models.mixins import ArchivableMixin, ClientScopedMixin, JSONType, utcnow
 
 
 class DocumentCategory(Base):
@@ -57,6 +57,26 @@ class Document(ClientScopedMixin, ArchivableMixin, Base):
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
     )
+
+
+class DocumentScan(ClientScopedMixin, Base):
+    """Lo que el escáner sabe de un documento: la foto en miniatura (para el listado) y los datos leídos, tal como
+    quedaron al guardar. `fields` es None si se guardó sin leer los datos. Va aparte de `documents` para que los
+    listados y la auditoría no carguen la foto ni el texto."""
+
+    __tablename__ = "document_scans"
+    __table_args__ = (
+        PrimaryKeyConstraint("document_id", name="pk_document_scans"),
+        ForeignKeyConstraint(
+            ["client_id", "document_id"], ["documents.client_id", "documents.id"], name="fk_document_scans_document",
+        ),
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    thumbnail: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    fields: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    items: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    text: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class DocumentTransaction(ClientScopedMixin, Base):

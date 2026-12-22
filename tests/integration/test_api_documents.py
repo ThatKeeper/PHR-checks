@@ -1,14 +1,18 @@
 """Documentos y escáner vía API: validación, aislamiento, vista previa, descarga, vínculos y borrado."""
 from urllib.parse import unquote
 import io
+import json
 import uuid
+import zipfile
+from xml.etree import ElementTree
 
 import pytest
+from openpyxl import load_workbook
 from PIL import Image
 from sqlalchemy import select
 
 from app.core.config import get_settings
-from app.models import AuditLog, Document, DocumentTransaction
+from app.models import AuditLog, Document, DocumentScan, DocumentTransaction
 from app.services.documents.storage import get_storage
 from tests.integration.test_api_modules import SALE, eq, mk_client
 from tests.unit.test_documents_core import jpg, ooxml, pdf_bytes, png
@@ -111,8 +115,9 @@ def test_requires_session_and_csrf(client, admin, api, cid):
 
 
 def test_duplicate_file_is_a_warning(api, cid):
-    up(api, cid, "a.pdf")
-    r = up(api, cid, "copia.pdf")
+    data = pdf_bytes()          # los mismos bytes: el PDF de prueba lleva la hora de creación
+    up(api, cid, "a.pdf", data=data)
+    r = up(api, cid, "copia.pdf", data=data)
     assert r.status_code == 201 and [w["code"] for w in r.json()["warnings"]] == ["duplicate_file"]
 
 
@@ -339,3 +344,71 @@ def test_dashboard_counts_documents_pending(api, cid):
     alerts = {a["code"]: a for a in api.get("/dashboard", client_id=cid).json()["alerts"]}
     assert alerts["documents_unclassified"]["count"] == 2 and alerts["documents_unlinked"]["count"] == 2
     assert len(api.get("/dashboard", client_id=cid).json()["recent_documents"]) == 2
+
+
+SCAN = {"fields": {"name": "FERRETERÍA EL MARTILLO SRL", "rnc": "101541377", "ncf": "B0100012345", "date": "2026-03-15", "subtotal": "2000.00",
+                   "itbis": "360.00", "total": "2360.00", "isr_withheld": "20.00"},
+        "items": [{"description": "Cemento gris <50 kg>", "quantity": "2", "unit_price": "1000.00"}], "text": "FERRETERÍA\x00 texto completo"}
+
+
+def test_scan_appears_in_the_archive_with_photo_and_data(api, cid, db):
+    r = scan(api, cid, [("p1.png", png((900, 1200))), ("p2.png", png())], name="Factura marzo", scan_data=json.dumps(SCAN))
+    assert r.status_code == 201
+    item = r.json()["item"]
+    up(api, cid, "contrato.pdf")
+    rows = {d["original_filename"]: d for d in api.get("/documents", client_id=cid).json()["items"]}
+    assert rows["contrato.pdf"]["scan"] is None
+    listed = rows["Factura marzo.pdf"]["scan"]
+    assert listed == item["scan"] and listed["fields"]["ncf"] == "B0100012345" and listed["items"] == SCAN["items"]
+    photo = api.get(f"/documents/{item['id']}/thumbnail", client_id=cid)
+    assert photo.status_code == 200 and photo.headers["content-type"] == "image/jpeg"
+    assert Image.open(io.BytesIO(photo.content)).size == (240, 320)      # la primera página, proporcionada
+
+
+@pytest.mark.parametrize("fmt", ["pdf", "docx", "xlsx", "csv", "json", "txt"])
+def test_scan_data_document_has_fields_and_items(api, cid, fmt):
+    item = scan(api, cid, [("p.png", png())], name="Factura marzo", scan_data=json.dumps(SCAN)).json()["item"]
+    r = api.get(f"/documents/{item['id']}/data", format=fmt, inline=True, client_id=cid)
+    assert r.status_code == 200
+    disposition = r.headers["content-disposition"]
+    assert disposition.startswith("inline" if fmt == "pdf" else "attachment") and f"Datos de Factura marzo.{fmt}" in unquote(disposition)
+    if fmt == "pdf":
+        body = "".join(p.extract_text() for p in pytest.importorskip("pypdf").PdfReader(io.BytesIO(r.content)).pages)
+    elif fmt == "docx":
+        body = "".join(ElementTree.fromstring(zipfile.ZipFile(io.BytesIO(r.content)).read("word/document.xml")).itertext())
+    elif fmt == "xlsx":
+        body = " ".join(str(c) for ws in load_workbook(io.BytesIO(r.content)) for row in ws.iter_rows(values_only=True) for c in row)
+    else:
+        body = r.content.decode("utf-8")
+    for expected in ("B0100012345", "2360.00", "20.00", "Cemento gris <50 kg>", "texto completo"):
+        assert expected in body, expected
+
+
+def test_scan_without_data_keeps_the_photo_and_bad_data_is_rejected(api, cid):
+    item = scan(api, cid, [("p.png", png())]).json()["item"]
+    assert item["scan"] == {"fields": None, "items": []}
+    assert api.get(f"/documents/{item['id']}/thumbnail", client_id=cid).status_code == 200
+    assert api.get(f"/documents/{item['id']}/data", client_id=cid).status_code == 404
+    for bad in ("no es json", '{"fields": {"otro": "x"}}', '{"items": []}'):
+        assert scan(api, cid, [("p.png", png())], scan_data=bad).status_code == 422
+    # un dato mal leído no impide guardar la foto
+    assert scan(api, cid, [("p.png", png())], scan_data='{"fields": {"rnc": "12", "total": "2,36O"}}').status_code == 201
+
+
+def test_scan_data_is_isolated_and_deleted_with_the_document(api, db):
+    a, b = mk_client(api, "A", "101010101"), mk_client(api, "B", "202020202")
+    item = scan(api, a, [("p.png", png())], scan_data=json.dumps(SCAN)).json()["item"]
+    for path in ("thumbnail", "data"):
+        assert api.get(f"/documents/{item['id']}/{path}", client_id=b).status_code == 404
+    assert api.delete(f"/documents/{item['id']}", client_id=a).status_code == 204
+    assert db.scalars(select(DocumentScan)).all() == []
+    scan(api, a, [("p.png", png())], scan_data=json.dumps(SCAN))
+    assert api.delete(f"/clients/{a}", cascade=True).status_code == 204
+    assert db.scalars(select(DocumentScan)).all() == []
+
+
+def test_space_used_only_adds_the_listed_documents(api):
+    a, b = mk_client(api, "A", "101010101"), mk_client(api, "B", "202020202")
+    sizes = [up(api, a, f"{n}.pdf", data=pdf_bytes(n)).json()["item"]["size_bytes"] for n in (1, 2)]
+    up(api, b, "ajeno.pdf", data=pdf_bytes(3))
+    assert api.get("/documents", client_id=a).json()["totals"] == {"count": 2, "size_bytes": sum(sizes)}

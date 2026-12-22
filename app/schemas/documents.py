@@ -14,6 +14,39 @@ class DocumentUpdate(In):
     notes: str | None = Field(None, max_length=2000)
 
 
+Read = Annotated[str, Field(max_length=300)]
+
+
+class ScanFields(In):
+    """Datos leídos por el escáner, como texto: un dato mal leído no debe impedir guardar la foto."""
+
+    name: Read | None = None
+    rnc: Read | None = None
+    ncf: Read | None = None
+    date: Read | None = None
+    modified_ncf: Read | None = None
+    subtotal: Read | None = None
+    exempt: Read | None = None
+    itbis: Read | None = None
+    tip: Read | None = None
+    other_taxes: Read | None = None
+    itbis_withheld: Read | None = None
+    isr_withheld: Read | None = None
+    total: Read | None = None
+
+
+class ScanItem(In):
+    description: Read = ""
+    quantity: Read = ""
+    unit_price: Read = ""
+
+
+class ScanData(In):
+    fields: ScanFields
+    items: list[ScanItem] = Field(default_factory=list, max_length=300)
+    text: str = Field("", max_length=100_000)
+
+
 class LinkTransaction(In):
     transaction_id: uuid.UUID
 

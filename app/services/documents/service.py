@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import Conflict, NotFound, PayloadTooLarge, ValidationFailed
-from app.models import AppSetting, Document, DocumentCategory, DocumentTransaction, Transaction
+from app.models import AppSetting, Document, DocumentCategory, DocumentScan, DocumentTransaction, Transaction
 from app.repositories import DocumentRepository
 from app.services import audit
 from app.services.documents import classification, pdf_tools
@@ -82,6 +82,22 @@ def drive_links(db: Session, keys: list[str]) -> dict[str, str]:
     return {k: file_url(f) for k, f in rows}
 
 
+def scan_views(db: Session, client_id: uuid.UUID, ids: list[uuid.UUID]) -> dict[uuid.UUID, dict]:
+    """Datos leídos de los documentos escaneados (sin la foto ni el texto, que pesan y se piden aparte)."""
+    if not ids:
+        return {}
+    rows = db.execute(select(DocumentScan.document_id, DocumentScan.fields, DocumentScan.items).where(
+        DocumentScan.client_id == client_id, DocumentScan.document_id.in_(ids))).all()
+    return {r.document_id: {"fields": r.fields, "items": r.items or []} for r in rows}
+
+
+def get_scan(db: Session, client_id: uuid.UUID, doc_id: uuid.UUID) -> DocumentScan:
+    scan = db.scalar(select(DocumentScan).where(DocumentScan.document_id == doc_id, DocumentScan.client_id == client_id))
+    if scan is None:
+        raise NotFound("Este documento no se guardó desde el escáner.")
+    return scan
+
+
 def document_view(db: Session, doc: Document, *, with_links: bool = True) -> dict:
     category = db.get(DocumentCategory, doc.category_id) if doc.category_id else None
     view = {
@@ -93,6 +109,7 @@ def document_view(db: Session, doc: Document, *, with_links: bool = True) -> dic
     }  # storage_key NO se expone nunca
     view["drive_url"] = drive_links(db, [doc.storage_key]).get(doc.storage_key)
     if with_links:
+        view["scan"] = scan_views(db, doc.client_id, [doc.id]).get(doc.id)
         rows = db.execute(
             select(Transaction).join(DocumentTransaction, (DocumentTransaction.transaction_id == Transaction.id)
                                      & (DocumentTransaction.client_id == Transaction.client_id))
@@ -129,8 +146,10 @@ def list_documents(
         filters.append(Document.uploaded_at <= datetime.combine(date_to, time.max, tzinfo=timezone.utc))
     stmt = repo.query().where(*filters)
     items, total = repo.paginate(stmt, order_by=[Document.uploaded_at.desc()], limit=limit, offset=offset)
-    size = db.scalar(select(func.coalesce(func.sum(Document.size_bytes), 0)).select_from(stmt.order_by(None).subquery())) or 0
-    return {"items": [document_view(db, d, with_links=False) for d in items], "total": total,
+    matching = stmt.order_by(None).subquery()
+    size = db.scalar(select(func.coalesce(func.sum(matching.c.size_bytes), 0))) or 0
+    scans = scan_views(db, client_id, [d.id for d in items])
+    return {"items": [{**document_view(db, d, with_links=False), "scan": scans.get(d.id)} for d in items], "total": total,
             "totals": {"count": total, "size_bytes": int(size)},
             "categories": [{"id": c.id, "name": c.name} for c in db.scalars(
                 select(DocumentCategory).where(DocumentCategory.is_active.is_(True)).order_by(DocumentCategory.name))]}
@@ -156,6 +175,7 @@ def create_document(
     db: Session, storage: DocumentStorage, actor: Actor, client_id: uuid.UUID, *, filename: str, data: bytes,
     category_id: uuid.UUID | None = None, document_date: date | None = None, notes: str | None = None,
     transaction_id: uuid.UUID | None = None, origin: str = "upload", extra_audit: dict | None = None,
+    scan: dict | None = None,
 ) -> tuple[Document, list[dict]]:
     filename = clean_filename(filename)
     if len(data) > get_settings().max_upload_size:
@@ -190,6 +210,8 @@ def create_document(
         )
         db.add(doc)
         db.flush()
+        if scan:      # foto y datos leídos por el escáner
+            db.add(DocumentScan(client_id=client_id, document_id=doc_id, **scan))
         if transaction_id:
             db.add(DocumentTransaction(client_id=client_id, document_id=doc_id, transaction_id=transaction_id))
         audit.record(db, action="create", entity_type="document", entity_id=str(doc_id), admin_user_id=actor.admin_user_id,
@@ -266,7 +288,10 @@ def delete_document(db: Session, storage: DocumentStorage, actor: Actor, client_
     if doc is None:
         raise NotFound("El documento no existe.")
     key = doc.storage_key
-    RecordService(db, repo, entity_type="document", actor=actor).delete(
-        doc_id, hook=lambda d: db.execute(delete(DocumentTransaction).where(
-            DocumentTransaction.client_id == client_id, DocumentTransaction.document_id == d.id)))
+
+    def remove_children(d: Document) -> None:
+        for model in (DocumentTransaction, DocumentScan):
+            db.execute(delete(model).where(model.client_id == client_id, model.document_id == d.id))
+
+    RecordService(db, repo, entity_type="document", actor=actor).delete(doc_id, hook=remove_children)
     storage.delete(key)

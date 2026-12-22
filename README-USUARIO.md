@@ -190,12 +190,14 @@ Los archivos de Word y Excel solo se descargan (no tienen vista previa).
 
 1. **Elige cómo agregar páginas:** *Usar cámara*, *Tomar foto con el dispositivo* o *Importar imágenes o PDF*. Hasta **20 páginas** por escaneo.
 2. **Revisa y ordena:** gira, recorta, reordena o quita páginas.
-3. **Clasifica y guarda:** pon nombre, categoría, fecha y, si quieres, vincula una transacción. Marca la casilla que **confirma que las páginas pertenecen a ese cliente** y pulsa **Generar PDF**.
+3. **Clasifica y guarda:** pon nombre, categoría, fecha y, si quieres, vincula una transacción. Marca la casilla que **confirma que las páginas pertenecen a ese cliente** y pulsa **Guardar en el archivo**.
+
+El escaneo aparece en **Documentos → Archivo documental** con su **foto** y los datos leídos. Pulsa **Ver** para tener la foto y los datos juntos, o **Datos** para abrir el documento con lo escaneado (se puede descargar en PDF, Word, Excel, CSV, JSON o texto).
 
 Consejos: buena luz, el papel sobre una superficie oscura y lisa, y la cámara paralela a la hoja.
 Si **«Usar cámara»** no está disponible, es porque el celular aún no confía en el servidor (repite la instalación del certificado de la sección 1) o porque se instaló en modo HTTP. Mientras tanto usa *Tomar foto con el dispositivo*.
 
-> **Si sales de la pantalla del escáner antes de generar el PDF, las páginas se pierden.**
+> **Si sales de la pantalla del escáner antes de guardar, las páginas se pierden.**
 
 ---
 

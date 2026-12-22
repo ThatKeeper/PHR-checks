@@ -13,6 +13,7 @@ from app.services.documents.file_types import MAX_IMAGE_PIXELS, InvalidFile
 A4_LONG_SIDE_PX = 2339  # A4 a 200 ppp
 RESOLUTION = 200.0
 JPEG_QUALITY = 85
+THUMBNAIL_PX = 320
 
 
 def normalize_page(data: bytes, number: int = 1) -> Image.Image:
@@ -35,6 +36,15 @@ def normalize_page(data: bytes, number: int = 1) -> Image.Image:
         img = img.convert("RGB")
     img.thumbnail((A4_LONG_SIDE_PX, A4_LONG_SIDE_PX), Image.LANCZOS)
     return img
+
+
+def thumbnail(page: bytes) -> bytes:
+    """Foto pequeña (JPEG) de una página, para el listado del archivo documental."""
+    img = normalize_page(page)
+    img.thumbnail((THUMBNAIL_PX, THUMBNAIL_PX), Image.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=80)
+    return out.getvalue()
 
 
 def build_pdf(pages: list[bytes]) -> bytes:

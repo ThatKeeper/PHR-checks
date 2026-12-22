@@ -6,6 +6,7 @@ import { formatBytes, formatDate, formatDateTime, money } from '../core/format.j
 import { confirmDialog } from './dialog.js';
 import { openForm } from './form.js';
 import { toast } from './toast.js';
+import { scanPanel } from './scanData.js';
 import { pickTransaction } from './pickTransaction.js';
 
 const STATUS = { pending: 'Pendiente de clasificar', classified: 'Clasificado', needs_review: 'Sugerido: por revisar' };
@@ -115,6 +116,7 @@ export async function openDocumentPreview(docId, { onChanged = () => {} } = {}) 
       review ? h('div', { class: 'alert alert--info', role: 'note' }, icon('info', { size: 18 }), h('div', {},
         h('p', {}, `Sugerida por reglas: ${doc.category_name}. Confírmala o cámbiala.`),
         h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => act(() => api(scoped(`/documents/${doc.id}`), { method: 'PATCH', body: { category_id: doc.category_id } }), 'Clasificación confirmada.') }, 'Confirmar clasificación'))) : null,
+      scanPanel(doc),
       h('section', { class: 'links', 'aria-label': 'Transacciones vinculadas' },
         h('div', { class: 'links__head' }, h('h3', {}, 'Transacciones vinculadas'),
           h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: link }, 'Vincular')),

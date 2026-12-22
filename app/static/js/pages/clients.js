@@ -12,8 +12,9 @@ const TABLE_NAMES = {
   accounts: 'cuentas contables', transaction_lines: 'líneas de factura', inventory_movements: 'movimientos de inventario',
   production_orders: 'órdenes de producción', settlements: 'abonos', voided_ncfs: 'comprobantes anulados',
   quotations: 'cotizaciones', quotation_items: 'líneas de cotización', documents: 'documentos', document_transactions: 'vínculos de documentos',
+  document_scans: 'datos de escaneos',
 };
-const describeUsage = (usage) => Object.entries(usage).filter(([t]) => t !== 'document_transactions' && t !== 'quotation_items')
+const describeUsage = (usage) => Object.entries(usage).filter(([t]) => t !== 'document_transactions' && t !== 'document_scans' && t !== 'quotation_items')
   .map(([t, n]) => `${n} ${TABLE_NAMES[t] ?? t}`).join(', ');
 
 export const clientsPage = crudPage({

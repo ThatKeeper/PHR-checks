@@ -9,6 +9,7 @@ import { openForm } from '../components/form.js';
 import { toast } from '../components/toast.js';
 import { openDocumentPreview, editDocumentData, loadCategories, downloadHref } from '../components/docPreview.js';
 
+import { dataHref, docThumb, scanSummary } from '../components/scanData.js';
 import { LIMITS, mb } from '../core/limits.js';
 
 const MAX_BYTES = LIMITS.upload;
@@ -68,8 +69,8 @@ export const documentsPage = crudPage({
     { name: 'unlinked', label: 'Vinculación', options: [{ value: 'true', label: 'Sin vincular a una transacción' }] },
   ],
   columns: [
-    { label: 'Nombre', cell: (r) => h('span', { class: 'doc-name' }, r.original_filename,
-      r.drive_url ? h('span', { class: 'doc-name__drive', title: 'Guardado en Google Drive' }, icon('cloud', { size: 14 }), h('span', { class: 'sr-only' }, ' (en Google Drive)')) : null) },
+    { label: 'Nombre', cell: (r) => h('div', { class: 'doc-cell' }, docThumb(r), h('div', {}, h('span', { class: 'doc-name' }, r.original_filename,
+      r.drive_url ? h('span', { class: 'doc-name__drive', title: 'Guardado en Google Drive' }, icon('cloud', { size: 14 }), h('span', { class: 'sr-only' }, ' (en Google Drive)')) : null), scanSummary(r) ? h('span', { class: 'doc-cell__data' }, scanSummary(r)) : null)) },
     { label: 'Categoría', cell: (r) => h('span', {}, r.category_name ?? '—', h('span', { class: `badge badge--inline ${r.classification_status === 'classified' ? 'badge--success' : ''}` }, STATUS[r.classification_status])) },
     { label: 'Tipo', cell: (r) => `${KIND[r.kind]} .${r.extension}` },
     { label: 'Fecha del documento', cell: (r) => formatDate(r.document_date) },
@@ -80,6 +81,7 @@ export const documentsPage = crudPage({
   editor: (row, { reload }) => (row ? editDialog(row, reload) : uploadDialog(reload)),
   extraActions: (row, { reload }) => [
     { label: 'Ver', readOnly: true, onClick: () => openDocumentPreview(row.id, { onChanged: reload }) },
+    ...(row.scan?.fields ? [{ label: 'Datos', readOnly: true, onClick: () => window.open(dataHref(row.id), '_blank', 'noopener') }] : []),
     { label: 'Descargar', readOnly: true, onClick: () => { const a = h('a', { href: downloadHref(row.id), download: '' }); document.body.append(a); a.click(); a.remove(); } },
     ...(row.drive_url ? [{ label: 'Abrir en Drive', readOnly: true, onClick: () => window.open(row.drive_url, '_blank', 'noopener') }] : []),
   ],
