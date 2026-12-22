@@ -21,7 +21,7 @@ PUBLIC = {("health", "health"), ("auth", "login"), ("auth", "register"), ("auth"
           ("drive", "backup_cron")}
 # Rutas con sesión pero SIN cliente activo: son de la cuenta, no de un cliente contable.
 # drive: conexión con Google Drive y copias de seguridad (de toda la oficina; solo el propietario la cambia).
-ACCOUNT_LEVEL_MODULES = {"auth", "settings", "health", "users", "drive"}
+ACCOUNT_LEVEL_MODULES = {"auth", "settings", "health", "users", "drive", "roles"}
 # Módulos que gestionan clientes (el cliente es el propio recurso, se valida por pertenencia al administrador).
 CLIENT_MANAGEMENT = {"clients"}
 # Excepciones puntuales dentro de módulos de negocio.
@@ -115,3 +115,12 @@ def test_session_cookie_is_httponly_and_samesite():
     text = (ROOT / "core" / "sessions.py").read_text(encoding="utf-8").replace(" ", "")
     assert text.count("httponly=True") >= 2 and 'samesite="lax"' in text and text.count("secure=_secure(request)") == 2
     assert "ifget_settings().session_cookie_secure:\nreturnTrue" in text   # la configuración HTTPS siempre manda
+
+
+def test_drafts_never_keep_passwords_or_files():
+    form = (ROOT / "static" / "js" / "components" / "form.js").read_text(encoding="utf-8")
+    assert "NOT_DRAFTED = new Set(['file', 'password'])" in form
+    assert "c.field.type === 'password')" in form      # un formulario con contraseña no guarda borrador
+    register = (ROOT / "static" / "js" / "pages" / "register.js").read_text(encoding="utf-8")
+    saved = re.search(r"saveDraft\(DRAFT, (\{.*?\})\)", register).group(1)
+    assert "password" not in saved

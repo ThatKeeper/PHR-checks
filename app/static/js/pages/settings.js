@@ -4,10 +4,13 @@ import { api } from '../core/api.js';
 import { formatDateTime } from '../core/format.js';
 import { pageHeader } from '../components/page.js';
 import { confirmDialog } from '../components/dialog.js';
+import { can } from '../core/state.js';
 import { toast } from '../components/toast.js';
 import { openForm } from '../components/form.js';
 import { documentSettingsCards } from './settings_documents.js';
 import { securityCards } from './settings_security.js';
+import { profileCard } from './settings_profile.js';
+import { rolesCards } from './settings_roles.js';
 import { usersCards } from './settings_users.js';
 import { driveCards } from './settings_drive.js';
 
@@ -18,8 +21,10 @@ export function renderSettings(view, { signal }) {
 
   const taxBox = h('section', { class: 'card', 'aria-labelledby': 'tax-title' });
   view.append(
-    pageHeader('Configuración', 'Usuarios, Google Drive, parámetros fiscales, documentos, seguridad de la cuenta y estado del sistema.'),
+    pageHeader('Configuración', 'Tu perfil, usuarios y roles, Google Drive, parámetros fiscales, documentos, seguridad de la cuenta y estado del sistema.'),
+    profileCard(),
     ...usersCards(signal),
+    ...rolesCards(signal),
     ...driveCards(signal),
     taxBox,
     ...documentSettingsCards(signal),
@@ -118,7 +123,7 @@ export function renderSettings(view, { signal }) {
       taxBox.replaceChildren(
         h('div', { class: 'card__header' },
           h('div', {}, h('h2', { id: 'tax-title' }, 'Parámetros fiscales'), h('p', {}, 'Valores usados por ventas, compras, gastos e impuestos.')),
-          h('button', { class: 'btn btn--secondary btn--sm', type: 'button', 'data-write': '', onclick: () => editTax(t) }, 'Editar')),
+          can('office') ? h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => editTax(t) }, 'Editar') : null),
         h('dl', { class: 'totals card__body' },
           h('div', { class: 'totals__item' }, h('dt', {}, 'Tasa de ITBIS predeterminada'), h('dd', {}, `${Number(t.itbis_default_rate)} %`)),
           h('div', { class: 'totals__item' }, h('dt', {}, 'Tasa de ISR estimado'), h('dd', {}, t.isr_rate === null ? 'No configurada' : `${Number(t.isr_rate)} %`))));

@@ -5,7 +5,7 @@ from fastapi import Depends
 from fastapi.testclient import TestClient
 
 from app.api.deps import ClientContext, require_client
-from app.core.permissions import can_access_client
+from app.core.permissions import Access, can_access_client
 from app.models.mixins import utcnow
 from tests import factories as f
 from tests.conftest import login
@@ -40,12 +40,9 @@ def test_client_context_rules(db, admin):
         assert c.get("/_test/ctx", params={"client_id": "no-es-uuid"}).status_code == 422
 
 
-def test_permission_hook_denies_inactive_admin(db, admin):
-    from app.models import AdminUser
-
+def test_permission_hook_follows_the_level(db):
     client = f.make_client(db)
-    user = db.get(AdminUser, admin["id"])
-    assert can_access_client(user, client)
-    user.is_active = False
-    assert not can_access_client(user, client)
+    assert can_access_client(Access("x", default="read"), client) and not Access("x", default="read").writes(client.id)
+    assert not can_access_client(Access("x", default="write", clients={client.id: "none"}), client)
+    assert not can_access_client(Access("Sin rol"), client)
     db.rollback()

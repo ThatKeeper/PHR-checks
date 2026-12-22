@@ -46,10 +46,10 @@ export function scanPanel(doc) {
     try { await downloadFile(scoped(`/documents/${doc.id}/data`, { format: format.value }), `Datos de ${doc.original_filename.replace(/\.[^.]+$/, '')}.${format.value}`); } catch (err) { toast.error(err.message); }
   };
   return h('section', { class: 'links', 'aria-label': 'Datos escaneados' },
-    h('div', { class: 'links__head' }, title, h('a', { class: 'btn btn--secondary btn--sm', href: dataHref(doc.id), target: '_blank', rel: 'noopener' }, icon('file-text', { size: 16 }), 'Abrir documento')),
+    h('div', { class: 'links__head' }, title, h('a', { class: 'btn btn--secondary btn--sm', 'data-export': '', href: dataHref(doc.id), target: '_blank', rel: 'noopener' }, icon('file-text', { size: 16 }), 'Abrir documento')),
     found.length ? h('dl', { class: 'meta' }, found.map(([key, label]) => [h('dt', {}, label), h('dd', {}, show(key, scan.fields[key]))]))
       : h('p', { class: 'note' }, 'No se reconocieron datos de factura; el documento incluye el texto leído.'),
     scan.items.length ? h('ul', { class: 'plain-list scan-items' }, scan.items.map((i) => h('li', {}, h('span', {}, i.description || 'Sin descripción'),
       h('span', { class: 'plain-list__meta' }, [i.quantity, i.unit_price && amount(i.unit_price)].filter(Boolean).join(' × '))))) : null,
-    h('div', { class: 'toolbar scan-download' }, format, h('button', { class: 'btn btn--secondary', type: 'button', onclick: download }, icon('download', { size: 18 }), 'Descargar datos')));
+    h('div', { class: 'toolbar scan-download', 'data-export': '' }, format, h('button', { class: 'btn btn--secondary', type: 'button', onclick: download }, icon('download', { size: 18 }), 'Descargar datos')));
 }

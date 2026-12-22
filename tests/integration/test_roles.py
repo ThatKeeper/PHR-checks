@@ -4,7 +4,6 @@ import uuid
 
 import pytest
 
-from app.api.deps import READONLY_ALLOWED_WRITES
 from tests.conftest import Api, login
 from tests.integration.test_api_modules import SALE, mk_client
 
@@ -51,11 +50,34 @@ def test_readonly_sees_everything_but_cannot_change_anything(api, make_client):
     assert ro.post("/auth/change-password", json={"current_password": PASSWORD, "new_password": "otra-clave-larga-456"}).status_code == 200
 
 
-def test_readonly_allowlist_is_minimal():
-    """Toda excepción a «solo lectura» debe ser explícita: sesión propia y escáner sin guardado."""
-    allowed = {p.pattern for p in READONLY_ALLOWED_WRITES}
-    assert allowed == {r"^/api/v1/auth/(logout|logout-all|change-password)$", r"^/api/v1/auth/sessions/[0-9a-fA-F-]{36}$",
-                       r"^/api/v1/scanner/(extract|export|pdf-text)$"}
+def test_every_write_route_has_a_rule_and_the_open_ones_are_minimal():
+    """Toda ruta de la cuenta que cambia datos tiene una regla; lo que cualquier rol puede hacer es solo su sesión y perfil."""
+    from app.api.deps import require_client
+    from app.core.permissions import NO_SAVE_WRITES, SELF, account_rule
+    from app.main import create_app
+
+    def deps(d):
+        for x in d.dependencies:
+            yield x.call
+            yield from deps(x)
+
+    own, unsaved, missing = set(), set(), []
+    public = {"/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/registrations/lookup", "/api/v1/auth/registrations/decide"}
+    for route in create_app().routes:
+        methods = getattr(route, "methods", None) or set()
+        if not methods - {"GET", "HEAD", "OPTIONS"} or route.path in public:
+            continue
+        path = re.sub(r"\{[^}]+\}", str(uuid.uuid4()), route.path)
+        if require_client in set(deps(route.dependant)):
+            if NO_SAVE_WRITES.match(path):
+                unsaved.add(route.path)
+        elif account_rule(path) is None:
+            missing.append(route.path)
+        elif account_rule(path) == SELF:
+            own.add(route.path)
+    assert missing == []
+    assert own == {f"/api/v1/auth/{p}" for p in ("logout", "logout-all", "change-password", "profile", "avatar", "sessions/{session_id}")}
+    assert unsaved == {"/api/v1/scanner/extract", "/api/v1/scanner/export", "/api/v1/scanner/pdf-text"}
 
 
 def test_admin_manages_users_but_not_the_owner_or_other_admins(api, make_client):

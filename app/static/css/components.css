@@ -73,10 +73,12 @@
 .alert > span { flex: 1 1 220px; }
 .alert--danger { border-color: var(--danger); background: var(--danger-soft); }
 .alert--warning { border-color: var(--warning); background: var(--warning-soft); }
+.alert--success { border-color: var(--success); background: var(--success-soft); }
 .alert--info { border-color: var(--primary); background: var(--primary-soft); }
 .alert svg { margin-top: 2px; }
 .alert--danger svg { color: var(--danger); }
 .alert--warning svg { color: var(--warning); }
+.alert--success svg { color: var(--success); }
 .alert--info svg { color: var(--primary); }
 
 .badge {
@@ -154,6 +156,7 @@ dialog.dialog::backdrop { background: var(--scrim); animation: fade-in 180ms var
 .dialog__body { padding: 22px 22px 6px; display: flex; flex-direction: column; gap: 8px; }
 .dialog__title { font-family: var(--font-serif); font-size: var(--fs-lg); font-weight: 600; font-variation-settings: "opsz" 24; }
 .dialog__text { color: var(--text-secondary); }
+.dialog--choices { width: min(520px, calc(100vw - 32px)); max-width: none; }
 .dialog__actions { display: flex; justify-content: flex-end; gap: 8px; padding: 18px 22px 20px; flex-wrap: wrap; }
 @media (max-width: 479px) { .dialog__actions .btn { flex: 1; } }
 
@@ -387,14 +390,39 @@ dialog.dialog--wide { width: min(780px, calc(100vw - 24px)); }
 .role-pill { display: inline-flex; padding: 3px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; background: var(--surface-raised); color: var(--text-secondary); border: 1px solid var(--rule-soft); }
 .role-pill--owner, .role-pill--admin { background: var(--primary-soft); color: var(--primary-text); border-color: transparent; }
 .role-pill--readonly { background: var(--warning-soft); color: var(--warning); border-color: transparent; }
-.roles-legend__list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0 4px; font-size: var(--fs-sm); }
-.roles-legend__list dt { font-weight: 600; }
-.roles-legend__list dd { margin: 0; color: var(--text-secondary); }
 @media (max-width: 599px) {
   .users-count { margin-left: 0; width: 100%; }
   .users-actions { justify-content: flex-start; }
-  .roles-legend__list { grid-template-columns: 1fr; }
-}
+  }
+
+/* ---------- Perfil, roles y acceso por cliente ---------- */
+.profile { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.profile__photo { display: grid; justify-items: center; gap: 10px; }
+.profile__form { flex: 1 1 280px; display: grid; gap: 10px; }
+.profile__row { display: flex; gap: 8px; }
+.profile__row .input { flex: 1; min-width: 0; }
+.role-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.checklist { display: grid; gap: 2px; }
+.checklist__item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; cursor: pointer; }
+.checklist__item + .checklist__item { border-top: 1px solid var(--rule-soft); }
+.checklist__item input { margin-top: 3px; }
+.checklist__item small { display: block; color: var(--text-muted); font-size: var(--fs-xs); }
+.access-box { display: grid; gap: 8px; }
+.access-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--rule); border-radius: var(--radius-md); }
+.access-list:empty { display: none; }
+.access-list__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; }
+.access-list__row[hidden] { display: none; }
+.access-list__row + .access-list__row { border-top: 1px solid var(--rule-soft); }
+.access-list__row.is-set { background: var(--primary-soft); }
+.access-list__name { min-width: 0; overflow-wrap: anywhere; }
+.access-list__row select { flex: none; max-width: 55%; }
+
+/* ---------- Borradores ---------- */
+.draft-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--primary-soft); color: var(--primary-text); font-size: var(--fs-sm); }
+.draft-note[hidden], .draft-chip[hidden] { display: none; }
+.draft-mark { margin-right: auto; font-size: var(--fs-xs); color: var(--text-muted); }
+.draft-mark + .form__summary { margin-left: 12px; }
+.draft-chip { display: inline-flex; align-items: center; }
 
 /* ---------- Sugerencias mientras se escribe ---------- */
 .suggest { position: relative; }

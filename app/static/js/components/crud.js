@@ -10,7 +10,8 @@ import { openForm } from './form.js';
 import { confirmDialog } from './dialog.js';
 import { toast } from './toast.js';
 import { withClient } from './guard.js';
-import { canWrite } from '../core/state.js';
+import { can, canWrite } from '../core/state.js';
+import { ago, draftKey, dropDraft, readDraft } from '../core/drafts.js';
 
 const PAGE_SIZE = 25;
 
@@ -25,18 +26,30 @@ export function crudPage(cfg) {
     const totalsBox = h('div', {});
     const extra = h('div', {});
 
+    // Qué puede hacer esta persona aquí. Las secciones de la oficina (clientes, contribuyentes) dan sus propias reglas.
+    const allow = { create: canWrite, edit: canWrite, archive: canWrite, remove: () => canWrite() && can('records.delete'), ...(cfg.allow ?? {}) };
+    const newDraft = draftKey(`${cfg.draftName ?? cfg.endpoint}|nuevo`, { everywhere: cfg.scoped === false });
+
     const path = (suffix = '') => (cfg.scoped === false ? cfg.endpoint + suffix : scoped(cfg.endpoint + suffix));
 
     // ---------------- barra superior
     const addBtn = h('button', { class: 'btn btn--primary', type: 'button', onclick: () => openEditor(null) }, icon('plus', { size: 18 }), cfg.addLabel);
+    // Un registro que se quedó a medias se anuncia aquí: no hay que acordarse de volver a abrir el formulario
+    const draftBox = h('span', { class: 'draft-chip', hidden: true });
+    function showDraft() {
+      const d = allow.create() && !cfg.editor ? readDraft(newDraft) : null;
+      draftBox.hidden = !d;
+      draftBox.replaceChildren(...(d ? [h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => openEditor(null) }, icon('rotate-ccw', { size: 16 }), `Continuar borrador · ${ago(d.at)}`),
+        h('button', { class: 'btn btn--ghost btn--sm btn--icon', type: 'button', 'aria-label': 'Descartar borrador', title: 'Descartar borrador', onclick: () => { dropDraft(newDraft); showDraft(); } }, icon('x', { size: 16 }))] : []));
+    }
     const toolbarFilters = h('div', { class: 'toolbar__filters' });
     const toolbar = h('div', { class: 'toolbar' },
       searchBox({ placeholder: cfg.searchPlaceholder ?? 'Buscar…', onSearch: (q) => { ui.q = q; ui.offset = 0; load(); } }),
       toolbarFilters,
       cfg.archivable ? h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { ui.archived = e.target.checked; ui.offset = 0; load(); } }), 'Ver archivados') : null,
-      h('div', { class: 'toolbar__spacer' }), canWrite() ? cfg.toolbarExtra?.({ reload: load }) : null, canWrite() ? addBtn : null);
+      h('div', { class: 'toolbar__spacer' }), draftBox, allow.create() ? cfg.toolbarExtra?.({ reload: load }) : null, allow.create() ? addBtn : null);
 
-    if (cfg.top && canWrite()) extra.append(cfg.top({ open: (preset) => openEditor(null, preset), reload: load, signal }));
+    if (cfg.top && allow.create()) extra.append(cfg.top({ open: (preset) => openEditor(null, preset, { keep: true }), reload: load, signal }));
     view.append(...[pageHeader(cfg.title, cfg.subtitle), cfg.usesPeriod ? periodControl() : null, extra, header, toolbar, totalsBox, list].filter(Boolean));
 
     function renderFilters(data) {
@@ -75,7 +88,7 @@ export function crudPage(cfg) {
             icon: 'info',
             title: searching ? 'Sin resultados' : (ui.archived ? 'No hay registros archivados' : cfg.emptyTitle),
             text: searching ? 'Prueba con otra búsqueda o cambia los filtros.' : (ui.archived ? '' : cfg.emptyText),
-            action: !searching && !ui.archived && canWrite() ? h('button', { class: 'btn btn--primary', type: 'button', onclick: () => openEditor(null) }, cfg.addLabel) : null,
+            action: !searching && !ui.archived && allow.create() ? h('button', { class: 'btn btn--primary', type: 'button', onclick: () => openEditor(null) }, cfg.addLabel) : null,
           }));
           return;
         }
@@ -94,22 +107,22 @@ export function crudPage(cfg) {
     // ---------------- acciones
     function rowActions(row) {
       const actions = [];
-      if (!canWrite()) return (cfg.extraActions?.(row, { reload: load }) ?? []).filter((a) => a.readOnly);
-      for (const a of cfg.extraActions?.(row, { reload: load }) ?? []) actions.push(a);
+      for (const a of cfg.extraActions?.(row, { reload: load }) ?? []) if ((a.readOnly || allow.edit(row)) && (!a.exports || can('export'))) actions.push(a);
       if (ui.archived) {
-        actions.push({ label: 'Restaurar', onClick: () => restore(row) });
+        if (allow.archive(row)) actions.push({ label: 'Restaurar', onClick: () => restore(row) });
       } else {
-        actions.push({ label: 'Editar', onClick: () => openEditor(row) });
-        if (cfg.archivable) actions.push({ label: 'Archivar', onClick: () => archive(row) });
+        if (allow.edit(row)) actions.push({ label: 'Editar', onClick: () => openEditor(row) });
+        if (cfg.archivable && allow.archive(row)) actions.push({ label: 'Archivar', onClick: () => archive(row) });
       }
       if (cfg.editable === false) actions.splice(0, actions.length, ...actions.filter((a) => a.label !== 'Editar'));
-      actions.push({ label: 'Eliminar', danger: true, onClick: () => remove(row) });
+      if (allow.remove(row)) actions.push({ label: 'Eliminar', danger: true, onClick: () => remove(row) });
       return actions;
     }
     const itemPath = (row, suffix = '') => path(`/${row.id}${suffix}`);
 
-    async function openEditor(row, preset = null) {
+    async function openEditor(row, preset = null, { keep = false } = {}) {
       if (cfg.editor) return cfg.editor(row, { reload: load, signal });
+      const name = cfg.draftName ?? cfg.endpoint;
       const editing = row !== null;
       let last = null;
       const saved = await openForm({
@@ -118,6 +131,7 @@ export function crudPage(cfg) {
         fields: cfg.fields,
         values: editing ? cfg.fromRow(row) : { ...(cfg.defaults?.() ?? {}), ...(preset ?? {}) },
         submitLabel: editing ? 'Guardar cambios' : cfg.addLabel,
+        draft: row ? draftKey(`${name}|${row.id}`, { everywhere: cfg.scoped === false }) : newDraft, draftNow: keep,
         wide: cfg.wide, summary: cfg.summary ?? null, againLabel: editing ? null : (cfg.againLabel ?? null),
         prepare: cfg.prepare ? (controls) => cfg.prepare(controls, { editing, row, preset }) : null,
         onSubmit: async (values) => {
@@ -131,6 +145,7 @@ export function crudPage(cfg) {
           if (!handled) toast.success(editing ? `${cfg.itemName} actualizad${g}.` : `${cfg.itemName} guardad${g}.`);
         },
       });
+      showDraft();
       if (saved) { cfg.onChanged?.(); load(); }
       if (saved === 'again') openEditor(null, cfg.keepForNext?.(last) ?? null);
     }
@@ -163,6 +178,7 @@ export function crudPage(cfg) {
       load();
     }
 
+    showDraft();
     load();
   };
   return cfg.scoped === false ? render : withClient(render);

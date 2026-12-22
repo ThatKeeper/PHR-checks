@@ -32,6 +32,12 @@ def fmt(value: Decimal) -> str:
     return f"{Decimal(value).normalize():f}"
 
 
+class StockShortage(ValidationFailed):
+    """La existencia quedaría negativa. Código propio: el escáner ofrece cubrir lo que falta con un ajuste."""
+
+    code = "stock_shortage"
+
+
 class Ledger:
     """Estado de trabajo de los artículos tocados por una operación."""
 
@@ -73,8 +79,8 @@ class Ledger:
             qty = self.qty[item_id]
             if qty < 0:
                 short = f"{fmt(-qty)} {item.unit}"
-                raise ValidationFailed(field, f"No hay existencia suficiente de «{item.name}»: faltan {short}. "
-                                              "Registra primero la compra o ajusta la existencia en Inventario.")
+                raise StockShortage(field, f"No hay existencia suficiente de «{item.name}»: faltan {short}. "
+                                           "Registra primero la compra o ajusta la existencia en Inventario.")
             item.quantity, item.unit_cost = qty, qc(max(self.cost[item_id], Decimal(0)))
         self.db.flush()
 
@@ -127,8 +133,9 @@ def same_lines(current: list[TransactionLine], wanted: list[dict]) -> bool:
         and Decimal(a.quantity) == Decimal(b["quantity"]) and qc(a.unit_price) == qc(b["unit_price"]) for a, b in zip(current, wanted))
 
 
-def sync_transaction(db: Session, tx: Transaction, lines: list[dict] | None, *, actor=None) -> list[str]:
+def sync_transaction(db: Session, tx: Transaction, lines: list[dict] | None, *, actor=None, policy: str = "strict") -> list[str]:
     """Deja las líneas y el kardex de un registro tal como indica `lines` (None = conservar las que tiene).
+    `policy` (ventas): qué hacer con lo que falta en el inventario; ver `TransactionIn.stock_policy`.
     Devuelve avisos para la persona."""
     cid = tx.client_id
     current = lines_of(db, cid, [tx.id])[tx.id]
@@ -140,6 +147,9 @@ def sync_transaction(db: Session, tx: Transaction, lines: list[dict] | None, *, 
     warnings: list[str] = []
 
     resolved = []
+    created: set[uuid.UUID] = set()      # artículos que nacen con esta venta: no tienen existencia que descontar
+    # Una venta que ya se cubrió con una entrada propia (existencia inicial o ajuste) se sigue cubriendo al editarla
+    covering = policy == "cover" or any(m.kind in ("opening", "adjustment") for m in old)
     known = {line.item_id for line in current if line.item_id}
     for i, line in enumerate(wanted):
         item_id = line.get("item_id")
@@ -153,6 +163,11 @@ def sync_transaction(db: Session, tx: Transaction, lines: list[dict] | None, *, 
             if item is None and tx.type == "purchase":
                 item = new_item(db, cid, line["description"], line.get("category") or "merchandise", actor)
                 warnings.append(f"Se creó el artículo {item.code} «{item.name}» en el inventario.")
+            elif item is None and tx.type == "sale" and policy != "strict":
+                item = new_item(db, cid, line["description"], line.get("category") or "merchandise", actor)
+                item.sale_price = q2(Decimal(line["unit_price"]))
+                created.add(item.id)
+                warnings.append(f"Se creó el artículo {item.code} «{item.name}» con existencia 0: no estaba en el inventario. Registra su compra para tener su costo.")
             elif item is None and tx.type == "sale":
                 warnings.append(f"«{line['description']}» no está en el inventario: la venta se guardó sin descontar existencia.")
         else:
@@ -166,6 +181,21 @@ def sync_transaction(db: Session, tx: Transaction, lines: list[dict] | None, *, 
         db.execute(delete(TransactionLine).where(TransactionLine.client_id == cid, TransactionLine.transaction_id == tx.id))
 
     credit = (tx.ncf or "")[:3].upper() in CREDIT_NOTES   # devolución: el movimiento va al revés
+    if tx.type == "sale" and not credit:
+        sold: dict[uuid.UUID, Decimal] = {}
+        for line, item in resolved:
+            if item:
+                sold[item.id] = sold.get(item.id, Decimal(0)) + Decimal(line["quantity"])
+        for item_id, quantity in sold.items():
+            missing = quantity - max(ledger.qty[item_id], Decimal(0))
+            if missing <= 0 or not (covering or item_id in created):
+                continue
+            # La entrada pertenece a esta venta: si se elimina, se deshacen juntas
+            ledger.move(item_id, kind="opening" if item_id in created else "adjustment", quantity=missing, when=tx.transaction_date,
+                        transaction_id=tx.id, notes="Entrada automática: vendido sin existencia registrada")
+            if item_id not in created:
+                item = ledger.items[item_id]
+                warnings.append(f"A «{item.name}» le faltaban {fmt(missing)} {item.unit}: se cubrieron con un ajuste de inventario.")
     for position, (line, item) in enumerate(resolved):
         quantity, amount = Decimal(line["quantity"]), q2(Decimal(line["quantity"]) * Decimal(line["unit_price"]))
         if lines is not None:

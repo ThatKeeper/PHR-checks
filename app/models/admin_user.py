@@ -8,19 +8,19 @@ from app.core.database import Base
 from app.models.mixins import utcnow
 
 
-ROLE_OWNER = "owner"        # cuenta principal: todo, incluido nombrar administradores y Google Drive
-ROLE_ADMIN = "admin"        # administrador: todo con los datos y gestiona usuarios (salvo propietario y administradores)
-ROLE_MEMBER = "member"      # usuario: trabaja con los datos de todos los clientes (registrar, editar, escanear, exportar)
-ROLE_READONLY = "readonly"  # solo lectura: ve y descarga todo, pero no crea, cambia ni borra nada
-ROLES = (ROLE_OWNER, ROLE_ADMIN, ROLE_MEMBER, ROLE_READONLY)
-ASSIGNABLE_ROLES = (ROLE_ADMIN, ROLE_MEMBER, ROLE_READONLY)   # el de propietario se transfiere aparte
+ROLE_OWNER = "owner"        # desarrollador: lo puede todo y nadie lo limita (Google Drive, roles, copias)
+ROLE_ADMIN = "admin"        # co-propietario
+ROLE_MEMBER = "member"      # usuario normal
+ROLE_READONLY = "readonly"  # solo lectura
+ROLE_CUSTOM = "custom"      # rol personalizado: el que indique `custom_role_id`
+PRESET_ROLES = (ROLE_ADMIN, ROLE_MEMBER, ROLE_READONLY)   # lo que puede cada uno está en core/permissions.py
 STATUS_ACTIVE = "active"
 STATUS_PENDING = "pending"    # se registró y espera aprobación: no puede iniciar sesión
 STATUS_REJECTED = "rejected"
 
 
 class AdminUser(Base):
-    """Usuario de la oficina (la tabla conserva su nombre histórico). Todos los usuarios activos ven los mismos clientes."""
+    """Usuario de la oficina (la tabla conserva su nombre histórico). Lo que ve y puede hacer sale de `core/permissions.access_of`."""
 
     __tablename__ = "admin_users"
     __table_args__ = (Index("ix_admin_users_approval_token_hash", "approval_token_hash"),)
@@ -47,22 +47,9 @@ class AdminUser(Base):
     # Permiso delegable (v1.6): el propietario elige qué miembros pueden aprobar o rechazar solicitudes de acceso.
     can_approve: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
+    # Solo con role = "custom" (v1.9). Un rol en uso no se puede borrar.
+    custom_role_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+
     @property
     def is_owner(self) -> bool:
         return self.role == ROLE_OWNER
-
-    @property
-    def is_admin(self) -> bool:
-        """Propietario o administrador: gestionan usuarios."""
-        return self.role in (ROLE_OWNER, ROLE_ADMIN)
-
-    @property
-    def is_readonly(self) -> bool:
-        return self.role == ROLE_READONLY
-
-    @property
-    def may_approve(self) -> bool:
-        """Propietario y administradores siempre; un usuario, solo si se lo permitieron; solo lectura, nunca."""
-        if self.is_readonly:
-            return False
-        return self.is_admin or bool(self.can_approve)

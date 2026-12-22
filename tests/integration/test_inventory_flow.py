@@ -94,6 +94,36 @@ def test_sale_without_stock_is_rejected_and_unknown_items_only_warn(api):
     assert any("no está en el inventario" in w["message"] for w in ok["warnings"]) and stock(api, cid)["Queso"][0] == 2
 
 
+def test_scanned_sale_always_reaches_the_inventory(api):
+    """Escáner: lo vendido que no existía se crea; si no alcanza, se rechaza con código propio y, confirmado, se cubre."""
+    cid = mk_client(api)
+    r = post(api, cid, "/transactions", tx("sale", [line("Bizcocho", 4, "50")], stock_policy="create"))
+    item = r["item"]["lines"][0]["item_id"]
+    assert item and any("Se creó el artículo" in w["message"] for w in r["warnings"]) and stock(api, cid)["Bizcocho"] == (0, 0)
+    rows = api.get(f"/inventory/{item}/movements", client_id=cid).json()["items"]
+    assert sorted((m["kind"], Decimal(m["quantity"])) for m in rows) == [("opening", 4), ("sale", -4)]
+    more = tx("sale", [line("Bizcocho", 2, "50")], stock_policy="create")
+    short = api.post("/transactions", json=more, client_id=cid)
+    assert short.status_code == 422 and short.json()["error"]["code"] == "stock_shortage"
+    covered = post(api, cid, "/transactions", {**more, "stock_policy": "cover"})["item"]
+    assert stock(api, cid)["Bizcocho"][0] == 0
+    # Editar la venta cubierta sigue funcionando y eliminarla deshace también su entrada
+    assert api.patch(f"/transactions/{covered['id']}", json={"transaction_date": "2026-03-11"}, client_id=cid).status_code == 200
+    assert api.delete(f"/transactions/{covered['id']}", client_id=cid).status_code == 204
+    assert stock(api, cid)["Bizcocho"][0] == 0
+
+
+def test_duplicate_ncf_points_to_the_existing_record_and_lines_can_be_added(api):
+    cid = mk_client(api)
+    by_hand = post(api, cid, "/transactions", tx("purchase", ncf="B0100000077", third_party_rnc="101010101"))["item"]
+    body = tx("purchase", [line("Mantequilla", 10, "100")], ncf="B0100000077", third_party_rnc="101010101")
+    dup = api.post("/transactions", json=body, client_id=cid)
+    detail = dup.json()["error"]["details"][0]
+    assert dup.status_code == 422 and dup.json()["error"]["code"] == "duplicate_ncf" and detail["existing"]["id"] == by_hand["id"]
+    assert api.patch(f"/transactions/{by_hand['id']}", json={"lines": body["lines"]}, client_id=cid).status_code == 200
+    assert stock(api, cid)["Mantequilla"][0] == 10
+
+
 def test_credit_note_returns_goods(api):
     cid = mk_client(api)
     post(api, cid, "/transactions", tx("purchase", [line("Yogurt", 10, "20")]))

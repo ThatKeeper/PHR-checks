@@ -4,6 +4,7 @@ import { money, formatDate } from '../core/format.js';
 import { crudPage } from '../components/crud.js';
 import { openForm } from '../components/form.js';
 import { toast } from '../components/toast.js';
+import { draftKey } from '../core/drafts.js';
 import { downloadFile } from '../core/download.js';
 
 // Estructura PROVISIONAL (ver app/models/quotation.py): los campos se confirmarán contra la app original.
@@ -44,7 +45,7 @@ export const quotationsPage = crudPage({
   ],
   fields: FIELDS,
   extraActions: (row) => [{
-    label: 'Exportar PDF', readOnly: true,
+    label: 'Exportar PDF', readOnly: true, exports: true,
     onClick: async () => {
       try {
         await downloadFile(scoped(`/quotations/${row.id}/pdf`), `Cotizacion_${row.quotation_number}.pdf`);
@@ -60,6 +61,7 @@ export const quotationsPage = crudPage({
     const saved = await openForm({
       title: row ? `Editar cotización ${row.quotation_number}` : 'Nueva cotización', fields: FIELDS, wide: true,
       values: row ? { ...values, items: undefined } : {}, // las líneas se cargan en el repetidor
+      draft: draftKey(`/quotations|${row ? row.id : 'nuevo'}`),
       submitLabel: row ? 'Guardar cambios' : 'Crear cotización',
       onSubmit: async (v) => {
         const body = toBody(v);

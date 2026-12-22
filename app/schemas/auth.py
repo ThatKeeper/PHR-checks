@@ -15,8 +15,17 @@ class UserOut(BaseModel):
     email: str
     last_login_at: datetime | None = None
     full_name: str | None = None
-    role: str = "owner"
-    can_approve: bool = True   # el propietario siempre; un miembro solo si el propietario se lo permite
+    role: str = "owner"        # owner | admin | member | readonly | custom
+    role_name: str = ""
+    can_approve: bool = True
+    permissions: list[str] = []
+    view_only: bool = False    # no puede cambiar nada en ningún cliente
+    avatar_version: int | None = None   # None = sin foto; si no, va en la dirección para que el navegador pida la nueva
+
+
+class ProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    full_name: str = Field(min_length=1, max_length=150)
 
 
 class RegisterRequest(BaseModel):
@@ -73,9 +82,14 @@ class ApproverIn(BaseModel):
 
 class RoleIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    role: Literal["admin", "member", "readonly"]
+    role: str = Field(max_length=40)
 
 
 class ApproveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    role: Literal["admin", "member", "readonly"] = "member"
+    role: str = Field("member", max_length=40)   # rol predeterminado o id de uno personalizado
+
+
+class ClientAccessIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    clients: dict[uuid.UUID, Literal["none", "read", "write"]] = Field(default_factory=dict, max_length=5000)

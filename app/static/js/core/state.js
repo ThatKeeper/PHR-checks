@@ -1,5 +1,5 @@
 // Estado de interfaz. Las preferencias (sidebar, cliente activo, período) se guardan en localStorage;
-// nunca se guardan datos de negocio ni tokens. El servidor valida el cliente en cada petición.
+// aquí nunca se guardan tokens (los borradores, en core/drafts.js). El servidor valida el cliente en cada petición.
 const KEY_COLLAPSED = 'phr.sidebar.collapsed';
 const KEY_GROUPS = 'phr.sidebar.groups';
 const KEY_CLIENT = 'phr.client';
@@ -20,6 +20,7 @@ export const state = {
   sessionId: null,
   clientId: read(KEY_CLIENT, null),
   clientNames: {}, // id → razón social (lo llena el selector del encabezado)
+  clientAccess: {}, // id → 'read' | 'write' (lo que esta persona puede hacer con cada cliente)
   collapsed: read(KEY_COLLAPSED, false) === true,
   openGroups: new Set(read(KEY_GROUPS, ['contabilidad'])),
   drawerOpen: false,
@@ -27,7 +28,8 @@ export const state = {
 };
 
 const bus = new EventTarget();
-export const on = (name, fn) => bus.addEventListener(name, fn);
+/** `options.signal` da de baja el aviso al salir de la página. */
+export const on = (name, fn, options) => bus.addEventListener(name, fn, options);
 export const emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
 
 export const desktopQuery = window.matchMedia('(min-width: 900px)');
@@ -89,7 +91,14 @@ export function setPeriod(key, from = null, to = null) {
   emit('period-change', state.period);
 }
 
-/** ¿La cuenta puede crear, cambiar o borrar datos? (solo lectura no). */
-export const canWrite = () => state.user?.role !== 'readonly';
+/** ¿Puede crear y cambiar datos del cliente activo? El servidor lo comprueba siempre: esto solo evita ofrecer lo que no puede. */
+export const canWrite = () => (state.clientId in state.clientAccess ? state.clientAccess[state.clientId] === 'write' : !state.user?.view_only);
+/** ¿Su rol tiene este permiso? Claves en app/core/permissions.py. */
+export const can = (permission) => state.user?.role === 'owner' || Boolean(state.user?.permissions?.includes(permission));
+
+export function setClients(items) {
+  state.clientNames = Object.fromEntries(items.map((c) => [c.id, c.legal_name]));
+  state.clientAccess = Object.fromEntries(items.map((c) => [c.id, c.access]));
+}
 
 export const periodParams = () => ({ date_from: state.period.from, date_to: state.period.to });

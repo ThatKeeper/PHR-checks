@@ -1,3 +1,4 @@
+from app.models.access import AccessRole, RoleClientAccess, UserAvatar, UserClientAccess
 from app.models.accounting import Account, InventoryMovement, ProductionOrder, Settlement, TransactionLine
 from app.models.admin_user import AdminUser
 from app.models.app_setting import AppSetting
@@ -17,6 +18,7 @@ from app.models.session import UserSession
 from app.models.transaction import Transaction
 
 __all__ = [
+    "AccessRole", "RoleClientAccess", "UserAvatar", "UserClientAccess",
     "Account", "InventoryMovement", "ProductionOrder", "Settlement", "TransactionLine",
     "AdminUser", "AppSetting", "AuditLog", "CashMovement", "Client", "Document", "DocumentCategory", "DocumentFile",
     "DocumentScan", "DocumentTransaction", "DriveFile", "EquityEntry", "FixedAsset", "InventoryItem", "Liability", "LoginAttempt",

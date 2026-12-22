@@ -1,6 +1,6 @@
 import { h } from '../core/dom.js';
 import { api, ApiError } from '../core/api.js';
-import { state, setClient, emit } from '../core/state.js';
+import { state, setClient, emit, can } from '../core/state.js';
 import { crudPage } from '../components/crud.js';
 import { confirmDialog } from '../components/dialog.js';
 import { toast } from '../components/toast.js';
@@ -25,10 +25,12 @@ export const clientsPage = crudPage({
   itemName: 'Cliente', masculine: true, addLabel: 'Nuevo cliente', searchPlaceholder: 'Buscar por razón social, RNC o teléfono',
   emptyTitle: 'Todavía no hay clientes', emptyText: 'Crea el primer cliente para empezar a registrar su contabilidad.',
   archivable: true,
+  allow: { create: () => can('clients.create'), edit: (r) => r?.access === 'write' && can('clients.edit'), archive: (r) => r?.access === 'write' && can('clients.delete'), remove: (r) => r?.access === 'write' && can('clients.delete') },
   prepare: (controls) => attachTaxpayerLookup(controls, { rncField: 'rnc', nameField: 'legal_name' }),
   editTitle: (r) => `Editar ${r.legal_name}`,
   columns: [
-    { label: 'Razón social', cell: (r) => h('span', {}, r.legal_name, r.id === state.clientId ? h('span', { class: 'badge badge--success badge--inline' }, 'Activo') : null) },
+    { label: 'Razón social', cell: (r) => h('span', {}, r.legal_name, r.id === state.clientId ? h('span', { class: 'badge badge--success badge--inline' }, 'Activo') : null,
+      r.access === 'read' ? h('span', { class: 'badge badge--warning badge--inline' }, 'Solo ver') : null) },
     { label: 'RNC', cell: (r) => r.rnc },
     { label: 'Régimen', cell: (r) => r.tax_regime },
     { label: 'Teléfono', cell: (r) => r.phone },

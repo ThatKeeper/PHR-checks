@@ -39,8 +39,9 @@ def search_transactions(
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(Transaction.ncf.ilike(like), Transaction.third_party_name.ilike(like), Transaction.third_party_rnc.ilike(like)))
     rows = db.scalars(stmt.order_by(Transaction.transaction_date.desc(), Transaction.created_at.desc()).limit(limit)).all()
+    lines = stock.lines_of(db, ctx.client_id, [t.id for t in rows])
     return jsonify({"items": [{"id": t.id, "type": t.type, "ncf": t.ncf, "third_party_name": t.third_party_name,
-                               "transaction_date": t.transaction_date, "total_amount": t.total_amount} for t in rows]})
+                               "transaction_date": t.transaction_date, "total_amount": t.total_amount, "line_count": len(lines[t.id])} for t in rows]})
 
 
 class ExpenseText(In):
@@ -109,13 +110,13 @@ def create_transaction(
     payload: TransactionIn, request: Request, ctx: ClientContext = Depends(require_client), db: Session = Depends(get_db),
 ):
     data = svc.normalize_fields(payload.model_dump(), creating=True)
-    lines = data.pop("lines")
+    lines, policy = data.pop("lines"), data.pop("stock_policy")
     data["account_code"] = accounts.validate_account(db, ctx.client_id, data["account_code"])
     stored = svc.build_stored_fields(data=data, default_rate=get_tax_settings(db)["itbis_default_rate"])
     warnings = _warnings(db, ctx.client_id, type_=stored["type"], ncf=stored["ncf"], rnc=stored["third_party_rnc"])
     notes: list[str] = []
     tx = record_service(db, ctx, request, TransactionRepository, "transaction").create(
-        stored, hook=lambda t: notes.extend(stock.sync_transaction(db, t, lines or [], actor=actor_from(request, ctx.auth))))
+        stored, hook=lambda t: notes.extend(stock.sync_transaction(db, t, lines or [], actor=actor_from(request, ctx.auth), policy=policy)))
     learn_taxpayer(db, tx.third_party_rnc, tx.third_party_name)
     return TransactionSaved(item=_out(db, ctx.client_id, [tx])[0], warnings=warnings + _stock_warnings(notes))
 
@@ -127,6 +128,7 @@ def update_transaction(
 ):
     current = get_or_404(TransactionRepository(db, ctx.client_id), transaction_id)
     changes = svc.normalize_fields(payload.model_dump(exclude_unset=True), type_=current.type)
+    changes.pop("stock_policy", None)
     has_lines, lines = "lines" in changes, changes.pop("lines", None) or []
     if has_lines and stock.same_lines(stock.lines_of(db, ctx.client_id, [current.id])[current.id], lines):
         has_lines = False
@@ -145,7 +147,7 @@ def update_transaction(
 
     def sync(t):
         if moves:
-            notes.extend(stock.sync_transaction(db, t, lines if has_lines else None, actor=actor_from(request, ctx.auth)))
+            notes.extend(stock.sync_transaction(db, t, lines if has_lines else None, actor=actor_from(request, ctx.auth), policy=payload.stock_policy))
 
     tx = record_service(db, ctx, request, TransactionRepository, "transaction").update(transaction_id, stored, hook=sync)
     learn_taxpayer(db, tx.third_party_rnc, tx.third_party_name)

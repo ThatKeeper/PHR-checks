@@ -1,28 +1,31 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.gateway import request_base_url
-from app.api.deps import AuthContext, get_client_ip, require_auth
+from app.api.deps import AuthContext, actor_from, get_client_ip, require_auth
 from app.core.database import get_db
 from app.core.errors import NotFound
+from app.core.permissions import PERMISSIONS, Access, access_of, may_approve
 from app.core.security import csrf_token_for
 from app.core.sessions import clear_session_cookie, set_session_cookie
 from app.models.mixins import as_utc
 from app.schemas.auth import (
-    ChangePasswordRequest, ChangePasswordResponse, LoginRequest, LoginResponse, MeResponse, RegisterRequest,
+    ChangePasswordRequest, ChangePasswordResponse, LoginRequest, LoginResponse, MeResponse, ProfileIn, RegisterRequest,
     RegistrationDecision, RegistrationToken, SessionOut, UserOut,
 )
 from app.services import auth as auth_service
-from app.services import registration
+from app.services import profile, registration
+from app.services.documents.service import read_limited
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _user_out(user) -> UserOut:
+def _user_out(db: Session, user, access: Access) -> UserOut:
     return UserOut(id=user.id, email=user.email, last_login_at=as_utc(user.last_login_at), full_name=user.full_name, role=user.role,
-                   can_approve=user.may_approve)
+                   role_name=access.role_name, can_approve=may_approve(user, access), view_only=access.view_only,
+                   permissions=[key for key, _, _ in PERMISSIONS if access.can(key)], avatar_version=profile.versions(db, [user.id]).get(user.id))
 
 
 def _session_out(session, current_id: uuid.UUID) -> SessionOut:
@@ -46,13 +49,13 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         user_agent=request.headers.get("user-agent"),
     )
     set_session_cookie(response, token, request)
-    return LoginResponse(user=_user_out(user), csrf_token=csrf_token_for(session.id))
+    return LoginResponse(user=_user_out(db, user, access_of(db, user)), csrf_token=csrf_token_for(session.id))
 
 
 @router.get("/me", response_model=MeResponse)
-def me(auth: AuthContext = Depends(require_auth)):
+def me(auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
     return MeResponse(
-        user=_user_out(auth.user),
+        user=_user_out(db, auth.user, auth.access),
         csrf_token=csrf_token_for(auth.session.id),
         session=_session_out(auth.session, auth.session.id),
     )
@@ -83,6 +86,26 @@ def change_password(payload: ChangePasswordRequest, request: Request, auth: Auth
         new_password=payload.new_password, ip=get_client_ip(request),
     )
     return ChangePasswordResponse(revoked_other_sessions=revoked)
+
+
+# ------------------------------------------------------------------ perfil propio (cualquier rol)
+@router.patch("/profile", response_model=UserOut)
+def update_profile(payload: ProfileIn, request: Request, auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
+    """Nombre visible: el que aparece en la cabecera y en la lista de usuarios."""
+    profile.set_name(db, auth.user, actor_from(request, auth), payload.full_name)
+    return _user_out(db, auth.user, auth.access)
+
+
+@router.put("/avatar", response_model=UserOut)
+def put_avatar(request: Request, file: UploadFile = File(...), auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
+    profile.set_avatar(db, auth.user, actor_from(request, auth), read_limited(file.file, profile.MAX_BYTES))
+    return _user_out(db, auth.user, auth.access)
+
+
+@router.delete("/avatar", response_model=UserOut)
+def delete_avatar(request: Request, auth: AuthContext = Depends(require_auth), db: Session = Depends(get_db)):
+    profile.remove_avatar(db, auth.user, actor_from(request, auth))
+    return _user_out(db, auth.user, auth.access)
 
 
 @router.get("/sessions", response_model=list[SessionOut])

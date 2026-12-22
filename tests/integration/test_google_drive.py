@@ -315,7 +315,7 @@ def test_backup_from_the_previous_version_restores_into_v16(api, db):
     from app.services.gdrive import backup
 
     assert backup.revision_compatible("0006", "0007") and not backup.revision_compatible("0007", "0006")
-    assert not backup.revision_compatible("0005", "0007") and backup.revision_compatible("0008", "0009") and backup.revision_compatible("0009", "0010")
+    assert not backup.revision_compatible("0005", "0007") and backup.revision_compatible("0008", "0009") and backup.revision_compatible("0010", "0011")
     cid = api.post("/clients", json=dict(legal_name="Vieja SRL", rnc="404040404", tax_regime="x", phone="809")).json()["id"]
     api.post("/transactions", json=dict(type="expense", transaction_date="2026-02-10", ncf="B0100000001",
                                         third_party_name="P", taxable_amount="100.00"), client_id=cid)

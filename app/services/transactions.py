@@ -4,10 +4,10 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import delete, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.core.errors import ValidationFailed
-from app.models import Client, DocumentTransaction, Transaction
+from app.models import Client, DocumentTransaction, Transaction, TransactionLine
 from app.repositories import TransactionRepository
 from app.services.accounting.money import D, date_filters, q2
 from app.services.exports import dgii_catalogs as cat
@@ -147,6 +147,17 @@ def build_stored_fields(*, data: dict, default_rate: Decimal, current: Transacti
     return stored
 
 
+class DuplicateNcf(ValidationFailed):
+    """Lleva el registro que ya existe: el escáner lo vincula al documento en lugar de volver a crearlo."""
+
+    code = "duplicate_ncf"
+
+    def __init__(self, existing: Transaction, message: str):
+        super().__init__("ncf", message)
+        self.details[0]["existing"] = {"id": str(existing.id), "type": existing.type, "ncf": existing.ncf, "third_party_name": existing.third_party_name,
+                                       "line_count": object_session(existing).scalar(select(func.count()).select_from(TransactionLine).where(TransactionLine.transaction_id == existing.id))}
+
+
 def check_duplicate_ncf(
     db: Session, client_id: uuid.UUID, *, type_: str, ncf: str | None, third_party_rnc: str | None,
     exclude_id: uuid.UUID | None = None, block: bool = True,
@@ -171,8 +182,8 @@ def check_duplicate_ncf(
     if same and block:
         kind = {"sale": "una venta", "purchase": "una compra", "expense": "un gasto"}[same.type]
         issuer = f" del RNC {third_party_rnc}" if third_party_rnc and not sale else ""
-        raise ValidationFailed("ncf", f"El NCF {ncf}{issuer} ya está registrado en {kind} de {same.third_party_name} "
-                                      f"del {same.transaction_date:%d/%m/%Y}. No se puede repetir.")
+        raise DuplicateNcf(same, f"El NCF {ncf}{issuer} ya está registrado en {kind} de {same.third_party_name} "
+                                 f"del {same.transaction_date:%d/%m/%Y}. No se puede repetir.")
     return same or next((t for t in rows if not third_party_rnc or not t.third_party_rnc), None)
 
 

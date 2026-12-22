@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import Field
 
@@ -37,6 +38,7 @@ class ClientOut(Out):
     archived_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    access: Literal["read", "write"] = "write"     # lo que puede hacer con él quien pregunta
 
 
 class ClientList(Out):

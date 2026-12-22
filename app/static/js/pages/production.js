@@ -44,6 +44,7 @@ function materialsControl(onChange) {
     input: add, node: h('div', { class: 'lines-box' }, list, h('div', { class: 'lines__foot' }, add)),
     cost: () => rows.reduce((sum, r) => sum + (r.item ? (Number(cleanNumber(r.qty.value)) || 0) * Number(r.item.unit_cost) : 0), 0),
     get: () => rows.filter((r) => r.name.value.trim() || r.qty.value.trim()).map((r) => ({ item_id: r.id, quantity: cleanNumber(r.qty.value) })),
+    draft: () => rows.map((r) => ({ item_id: r.id, name: r.name.value, quantity: cleanNumber(r.qty.value) })),
     set: (values) => { list.replaceChildren(); rows = []; (values?.length ? values : [{}]).forEach((v) => addRow(v)); },
     validate: (v) => (!v.length ? 'Agrega al menos un material.' : v.some((m) => !m.item_id) ? 'Elige cada material de la lista del inventario.' : v.some((m) => !QTY.test(m.quantity) || !Number(m.quantity)) ? 'Escribe la cantidad de cada material.' : null),
   };
@@ -90,7 +91,7 @@ async function editor(preset, { reload }) {
     onSubmit: async (v) => {
       const res = await api(scoped('/production'), { method: 'POST', body: {
         order_date: v.order_date, lot: v.lot || null, quantity: v.quantity, materials: v.materials, labor_cost: v.labor_cost || '0.00', overhead_cost: v.overhead_cost || '0.00',
-        notes: v.notes || null, ...(product?.id ? { item_id: product.id } : { item_name: v.item }) } });
+        notes: v.notes || null, ...(product?.id && product.name === v.item ? { item_id: product.id } : { item_name: v.item }) } });
       for (const w of res.warnings) toast.info(w.message);
       toast.success(`Lote registrado: ${plain(res.item.quantity, 3)} ${res.item.unit} a ${money(res.item.unit_cost)} cada uno.`);
     },

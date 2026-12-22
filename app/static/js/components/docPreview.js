@@ -62,7 +62,7 @@ export async function openDocumentPreview(docId, { onChanged = () => {} } = {}) 
     if (!doc.previewable) {
       viewerBody.replaceChildren(h('div', { class: 'viewer__none' }, icon('file-text', { size: 40 }),
         h('p', {}, 'Este tipo de archivo no tiene vista previa.'),
-        h('a', { class: 'btn btn--primary', href: downloadHref(doc.id), download: '' }, icon('download', { size: 18 }), 'Descargar para abrirlo')));
+        h('a', { class: 'btn btn--primary', href: downloadHref(doc.id), download: '', 'data-export': '' }, icon('download', { size: 18 }), 'Descargar para abrirlo')));
       pager.replaceChildren();
       return;
     }
@@ -126,7 +126,7 @@ export async function openDocumentPreview(docId, { onChanged = () => {} } = {}) 
             h('span', { class: 'plain-list__meta' }, `${formatDate(t.transaction_date)} · ${money(t.total_amount)}`))))
           : h('p', { class: 'note' }, 'Sin vincular a ninguna transacción.')),
       h('div', { class: 'preview__actions' },
-        h('a', { class: 'btn btn--primary', href: downloadHref(doc.id), download: '' }, icon('download', { size: 18 }), 'Descargar'),
+        h('a', { class: 'btn btn--primary', href: downloadHref(doc.id), download: '', 'data-export': '' }, icon('download', { size: 18 }), 'Descargar'),
         doc.previewable ? h('a', { class: 'btn btn--secondary', href: downloadHref(doc.id, true), target: '_blank', rel: 'noopener' }, 'Abrir en otra pestaña') : null,
         doc.drive_url ? h('a', { class: 'btn btn--secondary', href: doc.drive_url, target: '_blank', rel: 'noopener' }, icon('cloud', { size: 18 }), 'Abrir en Google Drive') : null,
         h('button', { class: 'btn btn--secondary', type: 'button', onclick: edit }, 'Editar datos'),

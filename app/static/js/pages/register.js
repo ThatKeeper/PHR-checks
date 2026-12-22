@@ -1,7 +1,7 @@
 // Solicitud de acceso: crea una cuenta PENDIENTE; el responsable de la oficina la aprueba desde el correo o la app.
 import { api } from '../core/api.js';
 import { icon } from '../core/icons.js';
-import '../core/loginSide.js';
+import { autosave, dropDraft, readDraft, saveDraft } from '../core/drafts.js';
 
 const form = document.getElementById('reg-form');
 if (form) {
@@ -17,6 +17,15 @@ if (form) {
   };
   Object.values(fields).forEach((el) => el.addEventListener('input', () => el.removeAttribute('aria-invalid')));
 
+  // Borrador del nombre y el correo (las contraseñas nunca se guardan)
+  const DRAFT = 'anon|registro';
+  const saver = autosave(() => saveDraft(DRAFT, { full_name: fields.full_name.value, email: fields.email.value }));
+  const stored = readDraft(DRAFT);
+  for (const k of ['full_name', 'email']) {
+    if (stored && !fields[k].value) fields[k].value = stored[k] ?? '';
+    fields[k].addEventListener('input', () => saver.touch());
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     errorBox.hidden = true;
@@ -29,6 +38,7 @@ if (form) {
     submit.disabled = true; submit.classList.add('is-loading');
     try {
       const res = await api('/auth/register', { method: 'POST', body: { full_name: v.full_name, email: v.email, password: v.password } });
+      saver.stop(); dropDraft(DRAFT);
       $('reg-head').hidden = true; form.hidden = true;
       $('reg-done-text').textContent = res.message;
       $('reg-done').hidden = false;

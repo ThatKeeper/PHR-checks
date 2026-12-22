@@ -122,8 +122,11 @@
 
 .user-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px 0 4px; background: transparent; border: 1px solid transparent; border-radius: var(--radius-md); color: var(--text-primary); cursor: pointer; }
 .user-btn:hover { background: var(--surface-hover); }
-.user-btn__avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--rule); color: var(--primary-text); font-family: var(--font-serif); font-size: 15px; font-weight: 650; }
-.user-btn__email { font-size: var(--fs-sm); color: var(--text-secondary); }
+.avatar { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--rule); color: var(--primary-text); font-family: var(--font-serif); font-size: 15px; font-weight: 650; }
+.avatar__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.avatar--lg { width: 72px; height: 72px; font-size: 30px; }
+.avatar--row { width: 38px; height: 38px; font-size: 17px; }
+.user-btn__email { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-secondary); }
 
 /* Aviso de conexión perdida: ocupa una franja visible, no solo un punto de color */
 .netbar {
@@ -229,5 +232,6 @@
 }
 
 /* ---------- Cuenta de solo lectura: sin controles que cambien datos (el servidor también los rechaza) ---------- */
-.is-readonly [data-write] { display: none !important; }
+.is-readonly [data-write], .no-export [data-export] { display: none !important; }
+.readonly-flag[hidden] { display: none; }
 .readonly-flag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; color: var(--warning); background: var(--warning-soft); white-space: nowrap; }

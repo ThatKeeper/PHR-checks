@@ -15,6 +15,7 @@ from app.api.helpers import Page, check_period, get_or_404, jsonify, reject_null
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import NotFound, UnsupportedMedia, ValidationFailed
+from app.core.permissions import EXPORT
 from app.models import DocumentCategory
 from app.repositories import DocumentRepository
 from app.schemas.documents import CategoryIn, CategoryUpdate, DocumentUpdate, LinkTransaction, ScanData
@@ -190,6 +191,8 @@ def download_document(
     doc = _doc(db, ctx, doc_id)
     data = _file_bytes(doc)
     can_inline = inline and doc.extension in ("pdf", "jpg", "png", "webp")
+    if not can_inline:
+        ctx.auth.access.require(EXPORT)
     audit.record(db, action="download", entity_type="document", entity_id=str(doc.id), admin_user_id=ctx.auth.user.id,
                  client_id=ctx.client_id, after={"inline": bool(can_inline)}, ip_address=actor_from(request, ctx.auth).ip_address)
     db.commit()
@@ -229,6 +232,8 @@ def scan_data_document(
 ):
     """Documento con los datos leídos por el escáner, en el formato elegido (`inline=true` lo abre en el navegador: solo PDF)."""
     doc = _doc(db, ctx, doc_id)
+    if not (inline and format == "pdf"):
+        ctx.auth.access.require(EXPORT)
     scan = service.get_scan(db, ctx.client_id, doc.id)
     if scan.fields is None:
         raise NotFound("Este documento se guardó sin leer sus datos.")

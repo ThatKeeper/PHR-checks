@@ -6,21 +6,26 @@ from sqlalchemy.orm import Session
 
 from app.core.database import Base
 from app.core.errors import Conflict, NotFound, ValidationFailed
-from app.models import AuditLog, Client
+from app.core.permissions import Access
+from app.models import AuditLog, Client, UserClientAccess
+from app.models.access import LEVEL_WRITE
 from app.models.mixins import utcnow
 from app.services import audit
 from app.services.records import Actor
 from app.services.validators import blank_to_none, normalize_rnc
 
 _SKIP_TABLES = {"audit_logs", "clients"}
+_ACCESS_TABLES = {"role_client_access", "user_client_access"}   # quién ve al cliente: se borra con él, pero no son datos suyos
 
 
-def _ensure_unique_rnc(db: Session, rnc: str, exclude_id: uuid.UUID | None = None) -> None:
+def _ensure_unique_rnc(db: Session, rnc: str, exclude_id: uuid.UUID | None = None, access: Access | None = None) -> None:
     stmt = select(Client).where(Client.rnc == rnc, Client.archived_at.is_(None))
     if exclude_id:
         stmt = stmt.where(Client.id != exclude_id)
     other = db.scalar(stmt)
     if other:
+        if access and not access.sees(other.id):      # no se revela el nombre de un cliente que esta persona no ve
+            raise ValidationFailed("rnc", "Ya existe un cliente activo con este RNC.")
         raise ValidationFailed("rnc", f"Ya existe un cliente activo con este RNC: {other.legal_name}.")
 
 
@@ -56,13 +61,15 @@ def get_client(db: Session, client_id: uuid.UUID) -> Client:
     return client
 
 
-def create_client(db: Session, actor: Actor, data: dict) -> Client:
+def create_client(db: Session, actor: Actor, data: dict, access: Access | None = None) -> Client:
     data = _clean(data)
-    _ensure_unique_rnc(db, data["rnc"])
+    _ensure_unique_rnc(db, data["rnc"], access=access)
     client = Client(**data)
     try:
         db.add(client)
         db.flush()
+        if access and not access.writes(client.id):      # quien lo crea puede trabajar con él aunque su rol no vea clientes nuevos
+            db.add(UserClientAccess(admin_user_id=actor.admin_user_id, client_id=client.id, level=LEVEL_WRITE))
         _log(db, actor, "create", client, None, audit.snapshot(client))
     except Exception:
         db.rollback()
@@ -71,11 +78,11 @@ def create_client(db: Session, actor: Actor, data: dict) -> Client:
     return client
 
 
-def update_client(db: Session, actor: Actor, client_id: uuid.UUID, changes: dict) -> Client:
+def update_client(db: Session, actor: Actor, client_id: uuid.UUID, changes: dict, access: Access | None = None) -> Client:
     client = get_client(db, client_id)
     changes = _clean(changes)
     if "rnc" in changes and client.archived_at is None:
-        _ensure_unique_rnc(db, changes["rnc"], exclude_id=client.id)
+        _ensure_unique_rnc(db, changes["rnc"], exclude_id=client.id, access=access)
     before = audit.snapshot(client)
     try:
         for key, value in changes.items():
@@ -99,9 +106,9 @@ def archive_client(db: Session, actor: Actor, client_id: uuid.UUID) -> Client:
     return client
 
 
-def restore_client(db: Session, actor: Actor, client_id: uuid.UUID) -> Client:
+def restore_client(db: Session, actor: Actor, client_id: uuid.UUID, access: Access | None = None) -> Client:
     client = get_client(db, client_id)
-    _ensure_unique_rnc(db, client.rnc, exclude_id=client.id)
+    _ensure_unique_rnc(db, client.rnc, exclude_id=client.id, access=access)
     before = audit.snapshot(client)
     client.archived_at = None
     _log(db, actor, "update", client, before, audit.snapshot(client))
@@ -112,7 +119,7 @@ def restore_client(db: Session, actor: Actor, client_id: uuid.UUID) -> Client:
 def client_usage(db: Session, client_id: uuid.UUID) -> dict[str, int]:
     usage: dict[str, int] = {}
     for table in Base.metadata.sorted_tables:
-        if table.name in _SKIP_TABLES or "client_id" not in table.c:
+        if table.name in _SKIP_TABLES | _ACCESS_TABLES or "client_id" not in table.c:
             continue
         count = db.scalar(select(func.count()).select_from(table).where(table.c.client_id == client_id)) or 0
         if count:
@@ -154,8 +161,8 @@ def delete_client(db: Session, actor: Actor, client_id: uuid.UUID, *, cascade: b
     get_storage().delete_client_tree(client_id)
 
 
-def list_clients(db: Session, *, q: str | None, archived: bool, limit: int, offset: int) -> tuple[list[Client], int]:
-    stmt = select(Client).where(Client.archived_at.is_not(None) if archived else Client.archived_at.is_(None))
+def list_clients(db: Session, access: Access, *, q: str | None, archived: bool, limit: int, offset: int) -> tuple[list[Client], int]:
+    stmt = select(Client).where(access.visible_filter(), Client.archived_at.is_not(None) if archived else Client.archived_at.is_(None))
     if q and q.strip():
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(Client.legal_name.ilike(like), Client.rnc.ilike(like), Client.phone.ilike(like)))

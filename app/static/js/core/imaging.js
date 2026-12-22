@@ -47,6 +47,16 @@ export async function filePage(file) {
 
 export const framePage = (video) => bothVersions(video, video.videoWidth, video.videoHeight);
 
+/** Foto de perfil: el cuadrado central, reducido. */
+export async function squarePhoto(file, side = 512) {
+  const bmp = await decode(file);
+  const cut = Math.min(bmp.width, bmp.height); const size = Math.min(side, cut);
+  const { canvas, ctx } = canvasFor(size, size);
+  ctx.drawImage(bmp, (bmp.width - cut) / 2, (bmp.height - cut) / 2, cut, cut, 0, 0, size, size);
+  bmp.close?.();
+  return toBlob(canvas, 0.9);
+}
+
 /** degrees: 90 (horario), 180 o -90 (antihorario). */
 export async function rotate(blob, degrees) {
   const bmp = await decode(blob);

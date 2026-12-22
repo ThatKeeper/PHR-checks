@@ -82,7 +82,7 @@ export const documentsPage = crudPage({
   extraActions: (row, { reload }) => [
     { label: 'Ver', readOnly: true, onClick: () => openDocumentPreview(row.id, { onChanged: reload }) },
     ...(row.scan?.fields ? [{ label: 'Datos', readOnly: true, onClick: () => window.open(dataHref(row.id), '_blank', 'noopener') }] : []),
-    { label: 'Descargar', readOnly: true, onClick: () => { const a = h('a', { href: downloadHref(row.id), download: '' }); document.body.append(a); a.click(); a.remove(); } },
+    { label: 'Descargar', readOnly: true, exports: true, onClick: () => { const a = h('a', { href: downloadHref(row.id), download: '' }); document.body.append(a); a.click(); a.remove(); } },
     ...(row.drive_url ? [{ label: 'Abrir en Drive', readOnly: true, onClick: () => window.open(row.drive_url, '_blank', 'noopener') }] : []),
   ],
   deleteText: (r) => `Se eliminará «${r.original_filename}» y su archivo de forma definitiva. Las transacciones vinculadas se conservan. Esta acción no se puede deshacer.`,

@@ -2,6 +2,7 @@ import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/api.js';
 import { openForm } from '../components/form.js';
+import { can } from '../core/state.js';
 import { toast } from '../components/toast.js';
 
 const failure = (box, err) => box.replaceChildren(h('div', { class: 'card__body' }, h('div', { class: 'alert alert--danger', role: 'alert' }, icon('circle-alert', { size: 18 }), h('span', {}, err.message))));
@@ -31,14 +32,14 @@ export function documentSettingsCards(signal) {
         h('th', { scope: 'row' }, c.name),
         h('td', {}, c.slug),
         h('td', {}, h('span', { class: `badge ${c.is_active ? 'badge--success' : ''}` }, c.is_active ? 'Activa' : 'Desactivada')),
-        h('td', { class: 'table__actions' }, h('div', { class: 'row-actions' },
+        h('td', { class: 'table__actions' }, !can('office') ? null : h('div', { class: 'row-actions' },
           h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editCategory(c) }, 'Editar'),
           h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => toggle(c) }, c.is_active ? 'Desactivar' : 'Activar')))));
       const head = h('tr', {}, ...['Nombre', 'Identificador', 'Estado'].map((t) => h('th', { scope: 'col' }, t)), h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Acciones')));
       catBox.replaceChildren(
         h('div', { class: 'card__header' },
           h('div', {}, h('h2', { id: 'cat-title' }, 'Categorías documentales'), h('p', {}, 'Se usan para clasificar los documentos de todos los clientes.')),
-          h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => editCategory(null) }, 'Nueva categoría')),
+          can('office') ? h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => editCategory(null) }, 'Nueva categoría') : null),
         h('div', { class: 'table-wrap', role: 'region', tabindex: '0', 'aria-label': 'Categorías documentales' },
           h('table', { class: 'table' }, h('thead', {}, head), h('tbody', {}, ...rows))));
     } catch (err) { if (err.name !== 'AbortError') failure(catBox, err); }
@@ -65,7 +66,7 @@ export function documentSettingsCards(signal) {
       ruleBox.replaceChildren(
         h('div', { class: 'card__header' }, h('div', {}, h('h2', { id: 'rule-title' }, 'Reglas de clasificación'),
           h('p', {}, 'Sugieren una categoría según el nombre o el tipo del archivo. Nunca clasifican solas: tú confirmas.')),
-          h('button', { class: 'btn btn--secondary btn--sm', type: 'button', 'data-write': '', onclick: () => editRules(rules) }, 'Editar reglas')),
+          can('office') ? h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => editRules(rules) }, 'Editar reglas') : null),
         h('ul', { class: 'plain-list card__body' }, rules.map((r) => h('li', {}, h('strong', {}, r.category),
           h('span', { class: 'plain-list__meta' }, [r.keywords.length ? `Palabras: ${r.keywords.join(', ')}` : null, r.extensions.length ? `Extensiones: ${r.extensions.join(', ')}` : null].filter(Boolean).join(' · '))))));
     } catch (err) { if (err.name !== 'AbortError') failure(ruleBox, err); }

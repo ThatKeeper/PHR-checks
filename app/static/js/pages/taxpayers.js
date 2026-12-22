@@ -5,12 +5,14 @@ import { eachBatch } from '../core/rncList.js';
 import { formatDate } from '../core/format.js';
 import { crudPage } from '../components/crud.js';
 import { openForm } from '../components/form.js';
+import { can } from '../core/state.js';
 import { toast } from '../components/toast.js';
 
 /** Directorio de contribuyentes (la hoja «BD» del control 606): RNC/cédula → nombre, común a toda la oficina. */
 export const taxpayersPage = crudPage({
   endpoint: '/taxpayers', scoped: false, title: 'Contribuyentes',
   subtitle: 'Directorio de RNC y cédulas de la oficina. Completa los nombres al registrar compras y ventas.',
+  allow: Object.fromEntries(['create', 'edit', 'archive', 'remove'].map((k) => [k, () => can('directory')])),
   itemName: 'Contribuyente', masculine: true, addLabel: 'Agregar contribuyente', searchPlaceholder: 'Buscar por nombre o RNC',
   emptyTitle: 'El directorio está vacío', emptyText: 'Se llena solo al guardar compras y ventas, o impórtalo de tu Excel (hoja BD) o del listado de RNC de la DGII.',
   editTitle: (r) => `Editar ${r.rnc}`,

@@ -1,7 +1,7 @@
 import { h } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { scoped } from '../core/scope.js';
-import { canWrite } from '../core/state.js';
+import { can, canWrite } from '../core/state.js';
 import { money, formatDate } from '../core/format.js';
 import { pageHeader } from '../components/page.js';
 import { searchBox } from '../components/toolbar.js';
@@ -55,7 +55,7 @@ export const creditPage = withClient((view, { signal }) => {
       h('div', { class: 'dialog__body' }, h('h2', { class: 'dialog__title', id: 'st-title' }, `Abonos de ${row.third_party_name}`),
         items.length ? dataTable({ caption: 'Abonos', rows: items, columns: [
           { label: 'Fecha', cell: (s) => formatDate(s.settlement_date) }, { label: 'Monto', align: 'right', cell: (s) => money(s.amount) }, { label: 'Notas', cell: (s) => s.notes ?? (s.in_cash ? 'En flujo de caja' : '—') },
-        ], actions: canWrite() ? () => [{ label: 'Eliminar', danger: true, onClick: async (s) => {
+        ], actions: canWrite() && can('records.delete') ? () => [{ label: 'Eliminar', danger: true, onClick: async (s) => {
           if (!(await confirmDialog({ title: 'Eliminar abono', message: `Se eliminará el abono de ${money(s.amount)}${s.in_cash ? ' y su movimiento de caja' : ''}. El saldo volverá a quedar pendiente.`, confirmLabel: 'Eliminar', danger: true }))) return;
           try { await api(scoped(`/credit/${row.id}/settlements/${s.id}`), { method: 'DELETE' }); toast.success('Abono eliminado.'); dialog.close(); load(); } catch (err) { toast.error(err.message); }
         } }] : null }) : h('p', { class: 'note' }, 'Todavía no hay abonos.')),

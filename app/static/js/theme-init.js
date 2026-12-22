@@ -14,5 +14,3 @@
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', dark ? '#0A0F18' : '#F3F5F8');
 })();
-// Lado de la foto en el inicio de sesión (ver js/core/loginSide.js): se aplica antes de pintar para que no salte.
-try { if (localStorage.getItem('phr-login-side') === 'swapped') document.documentElement.dataset.loginSide = 'swapped'; } catch (e) { /* sin almacenamiento */ }

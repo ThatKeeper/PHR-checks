@@ -59,10 +59,10 @@ function formatCard(kind, check) {
       check.warnings.length ? h('details', { class: 'reference' }, h('summary', {}, `${check.warnings.length} aviso${check.warnings.length === 1 ? '' : 's'} para revisar`),
         issuesTable(check.warnings, `Avisos del ${kind}`)) : null,
       h('div', { class: 'toolbar' },
-        h('button', { class: 'btn btn--primary', type: 'button', disabled: !ready, onclick: () => download(kind, 'txt'),
+        h('button', { class: 'btn btn--primary', type: 'button', disabled: !ready, 'data-export': '', onclick: () => download(kind, 'txt'),
           title: ready ? 'Archivo listo para la Oficina Virtual' : 'Elige un solo mes con al menos un comprobante válido' },
         icon('download', { size: 18 }), 'TXT para la DGII'),
-        h('button', { class: 'btn btn--secondary', type: 'button', onclick: () => download(kind, 'xlsx') }, icon('file-text', { size: 18 }), 'Excel de control'))));
+        h('button', { class: 'btn btn--secondary', type: 'button', 'data-export': '', onclick: () => download(kind, 'xlsx') }, icon('file-text', { size: 18 }), 'Excel de control'))));
 }
 
 async function importExcel(onDone) {

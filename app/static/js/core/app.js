@@ -1,6 +1,7 @@
 import { h } from './dom.js';
 import { api, setCsrfToken } from './api.js';
-import { state, setCollapsed, isDesktop, desktopQuery, on } from './state.js';
+import { state, can, canWrite, setClients, setCollapsed, isDesktop, desktopQuery, on } from './state.js';
+import { purgeDrafts } from './drafts.js';
 import { ROUTES } from './nav.js';
 import { createRouter } from './router.js';
 import { createSidebar } from '../components/sidebar.js';
@@ -83,11 +84,18 @@ async function logout() {
   window.location.assign('/login');
 }
 
-function buildApp(me) {
+function buildApp(me, clients) {
   state.user = me.user;
   state.sessionId = me.session.id;
-  // Solo lectura: se ocultan los controles que modifican datos (el servidor además los rechaza siempre).
-  document.body.classList.toggle('is-readonly', me.user.role === 'readonly');
+  setClients(clients);
+  purgeDrafts();
+  // Se ocultan los controles que esta persona no puede usar con el cliente activo (el servidor además los rechaza siempre).
+  const syncAccess = () => {
+    document.body.classList.toggle('is-readonly', !canWrite());
+    document.body.classList.toggle('no-export', !can('export'));
+  };
+  syncAccess();
+  on('client-change', syncAccess);
 
   const shell = h('div', { class: 'shell' });
   const scrim = h('div', { class: 'scrim', 'aria-hidden': 'true' });
@@ -120,7 +128,7 @@ function buildApp(me) {
     onToggleTheme: toggleTheme,
   });
   const shortcuts = installShortcuts({ onPalette: () => palette.open() });
-  const header = createHeader({ email: me.user.email, onMenu: onMenuClick, onLogout: logout, onSearch: () => palette.open(), onHelp: () => shortcuts.help() });
+  const header = createHeader({ clients, onMenu: onMenuClick, onLogout: logout, onSearch: () => palette.open(), onHelp: () => shortcuts.help() });
   const tabbar = createTabbar({ onMore: () => setDrawer(true) });
   const main = h('div', { class: 'main' }, header.element, header.netbar, content, tabbar.element);
   shell.append(sidebar.element, scrim, main);
@@ -200,9 +208,9 @@ autoEnhanceSelects(document.body);
 
 async function boot() {
   try {
-    const me = await api('/auth/me');
+    const [me, clients] = await Promise.all([api('/auth/me'), api('/clients?limit=200')]);
     setCsrfToken(me.csrf_token);
-    buildApp(me);
+    buildApp(me, clients.items);
   } catch (err) {
     if (err.status === 401) return; // api.js ya redirige a /login
     showBootError(err);

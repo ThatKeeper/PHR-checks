@@ -15,7 +15,7 @@ Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detallad
 
 ### Novedades de la v1.6 — guía completa en [`GUIA-v1.6.md`](GUIA-v1.6.md)
 - **PHR Consultas:** nuevo nombre, identidad azul con el logo oficial (SVG, PNG y WebP en `app/static/images/`) e
-  inicio de sesión con la foto de la fachada y un enlace discreto para intercambiar los lados.
+  inicio de sesión con la foto de la fachada.
 - **Formatos DGII completos:** 606, 607 y 608 con todos los campos oficiales, **TXT para la Oficina Virtual** y
   **Excel de control** con el diseño de la RELACIÓN 606; validación con el motivo de cada comprobante incompleto.
 - **Importar el control en Excel** (`.xlsm`, también con contraseña) y su hoja BD; **directorio de contribuyentes**
@@ -27,6 +27,18 @@ Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detallad
 - **Aprobaciones delegables:** el propietario elige qué miembros pueden aprobar solicitudes de acceso; cuenta
   principal phrconsultas@gmail.com (panel → [O]).
 - Copia diaria en Google Drive hecha por la propia PC; las copias de la v1.5 se pueden restaurar en la v1.6.
+
+### Novedades de la v1.9: roles y permisos, escáner conectado al inventario y borradores
+- **Roles y permisos** (Configuración → Roles y permisos, solo el desarrollador): predeterminados (co-propietario, usuario normal,
+  solo lectura) y personalizados. Cada rol define sus permisos y qué clientes no ve, solo ve o modifica; en la lista de usuarios,
+  «Clientes» fija excepciones para una persona. Manda la excepción de la persona, después la del rol y por último su regla general.
+  Se comprueba en el servidor en cada petición. El antiguo «propietario» se llama ahora **desarrollador** y «administrador», **co-propietario**.
+- **Escáner → inventario:** un solo botón registra la compra, venta o gasto, mueve el inventario y archiva la foto. Lo que falta
+  en el inventario se crea; si no alcanza la existencia de una venta, se pregunta y se cubre con un ajuste. Un NCF ya registrado no se duplica.
+- **Borradores:** formularios, escaneos (con sus fotos) y gasto rápido se guardan solos en el navegador, por persona y cliente, hasta
+  30 días. Nunca contraseñas ni archivos adjuntos. No se comparten entre equipos.
+- **Perfil:** cada persona cambia su foto y su nombre visible en Configuración → Tu perfil.
+- Migración `0011` (solo añade tablas y una columna; se aplica sola al desplegar).
 
 ### Novedades de la v1.8: los escaneos aparecen con su foto y sus datos
 - El **Archivo documental** muestra la foto de cada escaneo con su emisor, NCF y total. «Ver» enseña la foto junto a los

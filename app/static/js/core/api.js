@@ -86,10 +86,10 @@ export async function fetchBlob(path, { signal } = {}) {
 }
 
 /** Subida multipart con progreso (fetch no informa del avance de subida). onProgress(0..100). */
-export function upload(path, formData, { onProgress, signal } = {}) {
+export function upload(path, formData, { onProgress, signal, method = 'POST' } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', BASE + path);
+    xhr.open(method, BASE + path);
     xhr.withCredentials = true;
     xhr.setRequestHeader('Accept', 'application/json');
     if (csrfToken) xhr.setRequestHeader('X-CSRF-Token', csrfToken);

@@ -191,8 +191,7 @@ Impuestos DGII → **Contribuyentes**. Además de tu hoja BD puedes cargar el **
 ## 8. Identidad y nombre
 - Logo oficial vectorizado: `app/static/images/logo.svg` (azul), `logo-white.svg`, y para la web `logo.png` y
   `logo.webp` (fondo transparente). Íconos de la app y favicon con el monograma blanco sobre azul.
-- El inicio de sesión muestra la fachada de la oficina en una mitad. El enlace discreto **«Intercambiar lados»**
-  al pie del formulario cambia la foto de lado (ideal para mostrarlo a un cliente). El navegador lo recuerda.
+- El inicio de sesión muestra la fachada de la oficina en una mitad.
 - Los celulares que tenían la app instalada como «PHR Contable»: bórrala de la pantalla de inicio y vuelve a
   agregarla para ver el nombre y el ícono nuevos.
 

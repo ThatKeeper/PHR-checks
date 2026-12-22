@@ -2,10 +2,11 @@ import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/api.js';
 import { toast } from './toast.js';
-import { state, setClient, on } from '../core/state.js';
+import { avatar } from './avatar.js';
+import { state, canWrite, setClient, setClients, on } from '../core/state.js';
 import { getThemePref, setThemePref, THEME_LABELS, getDensity, setDensity, DENSITY_LABELS } from '../core/theme.js';
 
-export function createHeader({ email, onMenu, onLogout, onSearch, onHelp }) {
+export function createHeader({ clients, onMenu, onLogout, onSearch, onHelp }) {
   const menuBtn = h('button', { class: 'btn btn--ghost btn--icon', type: 'button', 'aria-controls': 'sidebar', 'aria-label': 'Abrir menú', onclick: onMenu }, icon('menu'));
 
   const crumb = h('span', { class: 'header__crumb' });
@@ -17,32 +18,34 @@ export function createHeader({ email, onMenu, onLogout, onSearch, onHelp }) {
   clientSelect.addEventListener('change', () => setClient(clientSelect.value || null));
   async function loadClients() {
     try {
-      const { items } = await api('/clients?limit=200');
-      if (!items.length) {
-        clientSelect.replaceChildren(h('option', { value: '' }, 'Sin clientes todavía'));
-        clientSelect.disabled = true;
-        if (state.clientId) setClient(null);
-        return;
-      }
-      state.clientNames = Object.fromEntries(items.map((c) => [c.id, c.legal_name]));
-      clientSelect.replaceChildren(h('option', { value: '' }, 'Selecciona un cliente'), ...items.map((c) => h('option', { value: c.id }, c.legal_name)));
-      clientSelect.disabled = false;
-      if (state.clientId && !items.some((c) => c.id === state.clientId)) setClient(null); // archivado o eliminado
-      clientSelect.value = state.clientId ?? '';
+      showClients((await api('/clients?limit=200')).items);
     } catch {
       clientSelect.replaceChildren(h('option', { value: '' }, 'No se pudo cargar la lista'));
     }
   }
+  function showClients(items) {
+    setClients(items);
+    if (!items.length) {
+      clientSelect.replaceChildren(h('option', { value: '' }, 'Sin clientes todavía'));
+      clientSelect.disabled = true;
+      if (state.clientId) setClient(null);
+      return;
+    }
+    clientSelect.replaceChildren(h('option', { value: '' }, 'Selecciona un cliente'), ...items.map((c) => h('option', { value: c.id }, c.legal_name)));
+    clientSelect.disabled = false;
+    if (state.clientId && !items.some((c) => c.id === state.clientId)) setClient(null); // archivado o eliminado
+    clientSelect.value = state.clientId ?? '';
+  }
   on('clients-changed', loadClients);
   on('client-change', () => { clientSelect.value = state.clientId ?? ''; });
-  loadClients();
+  showClients(clients);
   const client = h('div', { class: 'header__client' },
     h('label', { class: 'sr-only', for: 'client-select' }, 'Cliente activo'), clientSelect);
 
   const statusText = h('span', { class: 'status__text' }, 'Conectado');
   const status = h('div', { class: 'status', role: 'status', 'data-state': 'ok' }, h('span', { class: 'status__dot', 'aria-hidden': 'true' }), statusText);
 
-  // Menú del administrador (incluye el tema de la interfaz)
+  // Menú de la persona (incluye el tema de la interfaz)
   const THEME_ICONS = { system: 'monitor', dark: 'moon', light: 'sun' };
   const themeItems = Object.entries(THEME_LABELS).map(([pref, label]) => h('button', {
     class: 'dropdown__item', type: 'button', role: 'menuitemradio', 'data-pref': pref,
@@ -63,26 +66,30 @@ export function createHeader({ email, onMenu, onLogout, onSearch, onHelp }) {
     densityItems.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.density === d)));
   }
   syncDensity();
+  const menuName = h('span', {});
   const menu = h('div', { class: 'dropdown__menu', role: 'menu', hidden: true },
-    h('div', { class: 'dropdown__label' }, h('span', { class: 'dropdown__hint' }, 'Sesión iniciada como'), email),
+    h('div', { class: 'dropdown__label' }, h('span', { class: 'dropdown__hint' }, 'Sesión iniciada como'), menuName),
     h('div', { class: 'dropdown__sep', role: 'separator' }),
     h('div', { class: 'dropdown__hint dropdown__hint--pad' }, 'Apariencia'),
     themeItems,
     h('div', { class: 'dropdown__hint dropdown__hint--pad' }, 'Filas de las tablas'),
     densityItems,
     h('div', { class: 'dropdown__sep', role: 'separator' }),
+    h('a', { class: 'dropdown__item', role: 'menuitem', href: '#/configuracion', onclick: () => setMenuOpen(false) }, icon('user', { size: 18 }), 'Mi perfil'),
     h('button', { class: 'dropdown__item', type: 'button', role: 'menuitem', onclick: () => { setMenuOpen(false); onSearch(); } },
       icon('search', { size: 18 }), 'Buscar una sección', h('kbd', {}, 'Ctrl K')),
     h('button', { class: 'dropdown__item', type: 'button', role: 'menuitem', onclick: () => { setMenuOpen(false); onHelp(); } },
       icon('keyboard', { size: 18 }), 'Atajos de teclado', h('kbd', {}, '?')),
     h('button', { class: 'dropdown__item dropdown__item--danger', type: 'button', role: 'menuitem', onclick: onLogout }, icon('log-out', { size: 18 }), 'Cerrar sesión'),
   );
-  const initial = (email || '?').trim().charAt(0).toUpperCase();
-  const userBtn = h('button', { class: 'user-btn', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Menú del administrador' },
-    h('span', { class: 'user-btn__avatar', 'aria-hidden': 'true' }, initial),
-    h('span', { class: 'user-btn__email' }, email),
-    icon('chevron-down', { size: 16 }),
-  );
+  const userBtn = h('button', { class: 'user-btn', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Tu cuenta' });
+  function showUser() {
+    const u = state.user;
+    userBtn.replaceChildren(avatar(u), h('span', { class: 'user-btn__email' }, u.full_name || u.email), icon('chevron-down', { size: 16 }));
+    menuName.replaceChildren(u.full_name || u.email, h('small', { class: 'cell-sub' }, u.full_name ? `${u.email} · ${u.role_name}` : u.role_name));
+  }
+  showUser();
+  on('profile-change', showUser);
   const dropdown = h('div', { class: 'dropdown' }, userBtn, menu);
 
   function setMenuOpen(open, { returnFocus = false } = {}) {
@@ -106,10 +113,11 @@ export function createHeader({ email, onMenu, onLogout, onSearch, onHelp }) {
   });
 
   const searchBtn = h('button', { class: 'btn btn--ghost btn--icon header__search', type: 'button', 'aria-label': 'Buscar secciones y acciones', onclick: onSearch }, icon('search'));
-  // Aviso permanente para cuentas de solo lectura (para que nadie se pregunte por qué no ve «Agregar»)
-  const readonlyFlag = state.user?.role === 'readonly'
-    ? h('span', { class: 'readonly-flag', title: 'Puedes ver y descargar todo, pero no crear, cambiar ni borrar datos.' }, icon('eye', { size: 14 }), 'Solo lectura')
-    : null;
+  // Aviso cuando este cliente (o la cuenta entera) es solo para ver: nadie debe preguntarse por qué no aparece «Agregar»
+  const readonlyFlag = h('span', { class: 'readonly-flag', title: 'Puedes ver los datos de este cliente, pero no crear, cambiar ni borrar nada.' }, icon('eye', { size: 14 }), 'Solo ver');
+  const syncFlag = () => { readonlyFlag.hidden = canWrite(); };
+  syncFlag();
+  on('client-change', syncFlag);
   const element = h('header', { class: 'header' }, menuBtn, heading, h('div', { class: 'header__spacer' }), readonlyFlag, client, searchBtn, status, dropdown);
 
   // Conexión: consulta /health cada 30 s (cada 5 s mientras está caída, para avisar en cuanto vuelva).

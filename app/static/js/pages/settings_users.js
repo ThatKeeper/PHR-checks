@@ -1,39 +1,34 @@
-// Configuración → Usuarios y roles.
-// Propietario y administradores: ven a todos, eligen el rol de cada persona (administrador, usuario o solo lectura),
-// aprueban solicitudes eligiendo su rol, activan o desactivan cuentas y configuran el registro.
-// Un usuario con permiso de aprobar solo ve y decide las solicitudes pendientes. El servidor aplica todas las reglas.
+// Configuración → Usuarios.
+// Quien gestiona usuarios ve a todos, elige el rol de cada persona (predeterminado o personalizado), aprueba solicitudes,
+// activa o desactiva cuentas y configura el registro. El desarrollador, además, decide qué clientes ve o modifica cada una.
+// Quien solo puede aprobar ve únicamente las solicitudes pendientes. El servidor aplica todas las reglas.
 import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/api.js';
-import { state } from '../core/state.js';
+import { state, can, emit, on } from '../core/state.js';
 import { formatDateTime } from '../core/format.js';
+import { avatar } from '../components/avatar.js';
 import { confirmDialog } from '../components/dialog.js';
 import { toast } from '../components/toast.js';
+import { editUserClients } from './settings_roles.js';
 
-const ROLES = {
-  owner: { label: 'Propietario', text: 'Todo, incluido nombrar o quitar administradores y conectar Google Drive.' },
-  admin: { label: 'Administrador', text: 'Todo con los datos y gestiona usuarios (aprobar, desactivar, cambiar entre usuario y solo lectura).' },
-  member: { label: 'Usuario', text: 'Registra, edita, escanea y exporta los datos de todos los clientes. Aprueba solicitudes solo si se lo permites.' },
-  readonly: { label: 'Solo lectura', text: 'Ve y descarga todo (reportes, TXT, Excel, PDF), pero no puede crear, cambiar ni borrar nada.' },
-};
-const FILTERS = [
-  ['all', 'Todos'], ['pending', 'Pendientes'], ['admin', 'Administradores'], ['member', 'Usuarios'], ['readonly', 'Solo lectura'], ['inactive', 'Desactivados'],
-];
+const FILTERS = [['all', 'Todos'], ['pending', 'Pendientes'], ['active', 'Activos'], ['inactive', 'Desactivados']];
+const APPROVE = 'users.approve'; const MANAGE = 'users.manage';
 
 export function usersCards(signal) {
   const me = state.user;
   if (!me) return [];
   const isOwner = me.role === 'owner';
-  const isAdmin = isOwner || me.role === 'admin';
-  if (!isAdmin && !me.can_approve) return [];
+  const isAdmin = can(MANAGE);
+  if (!isAdmin && !can(APPROVE) && !me.can_approve) return [];
 
-  const ui = { items: [], filter: 'all', q: '' };
+  const ui = { items: [], roles: [], filter: 'all', q: '' };
   const list = h('div', { class: 'device-list users-list', 'aria-live': 'polite' });
   const counts = h('p', { class: 'note users-count' });
 
   // ------------------------------------------------------------------ registro (solo administración)
   const enabled = h('input', { type: 'checkbox', id: 'reg-enabled' });
-  const approver = h('input', { class: 'input', type: 'email', id: 'reg-approver', autocomplete: 'off', placeholder: 'Vacío = correo del propietario' });
+  const approver = h('input', { class: 'input', type: 'email', id: 'reg-approver', autocomplete: 'off', placeholder: 'Vacío = correo del desarrollador' });
   const mailNote = h('p', { class: 'note' });
   const saveBtn = h('button', { class: 'btn btn--primary btn--sm', type: 'submit' }, 'Guardar');
   const form = h('form', { class: 'reg-settings', novalidate: true },
@@ -54,7 +49,7 @@ export function usersCards(signal) {
     enabled.checked = cfg.enabled;
     approver.value = cfg.approver_email ?? '';
     mailNote.replaceChildren(cfg.mail_configured
-      ? `Las solicitudes llegan a ${cfg.effective_approver_email ?? 'el correo del propietario'} con un enlace para aprobarlas o rechazarlas.`
+      ? `Las solicitudes llegan a ${cfg.effective_approver_email ?? 'el correo del desarrollador'} con un enlace para aprobarlas o rechazarlas.`
       : h('span', { class: 'mail-off' }, icon('triangle-alert', { size: 16 }), 'El envío de correos no está configurado: las solicitudes solo aparecen en esta lista.'));
   }
 
@@ -72,26 +67,22 @@ export function usersCards(signal) {
   function matches(u, key) {
     if (key === 'all') return true;
     if (key === 'pending') return u.status === 'pending';
-    if (key === 'inactive') return u.status === 'active' && !u.is_active;
-    return u.status === 'active' && u.is_active && (u.role === key || (key === 'admin' && u.role === 'owner'));
+    return u.status === 'active' && u.is_active === (key === 'active');
   }
 
-  // ------------------------------------------------------------------ reglas de la interfaz (iguales a las del servidor)
-  const canManage = (u) => isAdmin && u.id !== me.id && u.role !== 'owner' && (isOwner || u.role !== 'admin');
-  const roleOptions = () => Object.entries(ROLES).filter(([k]) => k !== 'owner' && (k !== 'admin' || isOwner));
-
   function roleSelect(u, { pending = false } = {}) {
+    const wanted = pending ? 'member' : u.role_key;
+    const choices = ui.roles.some((r) => r.key === wanted) || pending ? ui.roles : [{ key: u.role_key, name: u.role_name }, ...ui.roles];
     const select = h('select', { class: 'select select--sm', 'aria-label': `Rol de ${u.full_name ?? u.email}` },
-      roleOptions().map(([k, r]) => h('option', { value: k, selected: k === (pending ? 'member' : u.role) }, r.label)));
+      choices.map((r) => h('option', { value: r.key, selected: r.key === wanted }, r.name)));
     if (!pending) {
       select.addEventListener('change', async () => {
-        const previous = u.role;
         select.disabled = true;
         try {
           Object.assign(u, await api(`/users/${u.id}/role`, { method: 'PUT', body: { role: select.value } }));
-          toast.success(`${u.full_name ?? u.email} ahora es ${ROLES[u.role].label.toLowerCase()}.`);
-          render();
-        } catch (err) { select.value = previous; toast.error(err.message); } finally { select.disabled = false; }
+          toast.success(`${u.full_name ?? u.email} ahora tiene el rol «${u.role_name}».`);
+          render(); emit('users-changed');
+        } catch (err) { select.value = u.role_key; toast.error(err.message); } finally { select.disabled = false; }
       });
     }
     return select;
@@ -116,18 +107,19 @@ export function usersCards(signal) {
         h('button', { class: 'btn btn--primary btn--sm', type: 'button', onclick: () => act(u, 'approve', `${u.full_name ?? u.email} ya puede entrar.`, select ? { role: select.value } : undefined) }, 'Aprobar'),
         h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => act(u, 'reject', 'Solicitud rechazada.') }, 'Rechazar'));
     } else if (u.status === 'active') {
-      if (canManage(u)) {
+      if (u.manageable) {
         controls.push(h('label', { class: 'users-role' }, h('span', { class: 'sr-only' }, 'Rol'), roleSelect(u)));
-        if (u.role === 'member' && u.is_active) controls.push(approverToggle(u));
+        if (!u.approves_by_role && u.role !== 'readonly' && u.is_active) controls.push(approverToggle(u));
+        if (isOwner && u.is_active) controls.push(h('button', { class: 'btn btn--secondary btn--sm', type: 'button', 'aria-label': `Clientes de ${u.full_name ?? u.email}`, onclick: () => editUserClients(u) }, 'Clientes'));
         controls.push(u.is_active
           ? h('button', { class: 'btn btn--ghost btn--sm users-danger', type: 'button', onclick: () => deactivate(u) }, 'Desactivar')
           : h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => act(u, 'activate', 'Usuario activado.') }, 'Activar'));
       } else {
-        controls.push(h('span', { class: `role-pill role-pill--${u.role}` }, ROLES[u.role]?.label ?? u.role));
+        controls.push(h('span', { class: `role-pill role-pill--${u.role}` }, u.role_name));
       }
     }
     return h('div', { class: `device users-row ${inactive ? 'is-inactive' : ''}` },
-      h('div', { class: 'device__icon' }, icon('user', { size: 18 })),
+      avatar(u, 'avatar--row'),
       h('div', { class: 'device__info' },
         h('div', { class: 'device__name' }, u.full_name ?? u.email, ...badges),
         h('div', { class: 'device__meta' }, `${u.email} · ${meta}`)),
@@ -155,7 +147,7 @@ export function usersCards(signal) {
   }
 
   async function act(u, action, message, body) {
-    try { await api(`/users/${u.id}/${action}`, { method: 'POST', body }); toast.success(message); load(); }
+    try { await api(`/users/${u.id}/${action}`, { method: 'POST', body }); toast.success(message); load(); emit('users-changed'); }
     catch (err) { toast.error(err.message); }
   }
 
@@ -174,7 +166,8 @@ export function usersCards(signal) {
   async function load() {
     list.replaceChildren(h('div', { class: 'device' }, h('div', { class: 'skeleton skeleton--row' })));
     try {
-      const data = await api('/users', { signal });
+      const [data, roles] = await Promise.all([api('/users', { signal }), isAdmin ? api('/roles', { signal }) : { items: [] }]);
+      ui.roles = roles.items;
       renderConfig(data.registration);
       ui.items = data.items;
       if (!isAdmin) ui.filter = 'pending';
@@ -184,18 +177,17 @@ export function usersCards(signal) {
       list.replaceChildren(h('div', { class: 'device' }, h('div', { class: 'alert alert--danger', role: 'alert' }, icon('circle-alert', { size: 18 }), h('span', {}, err.message))));
     }
   }
+  on('roles-changed', load, { signal });
+  on('profile-change', load, { signal });
   load();
-
-  const legend = h('details', { class: 'reference roles-legend' }, h('summary', {}, '¿Qué puede hacer cada rol?'),
-    h('dl', { class: 'roles-legend__list' }, Object.values(ROLES).flatMap((r) => [h('dt', {}, r.label), h('dd', {}, r.text)])));
 
   return [h('section', { class: 'card', 'aria-labelledby': 'users-title' },
     h('div', { class: 'card__header' }, h('div', {},
-      h('h2', { id: 'users-title' }, isAdmin ? 'Usuarios y roles' : 'Solicitudes de acceso'),
+      h('h2', { id: 'users-title' }, isAdmin ? 'Usuarios' : 'Solicitudes de acceso'),
       h('p', {}, isAdmin
-        ? 'Elige el rol de cada persona: administrador, usuario o solo lectura. Los cambios valen al instante, sin que tenga que volver a entrar.'
+        ? `Elige el rol de cada persona.${isOwner ? ' Con «Clientes» decides cuáles ve o modifica cada una.' : ''} Los cambios valen al instante, sin que tenga que volver a entrar.`
         : 'Te permitieron aprobar o rechazar a las personas que piden acceso.'))),
-    isAdmin ? h('div', { class: 'card__body stack stack--tight' }, legend, form) : null,
+    isAdmin ? h('div', { class: 'card__body stack stack--tight' }, form) : null,
     h('div', { class: 'card__body users-toolbar' }, isAdmin ? search : null, chips, counts),
     list)];
 }

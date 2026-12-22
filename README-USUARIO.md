@@ -55,10 +55,24 @@ Escribe tu **correo** y **contraseña** y pulsa **Iniciar sesión**.
 
 ### Varias personas en la oficina (desde la versión 1.3)
 - Quien necesite entrar pulsa **Solicitar acceso** en la pantalla de inicio y llena su nombre, correo y contraseña.
-- Tú (el propietario) recibes un correo con un botón **Revisar la solicitud**: ahí la apruebas o la rechazas. También puedes
-  hacerlo en **Configuración → Usuarios y registro**, donde además eliges a qué correo llegan las solicitudes, cierras el
+- Tú (el desarrollador) recibes un correo con un botón **Revisar la solicitud**: ahí la apruebas o la rechazas. También puedes
+  hacerlo en **Configuración → Usuarios**, donde además eliges a qué correo llegan las solicitudes, cierras el
   registro y desactivas a quien ya no deba entrar (se cierran sus sesiones al instante).
-- Las personas aprobadas ven y registran datos de **todos** los clientes, como tú. Solo tú administras usuarios.
+- Al aprobar eliges su **rol**: co-propietario, usuario normal, solo lectura o uno creado por ti.
+
+### Roles y acceso a clientes (desde la versión 1.9)
+- **Configuración → Roles y permisos → Nuevo rol** (o **Editar** en uno existente): eliges la regla general de clientes
+  (no ve ninguno, solo ver, ver y modificar), las excepciones para clientes concretos y los permisos adicionales.
+- Para **una sola persona**: en la lista de usuarios, **Clientes** → elige el cliente y pon «Solo ver». Vale al instante.
+- Quien solo puede ver un cliente encuentra el aviso **Solo ver** arriba y ningún botón para agregar, editar o borrar.
+
+### Tu foto y tu nombre
+- **Configuración → Tu perfil** (o tu nombre arriba a la derecha → **Mi perfil**).
+
+### Borradores: salir por accidente no pierde nada
+- Lo que escribes en un formulario o en el escáner se guarda solo en ese navegador. Al volver aparece **Continuar borrador**,
+  o el formulario ya relleno, con la opción **Empezar de cero**. Se borran al guardar, al descartarlos o a los 30 días.
+- Se quedan en ese equipo: no pasan al celular ni a otra PC. Los archivos adjuntos y las contraseñas nunca se guardan.
 
 ## 2. Lo básico: cliente activo y período
 

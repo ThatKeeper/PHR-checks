@@ -18,8 +18,9 @@ export const searchItems = async (q, signal) => (await api(scoped('/inventory', 
 
 /** Editor de artículos de una venta, compra o gasto. Cada línea busca en el inventario mientras se escribe:
  *  en una compra, lo que no existe se crea; en una venta, se avisa si no hay existencia.
- *  `kind()` devuelve sale | purchase | expense (en el escáner puede cambiar). onChange(total) avisa del nuevo total. */
-export function linesEditor({ kind, onChange = null }) {
+ *  `kind()` devuelve sale | purchase | expense (en el escáner puede cambiar). onChange(total) avisa del nuevo total.
+ *  `scan`: en el escáner una venta también crea en el inventario lo que falta. */
+export function linesEditor({ kind, onChange = null, scan = false }) {
   const list = h('div', { class: 'lines', role: 'group', 'aria-label': 'Artículos' });
   const sum = h('output', { class: 'lines__sum tabular' });
   const addBtn = h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: () => addRow({}, true) }, icon('plus', { size: 16 }), 'Agregar artículo');
@@ -37,15 +38,17 @@ export function linesEditor({ kind, onChange = null }) {
     const type = kind();
     let status = ''; let tone = 'muted';
     r.category.hidden = true;
-    if (text && !r.track.checked) status = 'No mueve el inventario.';
+    if (type === 'none') status = '';
+    else if (text && !r.track.checked) status = 'No mueve el inventario.';
     else if (r.item) {
       const stock = Number(r.item.quantity); const qty = Number(cleanNumber(r.qty.value)) || 0;
       if (type === 'sale') {
         const short = !r.saved && qty > stock;
-        status = short ? `Solo hay ${plain(stock, 3)} ${r.item.unit}: no alcanza.` : `${r.item.code} · hay ${plain(stock, 3)} ${r.item.unit}; se descontará de la existencia.`;
+        status = short ? `Solo hay ${plain(stock, 3)} ${r.item.unit}: ${scan ? 'al registrar podrás cubrir lo que falta' : 'no alcanza'}.` : `${r.item.code} · hay ${plain(stock, 3)} ${r.item.unit}; se descontará de la existencia.`;
         tone = short ? 'warn' : 'ok';
       } else { status = `${r.item.code} · hay ${plain(stock, 3)} ${r.item.unit}; se sumará a la existencia.`; tone = 'ok'; }
     } else if (text && type === 'purchase') { status = 'Artículo nuevo: se creará en el inventario como'; tone = 'new'; r.category.hidden = false; }
+    else if (text && type === 'sale' && scan) { status = 'No está en el inventario: se creará y se descontará, como'; tone = 'new'; r.category.hidden = false; }
     else if (text) status = 'No está en el inventario: se registra sin mover existencia.';
     r.status.textContent = status; r.status.dataset.tone = tone;
     r.amount.textContent = money(amountOf(r));
@@ -60,7 +63,7 @@ export function linesEditor({ kind, onChange = null }) {
   function addRow(v = {}, focus = false) {
     const r = { item: v.item ?? null, itemId: v.item_id ?? null, saved: Boolean(v.saved) };
     r.desc = h('input', { class: 'input', type: 'text', 'aria-label': 'Artículo', placeholder: 'Artículo o servicio', maxlength: '300', value: v.description ?? '' });
-    r.qty = h('input', { class: 'input is-num', type: 'text', inputmode: 'decimal', 'aria-label': 'Cantidad', placeholder: 'Cant.', value: v.quantity ? String(Number(v.quantity)) : '1' });
+    r.qty = h('input', { class: 'input is-num', type: 'text', inputmode: 'decimal', 'aria-label': 'Cantidad', placeholder: 'Cant.', value: v.quantity ? (Number.isNaN(Number(v.quantity)) ? v.quantity : String(Number(v.quantity))) : v.quantity === '' ? '' : '1' });
     r.price = h('input', { class: 'input is-num', type: 'text', inputmode: 'decimal', 'aria-label': 'Precio unitario sin ITBIS', placeholder: 'Precio', value: v.unit_price ?? '' });
     r.amount = h('output', { class: 'lines__amount tabular' });
     r.track = h('input', { type: 'checkbox', checked: v.track !== false });
@@ -98,6 +101,7 @@ export function linesEditor({ kind, onChange = null }) {
     input: addBtn,
     node: h('div', { class: 'lines-box' }, list, h('div', { class: 'lines__foot' }, addBtn, sum)),
     total,
+    draft: () => rows.map((r) => ({ description: r.desc.value, quantity: r.qty.value, unit_price: r.price.value, item_id: r.itemId, item: r.item, track: r.track.checked, category: r.category.value, saved: r.saved })),
     refresh: () => refresh(false),
     get: () => rows.filter(filled).map((r) => ({
       description: r.desc.value.trim(), quantity: cleanNumber(r.qty.value), unit_price: cleanNumber(r.price.value),

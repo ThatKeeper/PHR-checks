@@ -4,6 +4,7 @@ import { confirmDialog } from './dialog.js';
 import { money } from '../core/format.js';
 import { accountControl } from './accountPicker.js';
 import { linesEditor } from './lines.js';
+import { ago, autosave, draftKey, dropDraft, readDraft, saveDraft } from '../core/drafts.js';
 
 let uid = 0;
 const MONEY_RE = /^-?\d+(\.\d{1,2})?$/;
@@ -141,9 +142,15 @@ function validate(field, value) {
   return null;
 }
 
+/** Lo escrito en cada campo, para el borrador. Los archivos no se pueden guardar y las contraseñas no se deben guardar. */
+const NOT_DRAFTED = new Set(['file', 'password']);
+const contents = (controls) => Object.fromEntries(controls.filter((c) => !c.section && !NOT_DRAFTED.has(c.field.type))
+  .map((c) => [c.field.name, c.control.draft ? c.control.draft() : c.value()]));
+
 /** Abre un formulario modal. `onSubmit(values)` debe lanzar ApiError si el servidor rechaza los datos.
- *  Devuelve una promesa con true si se guardó. */
-export function openForm({ title, description = null, fields, values = {}, submitLabel = 'Guardar', onSubmit, wide = false, prepare = null, summary = null, againLabel = null }) {
+ *  Devuelve una promesa con true si se guardó.
+ *  `draft`: clave del borrador (por defecto, la sección y el título); `draftNow`: guardarlo ya, sin esperar a que se escriba. */
+export function openForm({ title, description = null, fields, values = {}, submitLabel = 'Guardar', onSubmit, wide = false, prepare = null, summary = null, againLabel = null, draft = draftKey(`${location.hash}|${title}`), draftNow = false }) {
   return new Promise((resolve) => {
     const titleId = `form-title-${++uid}`;
     const controls = fields.map(buildField);
@@ -179,6 +186,23 @@ export function openForm({ title, description = null, fields, values = {}, submi
       h('div', { class: 'dialog__body' }, h('h2', { class: 'dialog__title', id: titleId }, title),
         description ? h('p', { class: 'dialog__text' }, description) : null, form));
 
+    // ---------------- borrador
+    const canDraft = controls.some((c) => !c.section && !NOT_DRAFTED.has(c.field.type)) && !controls.some((c) => c.field.type === 'password');
+    const dates = new Set(controls.filter((c) => c.field.type === 'date').map((c) => c.field.name));
+    const fingerprint = () => JSON.stringify(contents(controls), (k, v) => (dates.has(k) ? undefined : v));      // la fecha de hoy cambia sola
+    const base = canDraft ? fingerprint() : '';
+    const stored = canDraft ? readDraft(draft) : null;
+    const draftNote = h('div', { class: 'draft-note', role: 'status', hidden: true });
+    const draftMark = h('span', { class: 'draft-mark', 'aria-live': 'polite' });
+    const saver = autosave(() => { draftMark.textContent = saveDraft(draft, { base, values: contents(controls) }) ? 'Borrador guardado' : ''; });
+    const fillWith = (data) => {
+      for (const c of controls) if (!c.section && c.field.name in data) { c.control.set(data[c.field.name]); c.control.refreshEcho?.(); }
+      for (const c of controls) if (c.group?.folded && String(data[c.field.name] ?? '') !== String(c.field.default ?? '') && data[c.field.name]?.length) c.group.fold(false);
+    };
+    const noteButton = (label, onclick) => h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick }, label);
+    form.prepend(draftNote);
+    form.querySelector('.dialog__actions').prepend(draftMark);
+
     let dirty = false;
     const all = () => Object.fromEntries(controls.filter((c) => !c.section).map((c) => [c.field.name, normalize(c.field, c.value())]));
     function applyVisibility() {
@@ -191,20 +215,42 @@ export function openForm({ title, description = null, fields, values = {}, submi
     }
     let next = false;      // «Guardar y agregar otro»
     again?.addEventListener('click', () => { next = true; form.requestSubmit(); });
-    form.addEventListener('input', () => { dirty = true; applyVisibility(); });
-    form.addEventListener('change', () => { dirty = true; applyVisibility(); });
+    const touched = () => { dirty = true; applyVisibility(); if (canDraft) saver.touch(); };
+    form.addEventListener('input', touched);
+    form.addEventListener('change', touched);
+
+    if (stored) {
+      const original = contents(controls);
+      const recover = () => {
+        fillWith(stored.values); dirty = true; applyVisibility();
+        draftNote.replaceChildren(icon('rotate-ccw', { size: 16 }), h('span', {}, `Recuperamos lo que dejaste sin guardar ${ago(stored.at)}.`),
+          noteButton('Empezar de cero', () => { fillWith(original); dirty = false; saver.cancel(); dropDraft(draft); draftNote.hidden = true; draftMark.textContent = ''; applyVisibility(); }));
+      };
+      if (stored.base === base) recover();
+      else {      // el registro cambió desde entonces, o el formulario se abrió con otros datos: se ofrece, no se impone
+        draftNote.replaceChildren(icon('info', { size: 16 }), h('span', {}, `Hay un borrador ${ago(stored.at)}, hecho sobre otros datos.`),
+          noteButton('Recuperarlo', recover), noteButton('Descartarlo', () => { dropDraft(draft); draftNote.hidden = true; }));
+      }
+      draftNote.hidden = false;
+    } else if (draftNow && canDraft) saver.touch();
     applyVisibility();
 
     const reveal = (c) => { if (c.group?.folded) { c.group.fold(false); applyVisibility(); } };
 
     async function requestClose() {
-      if (!dirty || await confirmDialog({ title: 'Descartar cambios', message: 'Tienes cambios sin guardar. Si cierras, se perderán.', confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', danger: true })) dialog.close('cancel');
+      if (!dirty) { dialog.close('cancel'); return; }
+      const answer = await confirmDialog({
+        title: 'Tienes cambios sin guardar', message: canDraft ? 'Puedes cerrar y seguir después: lo escrito queda como borrador en este equipo.' : 'Si cierras, se perderán.',
+        confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', altLabel: canDraft ? 'Conservar borrador' : null, danger: true });
+      if (answer === 'alt') { saver.touch(); saver.flush(); }
+      else if (answer) { saver.cancel(); if (canDraft) dropDraft(draft); }
+      if (answer) dialog.close('cancel');
     }
     cancel.addEventListener('click', requestClose);
     // Ctrl/⌘ + Enter guarda desde cualquier campo (también desde las notas)
     form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
     dialog.addEventListener('cancel', (e) => { e.preventDefault(); requestClose(); });
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'again' ? 'again' : dialog.returnValue === 'saved'); });
+    dialog.addEventListener('close', () => { saver.stop(); dialog.remove(); resolve(dialog.returnValue === 'again' ? 'again' : dialog.returnValue === 'saved'); });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -226,6 +272,7 @@ export function openForm({ title, description = null, fields, values = {}, submi
       submit.disabled = true; if (again) again.disabled = true; submit.classList.add('is-loading');
       try {
         await onSubmit(body, { setStatus });
+        saver.cancel(); if (canDraft) dropDraft(draft);
         dialog.close(goOn ? 'again' : 'saved');
       } catch (err) {
         submit.disabled = false; if (again) again.disabled = false; submit.classList.remove('is-loading'); setStatus(null);

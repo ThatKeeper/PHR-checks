@@ -4,6 +4,7 @@ import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/api.js';
 import { scoped } from '../core/scope.js';
+import { draftKey, dropDraft, readDraft, saveDraft } from '../core/drafts.js';
 import { toast } from '../components/toast.js';
 import { attachTaxpayerLookup } from '../components/taxpayerLookup.js';
 import {
@@ -103,6 +104,9 @@ function quickExpense({ open }) {
   const form = h('form', { class: 'quickadd', novalidate: true }, h('label', { class: 'quickadd__label', for: 'quick-expense' }, 'Escribe el gasto'),
     h('div', { class: 'quickadd__row' }, input, button),
     h('p', { class: 'field__help' }, 'Con tus palabras. Se detectan el importe, la fecha, la forma de pago y la cuenta; lo revisas antes de guardar.'));
+  const draft = draftKey('gasto-rapido');
+  input.value = readDraft(draft)?.text ?? '';
+  input.addEventListener('input', () => (input.value.trim() ? saveDraft(draft, { text: input.value }) : dropDraft(draft)));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = input.value.trim();
@@ -110,7 +114,7 @@ function quickExpense({ open }) {
     button.disabled = true;
     try {
       const p = await api(scoped('/transactions/parse-expense'), { method: 'POST', body: { text } });
-      input.value = '';
+      input.value = ''; dropDraft(draft);
       // El importe escrito es lo que se pagó; sin comprobante no hay ITBIS que adelantar, así que va como exento
       open({ concept: p.concept ?? text, transaction_date: p.date ?? today(), itbis_treatment: 'exempt', taxable_amount: '0.00', exempt_amount: p.amount ?? '0.00',
         ...(p.payment_method ? { payment_method: p.payment_method } : {}), ...(p.account_code ? { account_code: p.account_code } : {}), ...(p.purchase_class ? { purchase_class: p.purchase_class } : {}) });
@@ -179,7 +183,7 @@ export function transactionsPage(type) {
   const page = crudPage({
     endpoint: '/transactions', title: t.title, subtitle: t.subtitle, itemName: t.item, masculine: t.masculine,
     addLabel: t.add, searchPlaceholder: 'Buscar por NCF, nombre o RNC', usesPeriod: true,
-    listParams: () => ({ type }), fixedBody: { type },
+    draftName: `/transactions/${type}`, listParams: () => ({ type }), fixedBody: { type },
     emptyTitle: `No hay ${t.title.toLowerCase()} en este período`, emptyText: t.empty,
     editTitle: (r) => `Editar ${t.item.toLowerCase()} ${r.ncf ?? ''}`.trim(), wide: true,
     formHelp: 'El ITBIS, el total y las retenciones se calculan en el servidor al guardar.',

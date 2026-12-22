@@ -28,7 +28,7 @@ const notes = (list) => h('ul', { class: 'notes' }, list.map((n) => h('li', {}, 
 
 export const statementsPage = withClient((view, { signal }) => {
   const body = h('div', { class: 'stack', 'aria-live': 'polite' });
-  const pdfBtn = h('button', { class: 'btn btn--secondary', type: 'button', onclick: exportPdf }, icon('file-text', { size: 18 }), 'Exportar PDF');
+  const pdfBtn = h('button', { class: 'btn btn--secondary', type: 'button', 'data-export': '', onclick: exportPdf }, icon('file-text', { size: 18 }), 'Exportar PDF');
 
   async function exportPdf() {
     pdfBtn.disabled = true;
@@ -47,7 +47,7 @@ export const statementsPage = withClient((view, { signal }) => {
   view.append(
     pageHeader('Estados financieros', 'Estado de resultados y balance general del cliente activo, calculados en el servidor.'),
     h('div', { class: 'toolbar no-print' }, periodControl(), h('div', { class: 'toolbar__spacer' }), pdfBtn,
-      h('button', { class: 'btn btn--secondary', type: 'button', onclick: () => window.print() }, icon('printer', { size: 18 }), 'Imprimir')),
+      h('button', { class: 'btn btn--secondary', type: 'button', 'data-export': '', onclick: () => window.print() }, icon('printer', { size: 18 }), 'Imprimir')),
     body,
   );
 

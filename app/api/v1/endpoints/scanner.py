@@ -64,9 +64,11 @@ def _suggest(db: Session, client_id, out: dict) -> dict:
     guess = classify(" ".join([fields["name"]["value"] or "", *(i["description"] for i in items)]))
     if out["direction"] == "sale":
         kind = "sale"
+    elif any(i["item_id"] for i in items):      # lo que ya está en el inventario entra al inventario, aunque antes se anotara como gasto
+        kind = "purchase"
     elif known:
         kind = max(known, key=lambda t: history[t]["transaction_date"])      # como se registró la última vez
-    elif items and (guess["purchase_class"] == "09" or any(i["item_id"] for i in items)):      # materia prima o algo que ya está en inventario
+    elif items and guess["purchase_class"] == "09":      # materia prima
         kind = "purchase"
     else:
         kind = "expense" if out["document_kind"] == "minor_expense" or not items or guess["account_code"] else "purchase"

@@ -23,6 +23,7 @@ Alcance: autenticación, sesiones, aislamiento por cliente, cargas y descargas, 
 - **Toda escritura exige CSRF** (token ausente o ajeno → 403) y rechaza orígenes ajenos.
 - Las rutas de negocio exigen cliente activo validado en servidor; cliente inexistente, archivado o sin acceso responde igual (404).
 - Sin `innerHTML`/`eval`/`document.write` en el JavaScript; sin scripts ni manejadores *inline* en plantillas; CSP sin `unsafe-inline` para scripts; sin secretos en `localStorage`.
+- Borradores (v1.9): lo escrito a medias queda en el navegador (`localStorage` e IndexedDB), separado por persona y cliente, sin contraseñas ni adjuntos, hasta 30 días y también tras cerrar sesión. En un equipo compartido, usa perfiles de navegador distintos.
 - Sin SQL construido con texto (todo parametrizado); intentos de inyección en búsquedas no tienen efecto.
 - Cookie de sesión `HttpOnly`, `SameSite=Lax`, `Secure` en producción; token guardado como hash; cierre de sesión invalida la cookie.
 - Documentos: nombre físico generado por el servidor, ruta validada contra `STORAGE_ROOT`, extensión + contenido real + tamaño verificados, descarga autenticada y filtrada por cliente (Fase 5, ampliada con pruebas).

@@ -48,6 +48,9 @@ class TransactionIn(In):
     concept: str | None = Field(None, max_length=300)
     account_code: str | None = Field(None, max_length=20)
     lines: list[LineIn] | None = Field(None, max_length=200)
+    # Ventas con artículos que faltan en el inventario. strict: solo avisa (y rechaza si no alcanza la existencia).
+    # create: crea los que no existen, para que la venta quede en el kardex. cover: además cubre lo que falte con un ajuste.
+    stock_policy: Literal["strict", "create", "cover"] = "strict"
     itbis_rate: Rate | None = None  # solo con tratamiento "rate"; si falta se usa la tasa predeterminada
     itbis_amount: Money | None = None  # solo con tratamiento "manual"
     exempt_amount: NonNegMoney = Decimal("0.00")
@@ -89,6 +92,7 @@ class TransactionUpdate(In):
     concept: str | None = Field(None, max_length=300)
     account_code: str | None = Field(None, max_length=20)
     lines: list[LineIn] | None = Field(None, max_length=200)   # ausente = no tocar las líneas
+    stock_policy: Literal["strict", "create", "cover"] = "strict"
     itbis_rate: Rate | None = None
     itbis_amount: Money | None = None
     exempt_amount: NonNegMoney | None = None

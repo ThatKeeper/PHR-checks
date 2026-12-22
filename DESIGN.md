@@ -45,16 +45,14 @@ El color nunca es la única señal: los negativos llevan siempre el signo «−�
 - **Tablas**: columnas contables; importes a la derecha; negativos en rojo.
 - **Estados financieros**: regla simple sobre el total y **doble regla** debajo, como en contabilidad.
 - **Inicio de sesión**: pantalla partida. Una mitad es la foto de la fachada (WebP 960/1600 con respaldo JPG) con la
-  marca arriba y la frase en la franja inferior libre (el letrero queda limpio); la otra mitad, el formulario.
-  Un enlace discreto al pie, «Intercambiar lados», cambia la foto de lado (se recuerda en el navegador,
-  `html[data-login-side]`, aplicado antes de pintar). En el celular la foto es una franja arriba (o abajo) solo con la marca.
+  marca arriba y la frase en la franja inferior libre (el letrero queda limpio); la otra mitad, el formulario. En el celular
+  la foto es una franja arriba, solo con la marca.
 - **Formularios largos** (compras, gastos, ventas): secciones con título en versalitas pequeñas
   (Comprobante · Montos · Formato 606/607 · Retenciones · Otros impuestos).
 
 ## Movimiento
 - Un único momento orquestado: al llegar al dashboard las cifras cuentan y los gráficos se trazan (una vez).
-- En el inicio de sesión, la foto se asienta (aparece con un leve acercamiento inverso) y la frase sube; al
-  intercambiar los lados, View Transition de 320 ms.
+- En el inicio de sesión, la foto se asienta (aparece con un leve acercamiento inverso) y la frase sube.
 - El resto del movimiento solo responde a acciones (abrir diálogos, menús, cajón lateral, avisos).
 - Cambio de sección: la vista anterior se desvanece y la nueva se asienta con un leve ascenso (View Transitions; sin
   soporte, solo la entrada). El menú lateral y el encabezado no se mueven.

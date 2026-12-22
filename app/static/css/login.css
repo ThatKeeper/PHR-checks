@@ -1,12 +1,11 @@
 /* ---------- Inicio de sesión ----------
    Una mitad: la fachada de la oficina (vidrio, acero y el letrero de PHR) con la frase de la marca asentada abajo.
-   La otra: el formulario, sobrio. Un botón discreto al pie intercambia los lados (se recuerda en este navegador: html[data-login-side]). */
+   La otra: el formulario, sobrio. */
 .login-body { min-height: 100vh; min-height: 100dvh; }
 .login {
   min-height: 100vh; min-height: 100dvh; display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr); grid-template-areas: "photo form";
 }
-:root[data-login-side="swapped"] .login { grid-template-columns: minmax(400px, 1fr) minmax(0, 1.15fr); grid-template-areas: "form photo"; }
 .login__panel { grid-area: form; }
 
 .showcase { grid-area: photo; position: relative; overflow: hidden; isolation: isolate; background: #1A2232; color: #fff; }
@@ -37,16 +36,6 @@
 @keyframes photo-settle { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 @keyframes copy-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-/* Botón discreto para intercambiar los lados */
-.login__swap {
-  margin-left: auto; padding: 4px 2px; border: 0; background: none; font: inherit; font-size: var(--fs-xs);
-  color: var(--text-muted); cursor: pointer; text-decoration: underline; text-decoration-color: transparent;
-  text-underline-offset: 3px; transition: color var(--dur) var(--ease), text-decoration-color var(--dur) var(--ease);
-}
-.login__swap:hover { color: var(--primary-text); text-decoration-color: currentColor; }
-.login__swap:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 320ms; animation-timing-function: var(--ease-out); }
-
 .login__panel { display: grid; place-items: center; padding: 32px 24px; background: var(--bg); }
 .login__card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 24px; }
 .login__card.is-shaking { animation: shake 380ms var(--ease); }
@@ -66,16 +55,14 @@
 .login .alert { animation: fade-in 180ms var(--ease); }
 
 @media (max-width: 959px) {
-  /* Celular y tableta vertical: la foto es una franja arriba (o abajo, si se intercambió) y el formulario debajo */
-  .login, :root[data-login-side="swapped"] .login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "photo" "form"; }
-  :root[data-login-side="swapped"] .login { grid-template-rows: 1fr auto; grid-template-areas: "form" "photo"; }
+  /* Celular y tableta vertical: la foto es una franja arriba y el formulario debajo */
+  .login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "photo" "form"; }
   .showcase { min-height: clamp(220px, 36vh, 340px); }
   .showcase__copy { display: none; }          /* franja corta: solo la marca y el letrero */
   .showcase::after { background: linear-gradient(180deg, rgba(10, 20, 36, 0.55) 0%, rgba(10, 20, 36, 0) 30%); }
   .showcase__photo img { object-position: 50% 42%; }
   .login__panel { place-items: start center; padding: 28px 18px 32px; }
   .login__card { background: var(--surface); padding: 26px 22px; border: 1px solid var(--rule); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); margin-top: -36px; position: relative; z-index: 3; }
-  :root[data-login-side="swapped"] .login__card { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .showcase__photo img, .showcase__copy { animation: none; }
