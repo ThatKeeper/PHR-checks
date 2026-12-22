@@ -69,6 +69,11 @@ Escribe tu **correo** y **contraseña** y pulsa **Iniciar sesión**.
 ### Tu foto y tu nombre
 - **Configuración → Tu perfil** (o tu nombre arriba a la derecha → **Mi perfil**).
 
+### Decoración de las fechas especiales (desde la versión 1.10)
+En Navidad, Año Nuevo, Reyes, las fiestas patrias y otras fechas, la aplicación se decora sola. En el inicio de sesión lo que cae se
+acumula abajo: pasa el ratón (o el dedo) para apartarlo. Dentro, desaparece en cuanto empiezas a trabajar.
+Para quitarla: botón **Quitar decoración** del inicio de sesión, o menú de tu usuario → **Ambiente**. Ahí mismo la vuelves a poner.
+
 ### Borradores: salir por accidente no pierde nada
 - Lo que escribes en un formulario o en el escáner se guarda solo en ese navegador. Al volver aparece **Continuar borrador**,
   o el formulario ya relleno, con la opción **Empezar de cero**. Se borran al guardar, al descartarlos o a los 30 días.

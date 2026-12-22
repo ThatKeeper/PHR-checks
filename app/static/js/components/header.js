@@ -2,6 +2,7 @@ import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { api } from '../core/api.js';
 import { toast } from './toast.js';
+import { ambienceItem } from './ambience.js';
 import { avatar } from './avatar.js';
 import { state, canWrite, setClient, setClients, on } from '../core/state.js';
 import { getThemePref, setThemePref, THEME_LABELS, getDensity, setDensity, DENSITY_LABELS } from '../core/theme.js';
@@ -74,6 +75,7 @@ export function createHeader({ clients, onMenu, onLogout, onSearch, onHelp }) {
     themeItems,
     h('div', { class: 'dropdown__hint dropdown__hint--pad' }, 'Filas de las tablas'),
     densityItems,
+    ambienceItem(),
     h('div', { class: 'dropdown__sep', role: 'separator' }),
     h('a', { class: 'dropdown__item', role: 'menuitem', href: '#/configuracion', onclick: () => setMenuOpen(false) }, icon('user', { size: 18 }), 'Mi perfil'),
     h('button', { class: 'dropdown__item', type: 'button', role: 'menuitem', onclick: () => { setMenuOpen(false); onSearch(); } },

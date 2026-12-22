@@ -1,5 +1,6 @@
 import { api } from '../core/api.js';
 import { icon } from '../core/icons.js';
+import { decorateLogin } from '../components/ambience.js';
 
 const form = document.getElementById('login-form');
 const card = document.querySelector('.login__card');
@@ -16,6 +17,8 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 // Saludo según la hora del día
 const hour = new Date().getHours();
 greeting.textContent = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
+
+decorateLogin();
 
 // Indicador de conexión cifrada
 if (window.location.protocol === 'https:') {

@@ -1,8 +1,10 @@
 // Solicitud de acceso: crea una cuenta PENDIENTE; el responsable de la oficina la aprueba desde el correo o la app.
 import { api } from '../core/api.js';
 import { icon } from '../core/icons.js';
+import { decorateLogin } from '../components/ambience.js';
 import { autosave, dropDraft, readDraft, saveDraft } from '../core/drafts.js';
 
+decorateLogin();
 const form = document.getElementById('reg-form');
 if (form) {
   const $ = (id) => document.getElementById(id);

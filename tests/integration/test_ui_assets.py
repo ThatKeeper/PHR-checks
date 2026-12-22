@@ -76,3 +76,11 @@ def test_site_verification_values_are_validated():
         Settings(**base, google_site_verification='"><script>')
     with pytest.raises(ValueError):
         Settings(**base, google_site_verification_file="../etc/passwd")
+
+
+def test_seasonal_ambience_is_served_and_never_blocks_the_form(client):
+    assert "/static/css/ambience.css" in client.get("/login").text
+    for path in ("core/season.js", "core/fall.js", "components/ambience.js"):
+        assert client.get(f"/static/js/{path}").status_code == 200
+    css = client.get("/static/css/ambience.css").text
+    assert css.count("pointer-events: none") >= 2 and "prefers-reduced-motion" in css

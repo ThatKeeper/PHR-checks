@@ -37,6 +37,6 @@ function show(message, type = 'info', { timeout = 5000, action = null } = {}) {
 export const toast = {
   success: (m, opts) => show(m, 'success', opts),
   error: (m) => show(m, 'error', { timeout: 8000 }),
-  info: (m) => show(m, 'info'),
+  info: (m, opts) => show(m, 'info', opts),
   warning: (m) => show(m, 'warning', { timeout: 10000 }),
 };

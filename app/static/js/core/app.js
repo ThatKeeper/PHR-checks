@@ -10,6 +10,7 @@ import { toast } from '../components/toast.js';
 import { createPalette } from '../components/palette.js';
 import { toggleTheme } from './theme.js';
 import { installShortcuts } from '../components/shortcuts.js';
+import { ambienceOn, decorateApp, season, setAmbience } from '../components/ambience.js';
 import { createTabbar } from '../components/tabbar.js';
 import { autoEnhanceSelects } from '../components/select.js';
 
@@ -115,6 +116,7 @@ function buildApp(me, clients) {
     { id: 'help', label: 'Ver atajos de teclado', hint: 'Moverte sin el ratón', icon: 'keyboard', keywords: 'teclado ayuda shortcuts', run: () => shortcuts.help() },
     { id: 'theme', label: document.documentElement.dataset.theme === 'light' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro',
       hint: 'Apariencia de la aplicación', icon: document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun', keywords: 'tema modo noche dia claro oscuro', run: toggleTheme },
+    ...(season ? [{ id: 'ambience', label: ambienceOn() ? 'Quitar la decoración de temporada' : 'Poner la decoración de temporada', hint: season.label, icon: 'sparkles', keywords: 'navidad nieve fiesta adornos', run: () => setAmbience(!ambienceOn()) }] : []),
     { id: 'menu', label: isDesktop() && !state.collapsed ? 'Contraer el menú lateral' : 'Mostrar el menú lateral', hint: 'Más espacio para trabajar',
       icon: 'panel-left', keywords: 'sidebar barra lateral', run: onMenuClick },
     { id: 'reload', label: 'Actualizar los datos de esta sección', hint: 'Vuelve a pedirlos al servidor', icon: 'rotate-cw', keywords: 'recargar refrescar', run: () => router.refresh() },
@@ -198,6 +200,7 @@ function buildApp(me, clients) {
     root.className = '';
     root.replaceChildren(shell);
     router.start();
+    decorateApp(shell, { notify: toast.info });
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) mount();
   else { root.classList.add('is-leaving'); setTimeout(mount, 200); }

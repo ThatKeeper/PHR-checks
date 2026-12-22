@@ -28,6 +28,15 @@ Guía de uso: [`README-USUARIO.md`](README-USUARIO.md) · Instrucciones detallad
   principal phrconsultas@gmail.com (panel → [O]).
 - Copia diaria en Google Drive hecha por la propia PC; las copias de la v1.5 se pueden restaurar en la v1.6.
 
+### Novedades de la v1.10: ambiente en las fechas especiales
+- Decoración automática según la fecha del equipo: Navidad (20–30 dic, nevada que se acumula en el inicio de sesión y se aparta con
+  el ratón o el dedo), Año Nuevo (31 dic–1 ene), Reyes (5–6 ene), Duarte (26 ene), Amor y Amistad (14 feb), Independencia (26–27 feb),
+  Madres y Padres (último domingo de mayo y de julio), Restauración (16 ago) y Constitución (6 nov).
+- Dentro de la app cae unos segundos al entrar y se va al empezar a trabajar; la guirnalda se recoge al bajar por la página. Se quita con
+  el botón del inicio de sesión o en el menú de tu usuario → Ambiente, y no vuelve hasta la siguiente fecha.
+- Para verla otro día: `/login?ambiente=navidad` (o `ano-nuevo`, `reyes`, `duarte`, `amor`, `independencia`, `madres`, `padres`,
+  `restauracion`, `constitucion`). Las fechas están en `app/static/js/core/season.js`. Con «reducir movimiento» solo queda la guirnalda.
+
 ### Novedades de la v1.9: roles y permisos, escáner conectado al inventario y borradores
 - **Roles y permisos** (Configuración → Roles y permisos, solo el desarrollador): predeterminados (co-propietario, usuario normal,
   solo lectura) y personalizados. Cada rol define sus permisos y qué clientes no ve, solo ve o modifica; en la lista de usuarios,

@@ -60,6 +60,13 @@ El color nunca es la única señal: los negativos llevan siempre el signo «−�
   otra y, contraído, los textos se desvanecen en su sitio. El título emergente aparece tras una pausa breve, deslizándose.
 - Todo se desactiva si el sistema pide reducir el movimiento.
 
+## Ambiente de temporada
+- Es la única excepción al movimiento sobrio, y solo en fechas señaladas (`js/core/season.js`). Una capa por encima, sin recibir clics ni
+  ocupar sitio (`js/core/fall.js`, `components/ambience.js`, `css/ambience.css`): guirnalda, detalle en el logo y lo que cae.
+- El lugar para lucirse es el inicio de sesión. Dentro de la app dura 12 s como mucho, cesa con la primera acción y la guirnalda se recoge
+  al bajar: nunca tapa cifras. Siempre se puede quitar, no se imprime y respeta «reducir movimiento».
+- No cambia los colores de la interfaz: el rojo y el verde navideños viven solo en los adornos.
+
 ## Comportamientos de la interfaz
 - `Ctrl K` o `/`: buscar secciones y acciones (las visitadas hace poco aparecen primero).
 - `?`: atajos · `g` + letra: ir a una sección · `n`: nuevo registro · `Ctrl Enter`: guardar un formulario.

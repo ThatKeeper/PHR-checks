@@ -1,0 +1,38 @@
+/* ---------- Ambiente de temporada (js/components/ambience.js) ----------
+   Nada de esto recibe clics ni ocupa sitio: es una capa por encima que se puede quitar. */
+.fall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 44; pointer-events: none; transition: opacity 800ms var(--ease-soft); animation: fade-in 500ms var(--ease); }
+.fall.is-leaving { opacity: 0; }
+
+.garland { position: absolute; top: 100%; left: 0; right: 0; height: 30px; overflow: hidden; pointer-events: none; animation: garland-drop 700ms var(--ease-out) both; transition: opacity var(--dur) var(--ease-soft), transform var(--dur-nav) var(--ease-out); }
+.header.is-scrolled .garland { opacity: 0; transform: translateY(-14px); animation: none; }
+.login > .garland { position: absolute; top: 0; z-index: 4; }
+.login:has(> .garland) { position: relative; }
+.garland svg { display: block; }
+.garland__rope { fill: none; stroke: var(--text-muted); stroke-width: 1.2; opacity: 0.75; }
+.garland__cap { fill: #5A6780; }
+.garland__flag { stroke: rgba(60, 80, 115, 0.35); stroke-width: 0.6; }
+.garland__bulb { animation: bulb 2.8s ease-in-out infinite; }
+.garland__bulb--1 { animation-delay: -0.95s; }
+.garland__bulb--2 { animation-delay: -1.9s; }
+:root[data-theme="dark"] .garland__bulb { filter: drop-shadow(0 0 3px rgba(255, 226, 160, 0.55)); }
+@keyframes bulb { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes garland-drop { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+
+.brand-mark:has(> .santa-hat) { position: relative; }
+.brand-mark > .santa-hat { position: absolute; left: -9px; top: -12px; width: 27px; height: 22px; transform: rotate(-16deg); filter: drop-shadow(0 1px 1px rgba(20, 35, 60, 0.25)); }
+
+/* La frase de la foto sube para que el montón de nieve no la tape */
+.showcase__copy { transition: transform var(--dur-slow) var(--ease-out); }
+.has-ambience .showcase__copy { translate: 0 -48px; }
+
+.ambience-btn {
+  position: fixed; top: calc(38px + env(safe-area-inset-top)); right: 18px; z-index: 46; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px;
+  border: 1px solid var(--rule); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font: inherit; font-size: var(--fs-xs); cursor: pointer;
+  transition: color var(--dur) var(--ease-soft), border-color var(--dur) var(--ease-soft);
+}
+.ambience-btn:hover { color: var(--text-primary); border-color: var(--text-muted); }
+.ambience-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+
+@media (max-width: 440px) { .ambience-btn { padding: 0 8px; } .ambience-btn span { display: none; } }   /* junto a la marca solo cabe el icono */
+
+@media (prefers-reduced-motion: reduce) { .fall, .garland, .garland__bulb { animation: none; transition: none; } }
